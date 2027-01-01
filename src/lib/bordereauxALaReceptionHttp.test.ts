@@ -3,7 +3,7 @@ import { PDFDocument, StandardFonts } from 'pdf-lib'
 import { bordereauFictifEnPdf } from '../test/bordereauFictif'
 import {
   BORDEREAUX_ECARTES_BAISSES, BORDEREAUX_ECARTES_LEVES, CONTRATS, jugerScenario, scenariosDesBordereauxBaisses,
-  scenariosDesBordereauxLeves, type ContratFonction, type Contexte, type PdfDesBordereaux,
+  scenariosDesBordereauxLeves, SECONDE_DES_PDF, type ContratFonction, type Contexte, type PdfDesBordereaux,
 } from '../test/contratsFonctions'
 import { muter, prechauffer, sourceDe } from '../test/fonctionsEdge'
 
@@ -61,10 +61,10 @@ describe('la constante de receive-email', () => {
 
 describe('receive-email servie (constante levée) : le bordereau écarté avant tout dépôt', () => {
   it('chaque scénario de la constante levée est joué ci-dessous', () => {
-    expect(scenariosDesBordereauxLeves(pdf)).toHaveLength(10)
+    expect(scenariosDesBordereauxLeves(pdf)).toHaveLength(13)
   })
 
-  it.each([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])('scénario %i', async (i) => {
+  it.each([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])('scénario %i', async (i) => {
     const s = scenariosDesBordereauxLeves(pdf)[i]
     expect(await jugerScenario(contrat, s, contexte, servie()), s.nom).toEqual([])
   })
@@ -87,6 +87,30 @@ describe('receive-email : le PDF renommé « .csv » (RECEP2-Q1a), les défauts 
     for (const nom of ['un PDF illisible renommé « .csv »', 'un bordereau numérisé (illisible sans lecture) renommé « .csv »']) {
       expect(await jugerScenario(contrat, scenario(nom), contexte, mutee), nom).not.toEqual([])
     }
+  })
+})
+
+// SCEN-DEPOT-MAIL#1 (relecture adverse du 01/01/2027) : la seconde des PDF comptée en temps de lecture seulement, et commune.
+describe('receive-email : la seconde de lecture des PDF (scen-depot-mail#1), les défauts plantés se voient', () => {
+  const scenario = (suite: string) => {
+    const s = scenariosDesBordereauxLeves(pdf).find((x) => x.nom === `${SECONDE_DES_PDF} — ${suite}`)
+    if (!s) throw new Error(`scénario introuvable : ${suite}`)
+    return s
+  }
+  const APRES_L_IMAGE = 'au-delà du plafond, après une image longue à télécharger : le bordereau écarté quand même'
+  const APRES_LA_FACTURE = 'après une facture que la lecture met deux secondes à lire : le bordereau écarté quand même'
+  const COMMUNE = 'la seconde reste commune : un premier PDF qui la prend toute, le second déposé comme avant'
+  it.each([
+    ['l’échéance d’horloge posée avant la boucle', [
+      ['  let resteDesLecturesPdfMs = LECTURE_DES_PDF_MS\n', '  const finDesLecturesMs = performance.now() + LECTURE_DES_PDF_MS\n'],
+      ['await formeDUnBordereauDansLePdf(bytes, debutDeLaLecture + resteDesLecturesPdfMs)', 'await formeDUnBordereauDansLePdf(bytes, finDesLecturesMs)'],
+      ['        resteDesLecturesPdfMs -= performance.now() - debutDeLaLecture\n', ''],
+    ], [APRES_L_IMAGE, APRES_LA_FACTURE]],
+    ['une seconde entière pour chaque PDF', [['        resteDesLecturesPdfMs -= performance.now() - debutDeLaLecture\n', '']], [COMMUNE]],
+  ] as const)('%s : ses scénarios tombent', async (_q, remplacements, noms) => {
+    const mutee = muter(servie(), remplacements.map(([a, b]) => [a, b] as [string, string]))
+    expect(mutee).not.toBe(servie())
+    for (const nom of noms) expect(await jugerScenario(contrat, scenario(nom), contexte, mutee), nom).not.toEqual([])
   })
 })
 

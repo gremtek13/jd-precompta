@@ -8,7 +8,7 @@ import {
   SUPPRESSION_D_UN_CHEF_QUI_SERT_AILLEURS, SUPPRESSION_AVEC_SON_CHEF, SYNC_SANS_REPONSE_DE_LA_BASE, LISTE_D_UNE_PAGE_TROP_LONGUE, RECEPTION_AU_RETRAIT_SANS_EFFET, RECEPTION_D_UNE_PLATEFORME_LENTE, RECEPTION_REFUSEE_PAR_LA_BASE,
   RECEPTION_SANS_LE_NOM_DANS_LA_CLE, RECEPTION_SANS_REPONSE_DE_LA_BASE,
   SCENARIOS_RECEPTION_SOUS_L_AUTEUR, jugerScenario, LECTURES_AU_BORD, LECTURES_AU_PLAFOND, LECTURES_DES_TROIS_SOURCES, LECTURES_HORS_DU_COMPTE,
-  LECTURES_ILLISIBLES, LECTURE_EN_PANNE, LECTURE_EN_PANNE_A_LA_DERNIERE, LECTURE_AU_DEBIT, LECTURE_INJOIGNABLE, LECTURE_REFUS_DEFINITIF,
+  LECTURES_ILLISIBLES, LECTURE_EN_PANNE, LECTURE_EN_PANNE_A_LA_DERNIERE, LECTURE_AU_DEBIT, TRACE_EN_PANNE, RELEVE_DE_SUPER_PDP, TYPE_DU_DOCUMENT_DE_SUPER_PDP, DEPOT_NON_ENREGISTRE, LECTURE_INJOIGNABLE, LECTURE_REFUS_DEFINITIF,
   PLAFOND_DES_PAGES_A_LA_RECEPTION, TEXTRACT_AU_DEBIT, LECTURE_DU_DOSSIER_TOMBEE, RECEPTION_AU_BUDGET, LECTURE_ABANDONNEE, LECTURE_ABANDONNEE_A_LA_DERNIERE, LECTURE_TROP_TARD, LECTURE_TROP_TARD_A_LA_DERNIERE, PRISE_NON_ACHEVEE, PRISE_ACHEVEE,
   ETAT_DE_LA_RESERVATION_ILLISIBLE, type ContratFonction, type Contexte,
   PIECE_JOINTE_AU_FLUX, PIECE_JOINTE_ANNONCEE, PIECE_JOINTE_AU_POIDS_MENTEUR, PIECE_JOINTE_A_LA_BORNE, RESEND_SANS_REPONSE,
@@ -19,7 +19,7 @@ import {
   LECTURE_RENDUE_DEMESUREE,
   BCE_MUETTE, BCE_TROP_VOLUMINEUSE, BCE_COUPEE, DATE_IMPOSSIBLE_POUR_LA_BCE, COURS_REFUSE_PAR_LA_BASE, RATTACHEMENT_EN_ANGLAIS,
   RATTACHEMENT_DE_LA_LECTURE_EN_ANGLAIS, SESSION_INVERIFIABLE_A_LA_LECTURE, SESSION_INVERIFIABLE_AU_COURS, CONSOMMATION_NON_NOTEE_DITE,
-  RECEPTION_DEPOT_SANS_REPONSE, RECEPTION_DEPOT_SANS_REPONSE_LAISSE, RECEPTION_DEPOT_REFUSE, APPEL_DE_LA_LECTURE_SANS_REPONSE, TEXTRACT_EN_ANGLAIS, MODELE_QUI_CITE_LE_DOCUMENT, RETRAIT_DE_S3_REFUSE,
+  RECEPTION_DEPOT_SANS_REPONSE, RECEPTION_DEPOT_SANS_REPONSE_LAISSE, RECEPTION_DEPOT_REFUSE, RECEPTION_ECHEC_SANS_ECRITURE, APPEL_DE_LA_LECTURE_SANS_REPONSE, PAGINATION_AU_DELA_DE_LA_BORNE, INTERROGATION_SOUS_UNE_BORNE_NULLE, LECTURE_PARTIELLE_DE_TEXTRACT, TEXTRACT_EN_ANGLAIS, MODELE_QUI_CITE_LE_DOCUMENT, RETRAIT_DE_S3_REFUSE,
   PRESTATAIRE_EN_ANGLAIS, CLE_QUE_WEBCRYPTO_REFUSE, ACCES_EN_PANNE_EN_ANGLAIS, PAGE_DE_MOUVEMENTS_TROP_VOLUMINEUSE,
   LECTURE_DES_SUPER_ADMINS_EN_PANNE, CABINET_DEJA_PARTI, SUPPRESSION_REFUSEE_EN_ANGLAIS, LOGOS_RESTES_DITS,
 } from '../test/contratsFonctions'
@@ -254,8 +254,32 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
   // RELECTURE ADVERSE DU 12/12/2026 : la pagination de Textract qui ne regarde plus l'heure ; un format illisible compté et lu.
   {
     slug: 'extract-piece', quoi: 'la pagination qui ne regarde plus l’heure',
-    remplacements: [['    if (maintenant() >= finLecture) throw new Error(LECTURE_TROP_LONGUE_EN_PAGINANT)\n', '']],
-    scenario: 'la pagination d’un PDF qui passe la borne de la lecture : 500 « trop longue » en français, rien de tronqué, S3 retiré',
+    remplacements: [['    if (finLecture - maintenant() < RESTE_MINIMAL_D_UNE_INTERROGATION_MS) throw new Error(LECTURE_TROP_LONGUE_EN_PAGINANT)\n', '']],
+    scenario: PAGINATION_AU_DELA_DE_LA_BORNE,
+  },
+  // edge-receive-email-1901#1 (relecture adverse du 01/01/2027) : la trace d'une pièce jointe écartée en panne passagère, prise
+  // pour écrite — la réservation achevée, 200, la pièce jointe perdue sans trace ; ou toute panne prise pour un refus définitif.
+  {
+    slug: 'receive-email', quoi: 'la trace en panne passagère prise pour écrite',
+    remplacements: [['    if (issue === "passagere" && !derniere) echecsPassagers.add(pieceJointeId)\n', '']] as [string, string][],
+    scenario: `${TRACE_EN_PANNE} — hors format`,
+  },
+  {
+    slug: 'receive-email', quoi: 'la trace en panne passagère prise pour un refus définitif',
+    remplacements: [['    if (error) issue = refusPassagerDeLaBase(error) ? "passagere" : "refusee"\n', '    if (error) issue = "refusee"\n']] as [string, string][],
+    scenario: `${TRACE_EN_PANNE} — un dépôt échoué`,
+  },
+  // edge-extract-piece-1701#2 (relecture adverse du 01/01/2027) : PARTIAL_SUCCESS attendu jusqu'à la borne.
+  {
+    slug: 'extract-piece', quoi: 'le travail Textract en PARTIAL_SUCCESS attendu jusqu’à la borne',
+    remplacements: [[' || page.JobStatus === "FAILED" || page.JobStatus === "PARTIAL_SUCCESS") break\n', ' || page.JobStatus === "FAILED") break\n']] as [string, string][],
+    scenario: LECTURE_PARTIELLE_DE_TEXTRACT,
+  },
+  // diff-36#2 (relecture adverse du 01/01/2027) : l'état du travail Textract interrogé sous une borne nulle.
+  {
+    slug: 'extract-piece', quoi: 'l’état du travail Textract interrogé sous une borne nulle',
+    remplacements: [['      if (finLecture - Date.now() < RESTE_MINIMAL_D_UNE_INTERROGATION_MS) break\n', '']],
+    scenario: INTERROGATION_SOUS_UNE_BORNE_NULLE,
   },
   {
     slug: 'extract-piece', quoi: 'un format que Textract ne lit pas, envoyé quand même',
@@ -1319,6 +1343,19 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
     remplacements: [['    const err = levee instanceof AppelSansReponse ? new ErreurDeLaLecture(LECTURE_SANS_REPONSE) : levee\n', '    const err = levee\n']] as [string, string][],
     scenario: `${APPEL_DE_LA_LECTURE_SANS_REPONSE} — Textract, une image`,
   },
+  // diff-33#1 (relecture adverse du 01/01/2027) : l'appel sans réponse rendu sans le code de la lecture passagère — receive-email
+  // déposait alors sans lecture (LECTURE_SANS_REPONSE_DERRIERE_LA_RECEPTION le juge sur la vraie extract-piece) ; et le code donné à
+  // toute erreur de la lecture, la pagination trop longue d'un document comprise.
+  {
+    slug: 'extract-piece', quoi: 'l’appel sans réponse rendu sans le code de la lecture passagère',
+    remplacements: [['    if (levee instanceof AppelSansReponse) return json({ error: message, code: CODE_DE_LA_LECTURE_PASSAGERE }, 500)\n', '']] as [string, string][],
+    scenario: `${APPEL_DE_LA_LECTURE_SANS_REPONSE} — Textract, une image`,
+  },
+  {
+    slug: 'extract-piece', quoi: 'le code de la lecture passagère donné à toute erreur de la lecture',
+    remplacements: [['      return json({ error: message }, 500)\n    }\n    const echec', '      return json({ error: message, code: CODE_DE_LA_LECTURE_PASSAGERE }, 500)\n    }\n    const echec']] as [string, string][],
+    scenario: PAGINATION_AU_DELA_DE_LA_BORNE,
+  },
   // extract-piece-1#2 (relecture adverse du 26/12/2026) : le service d'authentification en panne pris pour un jeton refusé.
   ...(['extract-piece', 'taux-change-bce'] as const).map((slug) => ({
     slug, quoi: 'la panne du service d’authentification prise pour un jeton refusé',
@@ -1507,7 +1544,7 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
   // identifiant lisible gardé ; la pagination qui suit un dernier identifiant illisible.
   {
     slug: 'superpdp-sync', quoi: 'un identifiant illisible gardé dans la liste',
-    remplacements: [['    const factures = bornees.filter((i) => i !== null && typeof i === "object" && identifiantLisible(i.id))', '    const factures = bornees.filter((i) => i !== null && typeof i === "object")']],
+    remplacements: [['        if (!identifiantLisible(id)) {\n', '        if (id === undefined) {\n']],
     scenario: 'des identifiants illisibles dans la liste : écartés et comptés, ni adresse ni chemin, la facture 7 seule importée',
   },
   // CABNEUF-Q1 (A), 14/12/2026 : le cabinet créé par erreur part avec son chef, sur sa confirmation seulement.
@@ -1554,8 +1591,84 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
   },
   {
     slug: 'superpdp-sync', quoi: 'la page suivante demandée après un identifiant illisible',
-    remplacements: [['      if (!identifiantLisible(dernier)) break\n', '']],
+    remplacements: [['      if (!identifiantLisible(dernier) || (avant !== undefined && dernier >= avant) || aTraiter.length === MAX_FACTURES_PAR_SYNC) {\n', '      if ((avant !== undefined && (dernier as number) >= avant) || aTraiter.length === MAX_FACTURES_PAR_SYNC) {\n']],
     scenario: 'un dernier identifiant illisible : la page suivante ne se demande pas',
+  },
+  // superpdp-sync#1 (relecture adverse du 01/01/2027) : la relève des seules cent plus récentes, ou coupée sans le dire.
+  {
+    slug: 'superpdp-sync', quoi: 'la page suivante demandée vers les identifiants plus grands, comme hier',
+    remplacements: [['      if (avant !== undefined) url.searchParams.set("ending_before_id", String(avant))\n', '      if (avant !== undefined) url.searchParams.set("starting_after_id", String(avant))\n']],
+    scenario: `${RELEVE_DE_SUPER_PDP} — les plus anciennes, au-delà des cent plus récentes déjà importées, s’importent`,
+  },
+  {
+    slug: 'superpdp-sync', quoi: 'la borne des cent factures nouvelles qui coupe sans le dire',
+    remplacements: [['        if (aTraiter.length === MAX_FACTURES_PAR_SYNC) {\n          tronquee = true\n', '        if (aTraiter.length === MAX_FACTURES_PAR_SYNC) {\n']],
+    scenario: `${RELEVE_DE_SUPER_PDP} — la cent unième facture nouvelle au milieu d’une page : la relève s’y arrête et le dit`,
+  },
+  {
+    slug: 'superpdp-sync', quoi: 'une page de plus demandée les cent factures nouvelles déjà rassemblées',
+    remplacements: [[' || aTraiter.length === MAX_FACTURES_PAR_SYNC) {\n        tronquee = true\n        break\n      }\n      avant = dernier', ') {\n        tronquee = true\n        break\n      }\n      avant = dernier']],
+    scenario: `${RELEVE_DE_SUPER_PDP} — au-delà de cent factures nouvelles, la relève tronquée le dit`,
+  },
+  {
+    slug: 'superpdp-sync', quoi: 'la relève coupée qui ne se dit pas dans les erreurs',
+    remplacements: [['    if (tronquee) {\n', '    if (false) {\n']],
+    scenario: `${RELEVE_DE_SUPER_PDP} — au-delà de cent factures nouvelles, la relève tronquée le dit`,
+  },
+  {
+    slug: 'superpdp-sync', quoi: 'la relève sans borne de pages',
+    remplacements: [['      if (page === PAGES_PAR_SYNC || ', '      if (']],
+    scenario: `${RELEVE_DE_SUPER_PDP} — vingt pages lues, toutes connues, la relève coupée le dit`,
+  },
+  {
+    slug: 'superpdp-sync', quoi: 'la relève qui suit une page qui ne recule pas',
+    remplacements: [['(avant !== undefined && dernier >= avant) || ', '']],
+    scenario: `${RELEVE_DE_SUPER_PDP} — une page suivante qui ne recule pas : la relève s’arrête et le dit`,
+  },
+  {
+    slug: 'superpdp-sync', quoi: 'la relève qui ne regarde pas le mur',
+    remplacements: [['(page > 0 && echeance - Date.now() < DELAI_APPEL_MS + RESTE_MINIMAL_D_UN_APPEL_MS)', 'false']],
+    scenario: `${RELEVE_DE_SUPER_PDP} — Super PDP lente : la relève s’arrête avant le mur, le dit, et les détails suivent`,
+  },
+  // superpdp-sync#2 (relecture adverse du 01/01/2027) : un avoir importé avec ses montants, en confiance « haute ».
+  {
+    slug: 'superpdp-sync', quoi: 'les montants d’un avoir repris comme ceux d’une facture',
+    remplacements: [['        const totaux = type.nature === "facture" ? inv.totals : undefined\n', '        const totaux = inv.totals\n']],
+    scenario: `${TYPE_DU_DOCUMENT_DE_SUPER_PDP} — un avoir (381)`,
+  },
+  {
+    slug: 'superpdp-sync', quoi: 'un type inconnu pris pour une facture',
+    remplacements: [['  return { nature: null, bt3 }\n}\n', '  return { nature: "facture", bt3 }\n}\n']],
+    scenario: `${TYPE_DU_DOCUMENT_DE_SUPER_PDP} — un type que la norme ne nomme pas (999)`,
+  },
+  {
+    slug: 'superpdp-sync', quoi: 'la confiance « haute » d’un avoir',
+    remplacements: [['          confiance: type.nature === "facture" ? "haute" : "basse",\n', '          confiance: "haute",\n']],
+    scenario: `${TYPE_DU_DOCUMENT_DE_SUPER_PDP} — un type absent`,
+  },
+  // superpdp-emit#1 (relecture adverse du 01/01/2027) : un dépôt que la transmission n'enregistre pas, ni retenté, ni dit, ni repris.
+  {
+    slug: 'superpdp-emit', quoi: 'l’issue d’un dépôt non enregistrée, sans seconde écriture',
+    remplacements: [['    let suiviEcrit = !erreurSuivi\n    if (!suiviEcrit) {\n', '    let suiviEcrit = !erreurSuivi\n    if (false) {\n']],
+    scenario: `${DEPOT_NON_ENREGISTRE} — une coupure passagère : l’écriture retentée, la transmission déposée sous son numéro`,
+  },
+  {
+    slug: 'superpdp-emit', quoi: 'la transmission restée « envoi » qui ne se dit pas',
+    remplacements: [['    if (!suiviEcrit) {\n      avertissements.push(updateError\n', '    if (false) {\n      avertissements.push(updateError\n']],
+    scenario: `${DEPOT_NON_ENREGISTRE} — deux échecs : la facture dite partie sous son numéro, sa transmission à ne pas abandonner`,
+  },
+  {
+    slug: 'superpdp-emit', quoi: 'la transmission restée « envoi » jamais reprise par « Actualiser »',
+    remplacements: [['  if ((restees ?? 0) > 0) {\n', '  if (false) {\n']],
+    scenario: `${DEPOT_NON_ENREGISTRE} — « Actualiser » reprend la transmission restée « envoi », puis y reporte le rejet`,
+  },
+  {
+    slug: 'superpdp-emit', quoi: 'une réservation fraîche reprise, qu’un envoi en cours peut encore écrire',
+    remplacements: [
+      ['.is("flux_id", null).lt("cree_le", limite)\n  if (erreurDesRestees)', '.is("flux_id", null)\n  if (erreurDesRestees)'],
+      ['.is("flux_id", null).lt("cree_le", limite)\n    if (erreurReprise)', '.is("flux_id", null)\n    if (erreurReprise)'],
+    ],
+    scenario: `${DEPOT_NON_ENREGISTRE} — « Actualiser » laisse une réservation fraîche, qu’un envoi en cours peut encore écrire`,
   },
   // LA RELECTURE ADVERSE DES TROIS FONCTIONS SUPER PDP (12/12/2026) : le mur du réseau, l'envoi parti sans son délai, la
   // raison anglaise de Super PDP rendue, la réponse lue sans borne, la facture partie dite en échec, l'historique cru tel quel,
@@ -2364,6 +2477,18 @@ const DEFAUTS_DE_LA_RECEPTION: readonly { quoi: string; remplacements: [string, 
     quoi: 'la fonction ouvre la plateforme sans mur du réseau',
     remplacements: [['    echeance: debut + MUR_DU_RESEAU_MS,\n', '    echeance: Number.POSITIVE_INFINITY,\n']],
     scenario: RECEPTION_D_UNE_PLATEFORME_LENTE,
+  },
+  // diff-36#3 (relecture adverse du 01/01/2027) : un fichier que le retrait ne nomme pas, dit laissé sans être cherché ; une
+  // relecture du stockage en erreur crue vide.
+  {
+    quoi: 'un fichier que le retrait ne nomme pas, dit laissé sans être cherché au stockage',
+    remplacements: [['    if (!retires.includes(chemin) && await encoreAuStockage(admin, chemin)) restes++\n', '    if (!retires.includes(chemin)) restes++\n']],
+    scenario: `${RECEPTION_ECHEC_SANS_ECRITURE} — la version lisible`,
+  },
+  {
+    quoi: 'la relecture du stockage en erreur crue vide',
+    remplacements: [['    if (error || !Array.isArray(data)) return true\n', '    if (error || !Array.isArray(data)) return false\n']],
+    scenario: `${RECEPTION_ECHEC_SANS_ECRITURE} — la relecture du stockage en échec : le fichier dit laissé, le côté fermé`,
   },
 ]
 

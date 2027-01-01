@@ -4039,6 +4039,26 @@ function echecPassagerDuStockage(erreur: unknown): boolean {
 // Le retrait des fichiers déposés, VÉRIFIÉ (DEPOT-EDGE-Q1) : ce que le stockage rend retiré (le bloc retraitDuDepot) ; une
 // erreur, une exception ou une réponse qui ne les nomme pas les laissent. Ce qui reste se COMPTE au journal — un nombre,
 // jamais un chemin ni un nom — et se rend. Ne lève jamais.
+//
+// UN FICHIER QUE LE RETRAIT NE NOMME PAS SE CHERCHE AU STOCKAGE (diff-36#3, relecture adverse du 01/01/2027) : le stockage ne
+// nomme que ce qu'il supprime, et un objet absent n'y est pas, sans erreur. Un échec passager qui n'avait rien écrit (un 503
+// rendu avant l'écriture) faisait donc dire « il reste dans le dossier » d'un fichier qui n'y a jamais été. Seul reste celui que
+// le stockage tient encore — la règle de receive-email, où un retrait sans effet (`retirerLeFichierDepose`) n'est pas un fichier
+// laissé ; une relecture en erreur, ou une clé qu'elle ne saurait chercher, garde le côté fermé : il reste.
+async function encoreAuStockage(admin: ReturnType<typeof createClient>, chemin: string): Promise<boolean> {
+  const coupure = chemin.lastIndexOf("/")
+  const nom = chemin.slice(coupure + 1)
+  // La recherche du stockage est un `ilike` sur le début du nom : un joker (`%`, `_`) ou une barre oblique inverse la fausserait.
+  if (coupure < 1 || nom === "" || /[%_\\]/.test(nom)) return true
+  try {
+    const { data, error } = await admin.storage.from("pieces").list(chemin.slice(0, coupure), { search: nom, limit: 100 })
+    if (error || !Array.isArray(data)) return true
+    return data.some((o) => o !== null && typeof o === "object" && (o as { name?: unknown }).name === nom)
+  } catch {
+    return true
+  }
+}
+
 async function retirerDeposes(admin: ReturnType<typeof createClient>, chemins: string[]): Promise<number> {
   let retires: string[] = []
   try {
@@ -4047,7 +4067,10 @@ async function retirerDeposes(admin: ReturnType<typeof createClient>, chemins: s
   } catch {
     retires = []
   }
-  const restes = chemins.length - retires.length
+  let restes = 0
+  for (const chemin of chemins) {
+    if (!retires.includes(chemin) && await encoreAuStockage(admin, chemin)) restes++
+  }
   if (restes > 0) console.error(`[plateforme-agreee] recevoir_achat : ${restes} fichier(s) déposé(s) non retiré(s)`)
   return restes
 }

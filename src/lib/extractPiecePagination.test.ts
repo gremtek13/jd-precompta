@@ -38,7 +38,7 @@ const collecterSous = collecterBlocsDeployee()
 const collecter = (
   premiere: { Blocks?: unknown[]; NextToken?: string },
   pageSuivante: (suite: string) => Promise<{ Blocks?: unknown[]; NextToken?: string }>,
-) => collecterSous(premiere, pageSuivante, 1_000, () => 0)
+) => collecterSous(premiere, pageSuivante, 1_000_000, () => 0)
 
 // Un faux pagineur : il REFUSE un jeton qu'il ne connaît pas, pour qu'une boucle qui redemanderait la
 // même page indéfiniment échoue au lieu de tourner.
@@ -97,16 +97,29 @@ describe('extract-piece / pagination de la détection de texte', () => {
   it('au-delà de la borne de la lecture, lève « trop longue » plutôt que de rendre un texte tronqué', async () => {
     let heure = 0
     const pages = pagineur({ a: { Blocks: ['p2'], NextToken: 'b' }, b: { Blocks: ['p3'], NextToken: 'c' }, c: { Blocks: ['p4'] } })
-    const suivante = async (suite: string) => { heure += 100; return pages(suite) }
-    await expect(collecterSous({ Blocks: ['p1'], NextToken: 'a' }, suivante, 150, () => heure))
+    const suivante = async (suite: string) => { heure += 10_000; return pages(suite) }
+    await expect(collecterSous({ Blocks: ['p1'], NextToken: 'a' }, suivante, 15_000, () => heure))
       .rejects.toThrow(/^Lecture automatique trop longue : .*plutôt qu'un texte tronqué/)
-    expect(heure).toBe(200)
+    expect(heure).toBe(20_000)
   })
 
   it('la borne n’est jugée qu’avant une page de plus : la dernière page reçue rend le document entier', async () => {
     let heure = 0
     const pages = pagineur({ a: { Blocks: ['p2'] } })
-    const blocs = await collecterSous({ Blocks: ['p1'], NextToken: 'a' }, async (suite) => { heure += 500; return pages(suite) }, 150, () => heure)
+    const blocs = await collecterSous({ Blocks: ['p1'], NextToken: 'a' }, async (suite) => { heure += 500; return pages(suite) }, 15_000, () => heure)
     expect(blocs).toEqual(['p1', 'p2'])
+  })
+
+  // DIFF-36#2 (relecture adverse du 01/01/2027) : une page de plus se demandait sous une borne qui ne lui laissait pas le temps de
+  // répondre — l'appel levait « sans réponse » avant tout aller-retour, une panne du service pour receive-email (diff-33#1), quand
+  // c'est le document qui est trop long. Sous trois secondes de reste, la lecture le dit « trop longue », sans rien demander.
+  it('une page de plus ne se demande pas sous une borne qui ne lui laisse pas le temps de répondre : « trop longue »', async () => {
+    const demandees: string[] = []
+    const suivante = async (suite: string) => { demandees.push(suite); return { Blocks: ['p2'] } }
+    await expect(collecterSous({ Blocks: ['p1'], NextToken: 'a' }, suivante, 10_000, () => 7_001))
+      .rejects.toThrow(/^Lecture automatique trop longue : .*plutôt qu'un texte tronqué/)
+    expect(demandees).toEqual([])
+    // À trois secondes pleines, elle se demande encore.
+    expect(await collecterSous({ Blocks: ['p1'], NextToken: 'a' }, suivante, 10_000, () => 7_000)).toEqual(['p1', 'p2'])
   })
 })

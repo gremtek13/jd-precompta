@@ -436,6 +436,8 @@ export interface Monde {
   maxLignes: number
   /** Ce qu'on ajoute à l'horloge réelle, DANS la fonction seulement (une fenêtre datée, un mois de plafond). */
   decalageHorloge: number
+  /** Ce que chaque mesure fine de la fonction (`performance.now()`) ajoute à l'horloge : une lecture de PDF que le monde rend lente. */
+  avanceParMesureFine: number
   /** Les minuteries de la fonction partent tout de suite (un sondage de deux secondes ne fait pas attendre la suite). */
   minuteriesImmediates: boolean
   journal: Evenement[]
@@ -549,6 +551,7 @@ export function nouveauMonde(): Monde {
     pannes: [],
     maxLignes: 1000,
     decalageHorloge: 0,
+    avanceParMesureFine: 0,
     minuteriesImmediates: false,
     journal: [],
     journaux: [],
@@ -1968,9 +1971,12 @@ function clientSupabase(monde: Monde, env: Environnement, url: unknown, cleRecue
         },
         // `list` : les ENFANTS DIRECTS du chemin, comme le stockage les rend — un fichier sous son nom relatif, un
         // sous-dossier sous le nom de son premier segment et un `id` nul —, triés par nom, par pages (`limit`, `offset`).
-        list: async (chemin: string, opts?: { limit?: number; offset?: number; sortBy?: { column: string; order: string } }) => {
+        // `search` : ceux dont le nom COMMENCE par le texte, sans égard à la casse — le `ilike prefixe || search || '%'` de la
+        // fonction `storage.search` du stockage ; un texte qui porte un joker de `ilike` (`%`, `_`) n'est pas modélisé.
+        list: async (chemin: string, opts?: { limit?: number; offset?: number; sortBy?: { column: string; order: string }; search?: string }) => {
           monde.journal.push({ genre: 'stockage', seau, operation: 'list', chemins: [chemin] })
-          if (opts && Object.keys(opts).some((c) => !['limit', 'offset', 'sortBy'].includes(c))) throw new Error('Faux stockage : options de list non modélisées')
+          if (opts && Object.keys(opts).some((c) => !['limit', 'offset', 'sortBy', 'search'].includes(c))) throw new Error('Faux stockage : options de list non modélisées')
+          if (opts?.search !== undefined && /[%_\\]/.test(opts.search)) throw new Error('Faux stockage : un joker de recherche n’est pas modélisé')
           if (opts?.sortBy && (opts.sortBy.column !== 'name' || opts.sortBy.order !== 'asc')) throw new Error('Faux stockage : seul le tri par nom croissant est modélisé')
           const panne = panneDe(monde, (p) => 'stockage' in p && p.stockage === 'list')
           if (panne) return { data: null, error: panne }
@@ -1982,7 +1988,10 @@ function clientSupabase(monde: Monde, env: Environnement, url: unknown, cleRecue
             const premier = reste.split('/')[0]
             entrees.set(premier, reste.includes('/') ? { name: premier, id: null } : { name: reste, id: `objet-${reste}` })
           }
-          const triees = [...entrees.values()].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+          const cherche = opts?.search?.toLowerCase()
+          const triees = [...entrees.values()]
+            .filter((e) => cherche === undefined || e.name.toLowerCase().startsWith(cherche))
+            .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
           const debut = opts?.offset ?? 0
           return { data: triees.slice(debut, debut + (opts?.limit ?? 100)), error: null }
         },
@@ -2211,6 +2220,20 @@ function transpiler(source: string): string {
   return js
 }
 
+/**
+ * La mesure fine de la fonction (`performance.now()`) : la vraie, décalée comme l'horloge — le temps qu'un scénario fait passer (un
+ * téléchargement de deux secondes) passe aussi pour elle (scen-depot-mail#1, relecture adverse du 01/01/2027) ; et chaque mesure
+ * avance l'horloge de `avanceParMesureFine`, une lecture de PDF rendue lente sans toucher à son texte.
+ */
+function mesureFine(monde: Monde): { now: () => number } {
+  return {
+    now: () => {
+      monde.decalageHorloge += monde.avanceParMesureFine
+      return performance.now() + monde.decalageHorloge
+    },
+  }
+}
+
 /** L'horloge de la fonction : la vraie, décalée de ce que le monde demande — jamais figée, un sondage doit finir. */
 function horloge(monde: Monde): DateConstructor {
   const Reelle = Date
@@ -2312,8 +2335,8 @@ export function chargerFonction(
     return m
   }
   const exportes: Record<string, unknown> = {}
-  const executer = new Function('require', 'exports', 'module', 'Deno', 'fetch', 'console', 'Date', 'setTimeout', transpiler(source))
-  executer(requerir, exportes, { exports: exportes }, Deno, reseau(monde), consoleDuMonde, horloge(monde), minuterie)
+  const executer = new Function('require', 'exports', 'module', 'Deno', 'fetch', 'console', 'Date', 'setTimeout', 'performance', transpiler(source))
+  executer(requerir, exportes, { exports: exportes }, Deno, reseau(monde), consoleDuMonde, horloge(monde), minuterie, mesureFine(monde))
   if (!gestionnaire) throw new Error(`${slug} : aucun Deno.serve au chargement`)
   const capture: (requete: Request) => Promise<Response> | Response = gestionnaire
   const verifyJwt = verifyJwtDe(slug)

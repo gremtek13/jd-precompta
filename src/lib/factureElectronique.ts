@@ -28,6 +28,7 @@ export const NS = {
   cbc: 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2',
 } as const
 
+// ── DÉBUT COPIE typesDeDocument (copié dans superpdp-sync ; typesDeDocumentCopie.test.ts) ──────────────────────────────────
 // Les types de document (BT-3) : ceux que la norme EN 16931 admet (règle BR-CL-01, liste UNTDID 1001), tels que les
 // publient les artefacts de validation de la Commission européenne — en UBL, la liste des avoirs (CreditNoteTypeCode)
 // et celle des factures (InvoiceTypeCode), où 81, un avoir, figure aussi : il compte en avoir. Sans la facture proforma
@@ -40,6 +41,7 @@ export const TYPES_FACTURE = new Set([
   '383', '384', '385', '386', '387', '388', '389', '390', '393', '394', '395', '456', '457', '471', '472', '473', '500',
   '501', '527', '553', '575', '623', '633', '751', '780', '817', '870', '875', '876', '877', '935',
 ])
+// ── FIN COPIE typesDeDocument ───────────────────────────────────────────────────────────────────────────────────────────────
 
 // Bornes de ce qu'on retient d'un texte de la facture, et du nombre de lignes reprises dans le texte lu.
 const MAX_TEXTE = 255

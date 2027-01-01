@@ -49,14 +49,18 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const SUPERPDP_ENDPOINT = "https://api.superpdp.tech"
 // Borne défensive : évite qu'une synchronisation ne tourne indéfiniment sur un très gros historique.
 // Largement suffisant en usage normal (une synchro régulière ne rattrape jamais des milliers de
-// factures d'un coup) ; augmenter si un dossier a un vrai retard à rattraper.
+// factures d'un coup) ; augmenter si un dossier a un vrai retard à rattraper. Elle compte les factures
+// NOUVELLES (celles que le dossier n'a pas déjà) ; la relève lit au plus vingt pages de la liste.
 const MAX_FACTURES_PAR_SYNC = 100
+const PAGES_PAR_SYNC = 20
 
 interface EnInvoiceMontant { value: string; currency_code: string }
 interface EnInvoiceParty { name: string }
 interface EnInvoice {
   number: string
   issue_date: string
+  // Le type du document (BT-3, liste UNTDID 1001), un entier selon la référence publique de l'API ; lu sans rien supposer.
+  type_code?: unknown
   seller: EnInvoiceParty
   buyer: EnInvoiceParty
   totals: {
@@ -78,6 +82,41 @@ interface InvoiceListItem { id: number; direction: "in" | "out" }
 // réponse ; et la pagination s'arrête sur un dernier identifiant qui ne se lit pas.
 const identifiantLisible = (id: unknown): id is number => Number.isSafeInteger(id)
 interface InvoiceDetail { id: number; direction: "in" | "out"; en_invoice?: EnInvoice }
+
+// ── DÉBUT COPIE typesDeDocument (copié dans superpdp-sync ; typesDeDocumentCopie.test.ts) ──────────────────────────────────
+// Les types de document (BT-3) : ceux que la norme EN 16931 admet (règle BR-CL-01, liste UNTDID 1001), tels que les
+// publient les artefacts de validation de la Commission européenne — en UBL, la liste des avoirs (CreditNoteTypeCode)
+// et celle des factures (InvoiceTypeCode), où 81, un avoir, figure aussi : il compte en avoir. Sans la facture proforma
+// (325), qui n'est pas une pièce comptable. Les types que la DGFiP admet (règle G1.01 de ses spécifications externes :
+// 380 et 381, 384 rectificative, 386 d'acompte, 389 autofacture, 393 affacturée, 261 autofacture d'avoir, 396 avoir
+// affacturé, 471 à 473 et 500 à 503 leurs combinaisons) y figurent tous. factureElectronique.test.ts épingle les deux.
+export const TYPES_AVOIR = new Set(['81', '83', '261', '262', '296', '308', '381', '396', '420', '458', '502', '503', '532'])
+export const TYPES_FACTURE = new Set([
+  '71', '80', '82', '84', '102', '130', '202', '203', '204', '211', '218', '219', '295', '326', '331', '380', '382',
+  '383', '384', '385', '386', '387', '388', '389', '390', '393', '394', '395', '456', '457', '471', '472', '473', '500',
+  '501', '527', '553', '575', '623', '633', '751', '780', '817', '870', '875', '876', '877', '935',
+])
+// ── FIN COPIE typesDeDocument ───────────────────────────────────────────────────────────────────────────────────────────────
+
+// LE TYPE DU DOCUMENT (superpdp-sync#2, relecture adverse du 01/01/2027). Un avoir s'importait comme une facture : ses montants
+// tels que rendus, en confiance « haute », « Facture » dans le résumé et le nom du fichier — une charge, ou une recette, comptée
+// là où elle se réduit. La référence publique de l'API (https://www.superpdp.tech, GET /v1.beta/invoices/{id}, version
+// 1.45.0.beta) dit le type (`en_invoice.type_code`, BT-3) ; elle ne dit pas le signe des montants d'un avoir normalisé (la norme
+// les porte positifs, le type disant l'avoir ; `amount_due_for_payment` « peut être négatif »). Rien ne se devine : un avoir, ou un
+// type absent ou que la norme ne nomme pas, s'importe SANS montants, en confiance « basse », le résumé et le nom du fichier le
+// disant — ses montants se saisissent à la lecture du document. Seul un type de facture garde ses montants, comme hier.
+// Le type lu (`bt3`) n'est repris dans le résumé que de la forme d'un code de la liste : quatre chiffres au plus.
+type NatureDuDocument = { nature: "facture" | "avoir" | null; bt3: string | null }
+function natureDuDocument(inv: EnInvoice): NatureDuDocument {
+  const brut = inv.type_code
+  const bt3 = typeof brut === "number" && Number.isSafeInteger(brut) && brut >= 0 && brut <= 9999 ? String(brut)
+    : typeof brut === "string" && /^[0-9]{1,4}$/.test(brut) ? brut
+    : null
+  if (bt3 !== null && TYPES_AVOIR.has(bt3)) return { nature: "avoir", bt3 }
+  if (bt3 !== null && TYPES_FACTURE.has(bt3)) return { nature: "facture", bt3 }
+  return { nature: null, bt3 }
+}
+const NOM_DU_DOCUMENT = { facture: "Facture", avoir: "Avoir", inconnu: "Document" } as const
 
 // ── DÉBUT PAGINATION ─────────────────────────────────────────────────────────────────────────────
 // PostgREST plafonne le nombre de lignes rendues par requête (réglage « Max rows », 1 000 par
@@ -272,12 +311,20 @@ async function obtenirToken(clientId: string, clientSecret: string, echeance: nu
 // Résumé texte lisible d'une facture EN16931 — sert de document attaché à la pièce en l'absence
 // d'accès au fichier original (voir note en tête de fichier). Volontairement simple, pas un vrai
 // rendu de facture : juste de quoi identifier le document sans ambiguïté à l'ouverture.
-function resumeTexteFacture(inv: EnInvoice, invoiceId: number, direction: "in" | "out"): string {
+function resumeTexteFacture(inv: EnInvoice, invoiceId: number, direction: "in" | "out", type: NatureDuDocument): string {
   const lignes = (inv.lines ?? [])
     .map((l) => `  - ${l.item_information?.name ?? "(sans libellé)"} : ${l.net_amount ?? "?"} € HT`)
     .join("\n")
-  return `Facture ${direction === "in" ? "reçue" : "émise"} via Super PDP (id ${invoiceId})
-Numéro : ${inv.number}
+  // Le titre et la réserve disent la nature lue (superpdp-sync#2) : une pièce sans montants ne se lit pas comme une facture.
+  const titre = type.nature === "facture" ? `Facture ${direction === "in" ? "reçue" : "émise"}`
+    : `${type.nature === "avoir" ? NOM_DU_DOCUMENT.avoir : NOM_DU_DOCUMENT.inconnu} ${direction === "in" ? "reçu" : "émis"}`
+  const reserve = type.nature === "avoir"
+    ? `Un avoir (type ${type.bt3}) : ses montants ne sont pas repris sur la pièce, leur signe n'étant pas sûr ; à saisir à la lecture du document.\n`
+    : type.nature === null
+      ? `Type du document ${type.bt3 === null ? "absent ou illisible" : `${type.bt3}, que la norme ne nomme pas`} : ni une facture ni un avoir connus, ses montants ne sont pas repris sur la pièce ; à vérifier.\n`
+      : ""
+  return `${titre} via Super PDP (id ${invoiceId})
+${reserve}Numéro : ${inv.number}
 Date d'émission : ${inv.issue_date}
 Fournisseur : ${inv.seller?.name ?? "?"}
 Client : ${inv.buyer?.name ?? "?"}
@@ -503,39 +550,8 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    const jeton = await obtenirToken(creds.client_id, creds.client_secret, echeance)
-    if ("error" in jeton) return json({ error: `${jeton.error} Rien n'a été importé.` }, jeton.statut)
-    const headers = { Authorization: `Bearer ${jeton.jeton}` }
-
-    // Liste paginée (la plus récente d'abord) — on s'arrête dès qu'il n'y a plus de page suivante ou
-    // que la borne défensive est atteinte. Une page qui ne se lit pas arrête tout, avant le moindre import.
-    const invoices: InvoiceListItem[] = []
-    let apres: number | undefined
-    for (let page = 0; page < 20 && invoices.length < MAX_FACTURES_PAR_SYNC; page++) {
-      const url = new URL(`${SUPERPDP_ENDPOINT}/v1.beta/invoices`)
-      url.searchParams.set("order", "desc")
-      if (apres) url.searchParams.set("starting_after_id", String(apres))
-      const r = await appelerSuperPdp(url, { headers }, echeance)
-      if (!("corps" in r) || r.statut < 200 || r.statut >= 300) {
-        const refus = refusDeSuperPdp("liste des factures", r)
-        return json({ error: `${refus.error} Rien n'a été importé.` }, refus.statut)
-      }
-      const body = r.corps as { data?: unknown; has_after?: unknown } | null
-      const data = (Array.isArray(body?.data) ? body.data : []) as InvoiceListItem[]
-      invoices.push(...data)
-      if (!body?.has_after || data.length === 0) break
-      const dernier = (data[data.length - 1] as { id?: unknown } | null)?.id
-      if (!identifiantLisible(dernier)) break
-      apres = dernier
-    }
-
-    // Les deux sens : "in" (reçue → achat) et "out" (émise → vente) — voir note en tête de fichier.
-    const bornees = invoices.slice(0, MAX_FACTURES_PAR_SYNC)
-    // Un élément sans identifiant lisible s'écarte ici, avant toute adresse et tout chemin, et se compte.
-    const factures = bornees.filter((i) => i !== null && typeof i === "object" && identifiantLisible(i.id))
-    const ecartees = bornees.length - factures.length
-
-    // LA MÊME LECTURE QUE LE DÉDOUBLONNAGE, ET C'EST LA PLUS COÛTEUSE DES TROIS COPIES.
+    // LA MÊME LECTURE QUE LE DÉDOUBLONNAGE, ET C'EST LA PLUS COÛTEUSE DES TROIS COPIES. Elle se fait avant le jeton et la
+    // liste depuis superpdp-sync#1 (la relève s'arrête sur les factures nouvelles) : refusée, elle ne coûte aucun appel.
     // Son erreur était jetée : une lecture refusée rendait `idsConnus` VIDE, donc `aTraiter` =
     // TOUTES les factures de la page, et la synchronisation réimportait en un clic celles déjà
     // présentes — jusqu'à MAX_FACTURES_PAR_SYNC pièces en double, venues d'une plateforme agréée
@@ -561,7 +577,70 @@ Deno.serve(async (req: Request) => {
     }
     const idsConnus = new Set(lectureDeja.lignes.map((p) => p.superpdp_invoice_id))
 
-    const aTraiter = factures.filter((i) => !idsConnus.has(i.id))
+    const jeton = await obtenirToken(creds.client_id, creds.client_secret, echeance)
+    if ("error" in jeton) return json({ error: `${jeton.error} Rien n'a été importé.` }, jeton.statut)
+    const headers = { Authorization: `Bearer ${jeton.jeton}` }
+
+
+    // LA RELÈVE, DES PLUS RÉCENTES AUX PLUS ANCIENNES (superpdp-sync#1, relecture adverse du 01/01/2027). La page suivante se
+    // demandait par `starting_after_id`, et la boucle suivait `has_after` : sous `order=desc`, la référence publique de l'API
+    // (https://www.superpdp.tech, GET /v1.beta/invoices, version 1.45.0.beta) les dit des identifiants plus GRANDS — la première
+    // page n'en laisse aucun. La synchronisation ne lisait que les cent factures les plus récentes : celles d'au-delà n'étaient
+    // jamais importées, et rien ne le disait. La page suivante se demande par `ending_before_id` (les identifiants strictement
+    // plus petits que le dernier de la page) tant que `has_before` le dit ; les factures déjà au dossier se lisent d'abord (plus
+    // haut), et la relève s'arrête à MAX_FACTURES_PAR_SYNC factures nouvelles, à PAGES_PAR_SYNC pages, sur un dernier
+    // identifiant illisible ou qui ne recule pas, ou quand le reste du mur ne laisse plus un appel entier pour une page de plus :
+    // si Super PDP en garde d'autres, plus anciennes, la réponse le dit (`tronquee`), jamais le silence. Une page qui ne se lit
+    // pas arrête tout, avant le moindre import.
+    const aTraiter: InvoiceListItem[] = []
+    const vues = new Set<number>()
+    let ecartees = 0
+    let dejaConnues = 0
+    let tronquee = false
+    let avant: number | undefined
+    releve: for (let page = 0; ; page++) {
+      if (page === PAGES_PAR_SYNC || (page > 0 && echeance - Date.now() < DELAI_APPEL_MS + RESTE_MINIMAL_D_UN_APPEL_MS)) {
+        tronquee = true
+        break
+      }
+      const url = new URL(`${SUPERPDP_ENDPOINT}/v1.beta/invoices`)
+      url.searchParams.set("order", "desc")
+      if (avant !== undefined) url.searchParams.set("ending_before_id", String(avant))
+      const r = await appelerSuperPdp(url, { headers }, echeance)
+      if (!("corps" in r) || r.statut < 200 || r.statut >= 300) {
+        const refus = refusDeSuperPdp("liste des factures", r)
+        return json({ error: `${refus.error} Rien n'a été importé.` }, refus.statut)
+      }
+      const body = r.corps as { data?: unknown; has_before?: unknown } | null
+      const data: unknown[] = Array.isArray(body?.data) ? body.data : []
+      // Les deux sens : "in" (reçue → achat) et "out" (émise → vente) — voir note en tête de fichier.
+      for (const element of data) {
+        // Un élément sans identifiant lisible s'écarte ici, avant toute adresse et tout chemin, et se compte.
+        const id = element !== null && typeof element === "object" ? (element as { id?: unknown }).id : undefined
+        if (!identifiantLisible(id)) {
+          ecartees++
+          continue
+        }
+        if (vues.has(id)) continue
+        vues.add(id)
+        if (idsConnus.has(id)) {
+          dejaConnues++
+          continue
+        }
+        if (aTraiter.length === MAX_FACTURES_PAR_SYNC) {
+          tronquee = true
+          break releve
+        }
+        aTraiter.push(element as InvoiceListItem)
+      }
+      if (body?.has_before !== true) break
+      const dernier = data.length === 0 ? undefined : (data[data.length - 1] as { id?: unknown } | null)?.id
+      if (!identifiantLisible(dernier) || (avant !== undefined && dernier >= avant) || aTraiter.length === MAX_FACTURES_PAR_SYNC) {
+        tronquee = true
+        break
+      }
+      avant = dernier
+    }
 
     let importees = 0
     let enAttenteTraitement = 0
@@ -600,8 +679,11 @@ Deno.serve(async (req: Request) => {
         // client facturé (buyer) — comme pour une pièce de vente saisie normalement.
         const estAchat = item.direction === "in"
         const tiers = estAchat ? inv.seller?.name : inv.buyer?.name
-        const texte = resumeTexteFacture(inv, item.id, item.direction)
-        const nomFichier = `Facture Super PDP ${inv.number || item.id} - ${tiers ?? "tiers inconnu"}.txt`
+        const type = natureDuDocument(inv)
+        const texte = resumeTexteFacture(inv, item.id, item.direction, type)
+        const nomFichier = `${NOM_DU_DOCUMENT[type.nature ?? "inconnu"]} Super PDP ${inv.number || item.id} - ${tiers ?? "tiers inconnu"}.txt`
+        // Les montants d'un type de facture seul (superpdp-sync#2) ; ceux d'un avoir ou d'un type inconnu se saisissent.
+        const totaux = type.nature === "facture" ? inv.totals : undefined
         // LA CLÉ DU RÉSUMÉ EST TIRÉE AU HASARD, SANS ÉCRASEMENT (SPDP-Q2 (A), 14/12/2026) : sous la clé fixe
         // `<dossier>/superpdp-<id>.txt`, déposée en écrasant, deux synchronisations concurrentes écrivaient le même objet, et
         // retirer le fichier d'une pièce refusée aurait pu effacer celui de l'autre. La clé de tout dépôt (le bloc
@@ -624,10 +706,10 @@ Deno.serve(async (req: Request) => {
           statut: "a_valider",
           date_piece: inv.issue_date || null,
           tiers: tiers || null,
-          montant_ht: inv.totals?.total_without_vat ? Number(inv.totals.total_without_vat) : null,
-          montant_tva: inv.totals?.total_vat_amount?.value ? Number(inv.totals.total_vat_amount.value) : null,
-          montant_ttc: inv.totals?.total_with_vat ? Number(inv.totals.total_with_vat) : null,
-          confiance: "haute",
+          montant_ht: totaux?.total_without_vat ? Number(totaux.total_without_vat) : null,
+          montant_tva: totaux?.total_vat_amount?.value ? Number(totaux.total_vat_amount.value) : null,
+          montant_ttc: totaux?.total_with_vat ? Number(totaux.total_with_vat) : null,
+          confiance: type.nature === "facture" ? "haute" : "basse",
         })
         if (insertError) {
           // LE RÉSUMÉ NE REPART QUE SUR UN REFUS RENDU PAR LA BASE, SON RETRAIT VÉRIFIÉ (SPDP-Q2 (A), la règle de DEPOT-EDGE-Q1) :
@@ -650,16 +732,20 @@ Deno.serve(async (req: Request) => {
         erreurs.push(`Facture ${item.id} : une erreur inattendue l'a arrêtée, rien d'importé pour elle.`)
       }
     }
+    if (tronquee) {
+      erreurs.push("D'autres factures, plus anciennes, restent chez Super PDP : cette synchronisation ne les a pas lues. Relancez-la pour les importer.")
+    }
     if (restantes > 0) {
       erreurs.push(`${restantes} facture(s) restent à importer : Super PDP a tardé, et la fonction s'est arrêtée avant d'être coupée — relancez la synchronisation.`)
     }
 
     return json({
       importees,
-      deja_connues: factures.length - aTraiter.length,
+      deja_connues: dejaConnues,
       en_attente_traitement: enAttenteTraitement,
       ecartees,
       restantes,
+      tronquee,
       erreurs,
     })
   } catch (err) {

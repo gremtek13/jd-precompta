@@ -410,7 +410,8 @@ function appelDeLaLecture<T>(appel: (signal: AbortSignal) => PromiseLike<T>, fin
 // une panne d'un document que Textract ne lira jamais (BadDocumentException, un travail FAILED, une lecture trop longue), qui se
 // dépose sans lecture comme hier. Le 500 du `catch` porte donc `code: "lecture_passagere"` quand AWS dit lui-même l'erreur
 // passagère — une faute du service (`$fault` « server »), une erreur qu'il dit à reprendre (`$retryable`, le débit compris), ou
-// l'un des noms que ses références d'API (Textract, S3) attachent à une panne ou à un débit dépassé. Le message ne change pas,
+// l'un des noms que ses références d'API (Textract, S3) attachent à une panne ou à un débit dépassé —, et quand un appel de la
+// lecture reste sans réponse dans sa borne (`AppelSansReponse`, diff-33#1). Le message ne change pas,
 // ni le statut : le navigateur lit le message, et une receive-email d'hier, qui ne lit pas le code, dépose comme avant.
 const CODE_DE_LA_LECTURE_PASSAGERE = "lecture_passagere"
 const ERREURS_PASSAGERES_D_AWS: readonly string[] = [
@@ -2038,14 +2039,20 @@ function formatLisibleParTextract(bytes: Uint8Array): boolean {
 // l'heure — un document aux pages sans fin la menait au-delà de `finLecture`, jusqu'au mur de la plateforme, qui coupe sans
 // réponse. Avant chaque page de plus, l'heure (`maintenant`) se compare à la borne ; passée, la lecture LÈVE, en français :
 // jamais un texte tronqué rendu comme s'il était entier (c'est le défaut que cette boucle existe pour empêcher).
+//
+// LE TEMPS D'UNE INTERROGATION (diff-36#2, relecture adverse du 01/01/2027) : une interrogation de Textract — une page de plus, ou
+// l'état du travail (`detecterTextePdfAsync`) — ne part que sous une borne qui lui laisse le temps de répondre. Partie sous une borne
+// nulle, elle levait « sans réponse » avant tout aller-retour, ce que receive-email prend pour une panne du service (diff-33#1),
+// quand c'est le document qui est trop long pour le temps de la lecture : elle le dit alors, comme au-delà de la borne.
 const LECTURE_TROP_LONGUE_EN_PAGINANT =
   "Lecture automatique trop longue : le document a plus de pages que le temps de la lecture n'en permet, et rien n'en est rendu " +
   "plutôt qu'un texte tronqué. Le fichier est bien déposé : les champs peuvent se saisir à la main, ou le document se déposer en plusieurs parties."
+const RESTE_MINIMAL_D_UNE_INTERROGATION_MS = 3_000
 async function collecterBlocs(premiere, pageSuivante, finLecture, maintenant) {
   const blocs = [...(premiere.Blocks ?? [])]
   let suite = premiere.NextToken
   while (suite) {
-    if (maintenant() >= finLecture) throw new Error(LECTURE_TROP_LONGUE_EN_PAGINANT)
+    if (finLecture - maintenant() < RESTE_MINIMAL_D_UNE_INTERROGATION_MS) throw new Error(LECTURE_TROP_LONGUE_EN_PAGINANT)
     const encore = await pageSuivante(suite)
     blocs.push(...(encore.Blocks ?? []))
     suite = encore.NextToken
@@ -2103,14 +2110,24 @@ async function detecterTextePdfAsync(
     let page: DetectionResult | undefined
     while (Date.now() < finLecture) {
       await new Promise((resolve) => setTimeout(resolve, 2000))
+      // Sous le temps d'une interrogation (bloc PAGINATION, diff-36#2), le travail n'a pas fini à temps : rien ne part de plus.
+      if (finLecture - Date.now() < RESTE_MINIMAL_D_UNE_INTERROGATION_MS) break
       page = await appelDeLaLecture((signal) => textract.send(new GetDocumentTextDetectionCommand({ JobId: jobId }), { abortSignal: signal }), finLecture)
-      if (page.JobStatus === "SUCCEEDED" || page.JobStatus === "FAILED") break
+      // Les trois statuts finals que la référence de GetDocumentTextDetection énumère (IN_PROGRESS | SUCCEEDED | FAILED |
+      // PARTIAL_SUCCESS) arrêtent l'attente : PARTIAL_SUCCESS s'attendait jusqu'à la borne, puis se disait « trop longue »
+      // (edge-extract-piece-1701#2, relecture adverse du 01/01/2027). Un statut que la référence ne nomme pas s'attend comme hier.
+      if (page.JobStatus === "SUCCEEDED" || page.JobStatus === "FAILED" || page.JobStatus === "PARTIAL_SUCCESS") break
     }
 
     if (!page || page.JobStatus !== "SUCCEEDED") {
       throw new ErreurDeLaLecture(
         page?.JobStatus === "FAILED"
           ? "Textract n'a pas pu lire ce document (illisible ou format non pris en charge)."
+          // Une lecture partielle ne rend rien, comme avant (la règle de LECTURE_TROP_LONGUE_EN_PAGINANT : jamais un texte tronqué
+          // rendu comme entier) ; la garder, avec ses pages lues, serait une décision du cabinet.
+          : page?.JobStatus === "PARTIAL_SUCCESS"
+          ? "Textract n'a lu qu'une partie de ce document : rien n'en est rendu plutôt qu'un texte incomplet. Le fichier est bien " +
+            "déposé : les champs peuvent se saisir à la main."
           // « Réessaie » tout seul était un mauvais conseil : sur un document réellement long, une
           // seconde tentative échoue à l'identique. Le message dit donc ce qui s'est passé, que le
           // fichier est bien déposé (l'extraction est appelée APRÈS l'écriture de la ligne), et les
@@ -2466,6 +2483,11 @@ Deno.serve(async (req: Request) => {
     console.error(`[extract-piece] lecture interrompue (${nom})`)
     const message = err instanceof Error ? err.message : ""
     if (message === SESSION_INVERIFIABLE) return json({ error: message }, 503)
+    // Un appel resté sans réponse est une panne du service, pas un document : son 500 porte le code de la lecture passagère, que
+    // receive-email lit pour ne rien déposer (RECEP-PASSAGER-Q1 (A) ; diff-33#1, relecture adverse du 01/01/2027 : il partait sans
+    // lui, la borne de la lecture tombant avant l'échéance de la réception, et la photo d'un bordereau entrait sans lecture). La
+    // lecture trop longue d'un document (LECTURE_TROP_LONGUE_EN_PAGINANT) reste un refus définitif, sans code.
+    if (levee instanceof AppelSansReponse) return json({ error: message, code: CODE_DE_LA_LECTURE_PASSAGERE }, 500)
     if (
       err instanceof ErreurDeLaLecture || message === LECTURE_TROP_LONGUE_EN_PAGINANT ||
       message.startsWith("Rattachement de l'appelant invérifiable") || /^SUPABASE_(SECRET|PUBLISHABLE)_KEYS /.test(message)

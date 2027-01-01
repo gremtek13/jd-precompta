@@ -519,6 +519,11 @@ export const RATTACHEMENT_DE_LA_LECTURE_EN_ANGLAIS = 'un rattachement illisible 
 export const TEXTRACT_EN_ANGLAIS = 'Textract refuse une image sous un message anglais : 500 en français sous le nom de l’erreur, sans le message, ni à l’écran ni au journal'
 /** Un service qui répond, une seconde et demie plus tard (extract-piece-1#1). */
 const lent = <T,>(rendre: () => T) => new Promise<T>((resoudre) => { setTimeout(() => resoudre(rendre()), 1500) })
+export const INTERROGATION_SOUS_UNE_BORNE_NULLE = 'le travail Textract pas fini à trois secondes de la borne : aucune interrogation de plus, 500 « trop longue » sans code, S3 retiré (diff-36#2)'
+export const LECTURE_PARTIELLE_DE_TEXTRACT = 'le travail Textract en PARTIAL_SUCCESS : la lecture ne l’attend pas jusqu’à sa borne, 500 qui le dit, rien de rendu, S3 retiré (edge-extract-piece-1701#2)'
+export const PAGINATION_AU_DELA_DE_LA_BORNE = 'la pagination d’un PDF qui passe la borne de la lecture : 500 « trop longue » en français, rien de tronqué, S3 retiré'
+export const RELEVE_DE_SUPER_PDP = 'la relève de Super PDP, des plus récentes aux plus anciennes (superpdp-sync#1)'
+export const TYPE_DU_DOCUMENT_DE_SUPER_PDP = 'le type du document rendu par Super PDP (superpdp-sync#2)'
 export const APPEL_DE_LA_LECTURE_SANS_REPONSE = 'un appel de la lecture sans réponse : 500 qui le dit, avant le mur de la plateforme (extract-piece-1#1)'
 export const TEXTRACT_AU_DEBIT = 'Textract au débit dépassé (ThrottlingException) : le 500 d’hier, en français, et le code `lecture_passagere` que receive-email lit (RECEP-PASSAGER-Q1 (A))'
 export const MODELE_QUI_CITE_LE_DOCUMENT = 'le modèle refuse sous un message qui cite le document : la lecture rend son texte, l’échec dit par son nom et son statut seuls'
@@ -692,7 +697,7 @@ const EXTRACT_PIECE: ContratFonction = {
     // document aux pages sans fin la menait au-delà de la borne de la lecture, jusqu'au mur de la plateforme. Au-delà de la
     // borne, la lecture s'arrête en le disant en français — jamais un texte tronqué rendu comme entier.
     {
-      nom: 'la pagination d’un PDF qui passe la borne de la lecture : 500 « trop longue » en français, rien de tronqué, S3 retiré',
+      nom: PAGINATION_AU_DELA_DE_LA_BORNE,
       preparer: (m) => {
         lecture(m)
         const lu = m.textract!
@@ -712,7 +717,63 @@ const EXTRACT_PIECE: ContratFonction = {
       attendu: {
         statut: 500, refusEnFrancais: true,
         depenses: ['AWS s3 PutObject', 'AWS textract StartDocumentTextDetection', 'AWS textract GetDocumentTextDetection', 'AWS textract GetDocumentTextDetection', 'AWS s3 DeleteObject'],
-        verifier: (r) => (/^Lecture automatique trop longue/.test(String(corpsDe(r).error)) ? [] : [`refus : ${r.texte}`]),
+        verifier: (r) => [
+          ...(/^Lecture automatique trop longue/.test(String(corpsDe(r).error)) ? [] : [`refus : ${r.texte}`]),
+          // Un document trop long pour la lecture n'est pas une panne : aucun code de lecture passagère (diff-33#1).
+          ...(corpsDe(r).code === undefined ? [] : [`un refus définitif marqué : ${String(corpsDe(r).code)}`]),
+        ],
+      },
+    },
+    // DIFF-36#2 (relecture adverse du 01/01/2027) : la dernière interrogation du travail partait sous une borne nulle, levait « sans
+    // réponse » avant tout aller-retour, et un document trop long se disait une panne du service. Ici la première interrogation
+    // rend IN_PROGRESS à 109 s de la lecture (sa borne à 110 s) : la suivante ne part pas, le document est « trop long ». Une
+    // interrogation qui partirait quand même répondrait, lentement (`lent`), et la minuterie immédiate la dirait sans réponse.
+    {
+      nom: INTERROGATION_SOUS_UNE_BORNE_NULLE,
+      preparer: (m) => {
+        lecture(m)
+        const lu = m.textract!
+        let interrogations = 0
+        m.textract = (commande, entree) => {
+          if (commande !== 'GetDocumentTextDetection') return lu(commande, entree)
+          interrogations += 1
+          if (interrogations > 1) return lent(() => lu(commande, entree))
+          m.decalageHorloge += 109_000
+          return { JobStatus: 'IN_PROGRESS' }
+        }
+      },
+      requete: (s) => requeteDe(s, { personne: 'chef', corpsBrut: PDF }),
+      attendu: {
+        statut: 500, refusEnFrancais: true,
+        depenses: ['AWS s3 PutObject', 'AWS textract StartDocumentTextDetection', 'AWS textract GetDocumentTextDetection', 'AWS s3 DeleteObject'],
+        verifier: (r) => [
+          ...(/^Lecture automatique trop longue : Textract n'avait pas fini au bout de \d+ s\./.test(String(corpsDe(r).error)) ? [] : [`refus : ${r.texte.slice(0, 200)}`]),
+          ...(corpsDe(r).code === undefined ? [] : [`un document trop long marqué : ${String(corpsDe(r).code)}`]),
+        ],
+      },
+    },
+    // EDGE-EXTRACT-PIECE-1701#2 (relecture adverse du 01/01/2027) : PARTIAL_SUCCESS, un statut FINAL que la référence de
+    // GetDocumentTextDetection énumère (IN_PROGRESS | SUCCEEDED | FAILED | PARTIAL_SUCCESS), n'arrêtait pas l'attente : la lecture
+    // interrogeait jusqu'à sa borne, puis se disait « trop longue ». Chaque interrogation coûte ici trente secondes.
+    {
+      nom: LECTURE_PARTIELLE_DE_TEXTRACT,
+      preparer: (m) => {
+        lecture(m)
+        const lu = m.textract!
+        m.textract = (commande, entree) => {
+          if (commande !== 'GetDocumentTextDetection') return lu(commande, entree)
+          m.decalageHorloge += 30_000
+          return { JobStatus: 'PARTIAL_SUCCESS', Blocks: [{ BlockType: 'LINE', Text: 'FACTURE', Confidence: 99 }] }
+        }
+      },
+      requete: (s) => requeteDe(s, { personne: 'chef', corpsBrut: PDF }),
+      attendu: {
+        statut: 500, refusEnFrancais: true,
+        depenses: ['AWS s3 PutObject', 'AWS textract StartDocumentTextDetection', 'AWS textract GetDocumentTextDetection', 'AWS s3 DeleteObject'],
+        verifier: (r) => [
+          ...(/^Textract n'a lu qu'une partie de ce document : rien n'en est rendu plutôt qu'un texte incomplet\./.test(String(corpsDe(r).error)) ? [] : [`refus : ${r.texte.slice(0, 200)}`]),
+          ...(corpsDe(r).code === undefined ? [] : [`une lecture partielle marquée : ${String(corpsDe(r).code)}`]),
+        ],
       },
     },
     {
@@ -811,8 +872,13 @@ const EXTRACT_PIECE: ContratFonction = {
       requete: (s) => requeteDe(s, { personne: 'chef', corpsBrut }),
       attendu: {
         statut: 500, refusEnFrancais: true, depenses: [...depenses],
-        verifier: (r) => (/^Lecture automatique trop longue : le service de lecture n'a pas répondu à temps\./.test(String(corpsDe(r).error))
-          ? [] : [`la lecture sans réponse n'est pas dite : ${r.texte.slice(0, 200)}`]),
+        verifier: (r) => [
+          ...(/^Lecture automatique trop longue : le service de lecture n'a pas répondu à temps\./.test(String(corpsDe(r).error))
+            ? [] : [`la lecture sans réponse n'est pas dite : ${r.texte.slice(0, 200)}`]),
+          // Une panne du service, pas un document : le code de la lecture passagère, que receive-email lit pour ne rien déposer
+          // (RECEP-PASSAGER-Q1 (A) ; diff-33#1, relecture adverse du 01/01/2027 : le 500 partait sans lui).
+          ...(corpsDe(r).code === 'lecture_passagere' ? [] : [`l'appel sans réponse sans le code de la lecture passagère : ${r.texte.slice(0, 160)}`]),
+        ],
       },
     })),
     // UNE PANNE PASSAGÈRE DE LA LECTURE SE DIT PAR UN CODE (RECEP-PASSAGER-Q1 (A), 27/12/2026) : le débit de Textract dépassé, une
@@ -1364,6 +1430,8 @@ export const LECTURES_ILLISIBLES = 'le compte des lectures du jour illisible : u
 export const LECTURES_ILLISIBLES_A_LA_DERNIERE = 'le compte des lectures du jour illisible à la dernière tentative de Resend : rien de déposé, la pièce jointe consignée en dépôt échoué, 200'
 export const LECTURE_EN_PANNE = 'extract-piece répond 503 (le compteur des pages ne répond pas) : une panne passagère — rien de déposé ni de consigné, 503'
 export const LECTURE_EN_PANNE_A_LA_DERNIERE = 'extract-piece répond 503 à la dernière tentative de Resend : rien de déposé, la pièce jointe consignée en dépôt échoué, 200'
+export const TRACE_EN_PANNE = 'la trace d’une pièce jointe écartée que la base, momentanément en erreur, n’écrit pas : la réservation ouverte, 503 — Resend rejouera (edge-receive-email-1901#1)'
+export const LECTURE_SANS_REPONSE_DERRIERE_LA_RECEPTION = 'la vraie extract-piece devant un Textract qui ne répond pas : son 500 porte le code de la lecture passagère, rien de déposé, 503 (diff-33#1)'
 export const LECTURE_AU_DEBIT = 'Textract au débit dépassé (le 500 marqué `lecture_passagere` par extract-piece) : rien de déposé ni de consigné, 503'
 export const LECTURE_INJOIGNABLE = 'extract-piece injoignable (le réseau coupé) : une panne passagère — rien de déposé ni de consigné, 503'
 export const LECTURE_REFUS_DEFINITIF = 'Textract refuse le document (UnsupportedDocumentException, 500 sans code) : déposée sans lecture, comme hier'
@@ -1461,6 +1529,28 @@ function lectureQuiNeRepondPas(m: Monde, voisine: Parameters<typeof boiteAuxLett
       const filet = setTimeout(() => rendre(Response.json({ error: 'délai' }, { status: 504 })), 500)
       ;(filet as unknown as { unref?: () => void }).unref?.()
     })
+  }
+}
+
+/**
+ * La vraie extract-piece devant un Textract qui ne répond pas (diff-33#1) : sa borne de lecture passe avant l'échéance de la
+ * réception. Les minuteries immédiates du harnais le reproduisent pour la seule extract-piece, le temps de son appel ; celles de
+ * receive-email restent réelles, et son abandon, à plus de cent secondes, ne tombe pas. Textract répond bien, mais une seconde et
+ * demie plus tard (`lent`, une vraie minuterie du test).
+ */
+function lectureSansReponseDerriereLaReception(m: Monde, voisine: Parameters<typeof boiteAuxLettres>[1]): void {
+  boiteAuxLettres(m, voisine)
+  const lu = m.textract!
+  m.textract = (commande, entree) => lent(() => lu(commande, entree))
+  m.minuteriesImmediates = false
+  const projet = m.hotes[HOTE_PROJET]!
+  m.hotes[HOTE_PROJET] = async (requete) => {
+    m.minuteriesImmediates = true
+    try {
+      return await projet(requete)
+    } finally {
+      m.minuteriesImmediates = false
+    }
   }
 }
 
@@ -1903,6 +1993,23 @@ const RECEIVE_EMAIL: ContratFonction = {
           throw Object.assign(new Error('Rate exceeded'), { name: 'ThrottlingException', $fault: 'client', $retryable: { throttling: true } })
         }
       },
+      requete: requeteWebhook(evenementRecu()),
+      attendu: {
+        statut: 503, refusEnFrancais: true, depenses: [...ETAPES_LECTURE, 'AWS textract DetectDocumentText'],
+        verifier: (_r, m) => [
+          ...rienDeDepose(m),
+          ...laisseAuRejeu(m, ['pj-0']),
+          ...journalise(m, /^\[receive-email\] extract-piece a répondu 500, une panne passagère : rien de déposé, l'e-mail se rejouera$/, 'la panne de la lecture'),
+        ],
+      },
+    },
+    // DIFF-33#1 (relecture adverse du 01/01/2027) : la vraie extract-piece, devant un Textract qui ne répond pas, répond la première
+    // — sa borne de lecture (son début + 110 s) tombe avant l'échéance de la réception (125 s) —, un 500 « le service de lecture n'a
+    // pas répondu à temps ». Sans le code de la lecture passagère, receive-email le prenait pour un refus définitif et déposait sans
+    // lecture la photo, peut-être celle d'un bordereau.
+    {
+      nom: LECTURE_SANS_REPONSE_DERRIERE_LA_RECEPTION,
+      preparer: (m, voisine) => lectureSansReponseDerriereLaReception(m, voisine),
       requete: requeteWebhook(evenementRecu()),
       attendu: {
         statut: 503, refusEnFrancais: true, depenses: [...ETAPES_LECTURE, 'AWS textract DetectDocumentText'],
@@ -2615,7 +2722,9 @@ const RECEIVE_EMAIL: ContratFonction = {
       preparer: (m, voisine) => {
         boiteAuxLettres(m, voisine, { octetsPar: { 'pj-0': DOCX } })
         m.sensibles.push(NOM_HORS_FORMAT)
-        m.pannes.push({ table: 'pieces_jointes_ecartees', operation: 'upsert', erreur: { code: '57014', message: messageQuiCite(m, 'canceling statement due to statement timeout') }, fois: 1 })
+        // Un refus DÉFINITIF (une contrainte) : la trace ne s'écrira pas mieux au rejeu (edge-receive-email-1901#1 ; le 57014
+        // d'hier, une panne passagère, se rejoue désormais, TRACE_EN_PANNE).
+        m.pannes.push({ table: 'pieces_jointes_ecartees', operation: 'upsert', erreur: { code: '23514', message: messageQuiCite(m, 'new row for relation "pieces_jointes_ecartees" violates check constraint') }, fois: 1 })
       },
       requete: requeteWebhook(evenementRecu({
         fichiers: [{ nom: NOM_HORS_FORMAT, type: 'application/msword' }, { nom: 'facture-1.png', type: 'image/png' }],
@@ -2628,9 +2737,50 @@ const RECEIVE_EMAIL: ContratFonction = {
           'écriture insert pieces', 'écriture upsert piece_textes_ocr',
         ],
         verifier: (_r, m) => [
-          ...journalise(m, /pièce jointe écartée NON consignée \(format, 8 octets\) : 57014$/, 'le refus de la trace'),
+          ...journalise(m, /pièce jointe écartée NON consignée \(format, 8 octets\) : 23514$/, 'le refus de la trace'),
           ...(lignes(m, 'pieces_jointes_ecartees').length === 0 ? [] : ['une trace écrite malgré le refus']),
           ...(lignes(m, 'pieces').length === 1 ? [] : [`${lignes(m, 'pieces').length} pièce(s) déposée(s) au lieu d’une`]),
+        ],
+      },
+    },
+    // EDGE-RECEIVE-EMAIL-1901#1 (relecture adverse du 01/01/2027) : la trace d'une pièce jointe écartée que la base, momentanément en
+    // erreur, n'écrit pas était traitée comme écrite — la réservation s'achevait, 200, Resend ne rejouait plus, et la pièce jointe
+    // se perdait sans trace. Une panne passagère (la règle d'en tête, 19/12/2026) laisse la réservation ouverte et rend 503 ;
+    // l'upsert du rejeu, `ignoreDuplicates`, n'écrit qu'une ligne.
+    {
+      nom: `${TRACE_EN_PANNE} — hors format`,
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine, { octetsPar: { 'pj-0': DOCX } })
+        m.sensibles.push(NOM_HORS_FORMAT)
+        m.pannes.push({ table: 'pieces_jointes_ecartees', operation: 'upsert', erreur: { code: '57014', message: messageQuiCite(m, 'canceling statement due to statement timeout') }, fois: 1 })
+      },
+      requete: requeteWebhook(evenementRecu({
+        fichiers: [{ nom: NOM_HORS_FORMAT, type: 'application/msword' }, { nom: 'facture-1.png', type: 'image/png' }],
+      })),
+      attendu: {
+        statut: 503, refusEnFrancais: true,
+        depenses: [...ecartee('pj-0'), ...deposee('pj-1')],
+        verifier: (_r, m) => [
+          ...journalise(m, /pièce jointe écartée NON consignée \(format, 8 octets\) : 57014$/, 'la panne de la trace'),
+          ...laisseAuRejeu(m, ['pj-0']),
+          ...(m.receptionsReservees[empreinteDeLaPieceJointe('pj-1')]?.acheveeLe ? [] : ['la pièce jointe déposée laissée au rejeu']),
+          ...(lignes(m, 'pieces').length === 1 ? [] : [`${lignes(m, 'pieces').length} pièce(s) déposée(s) au lieu d’une`]),
+        ],
+      },
+    },
+    {
+      nom: `${TRACE_EN_PANNE} — à la dernière tentative de Resend, le journal seul`,
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine, { octetsPar: { 'pj-0': DOCX } })
+        m.sensibles.push(NOM_HORS_FORMAT)
+        m.pannes.push({ table: 'pieces_jointes_ecartees', operation: 'upsert', erreur: { code: '57014', message: messageQuiCite(m, 'canceling statement due to statement timeout') }, fois: 1 })
+      },
+      requete: requeteWebhook(evenementRecu({ creeIlYaMs: 23 * 3_600_000, fichier: { nom: NOM_HORS_FORMAT, type: 'application/msword' } })),
+      attendu: {
+        statut: 200, depenses: ecartee('pj-0'),
+        verifier: (_r, m) => [
+          ...journalise(m, /pièce jointe écartée NON consignée \(format, 8 octets\) : 57014$/, 'la panne de la trace'),
+          ...(m.receptionsReservees[empreinteDeLaPieceJointe('pj-0')]?.acheveeLe ? [] : ['la réservation laissée ouverte sans rejeu']),
         ],
       },
     },
@@ -3180,7 +3330,8 @@ const RECEIVE_EMAIL: ContratFonction = {
         m.resend.pieceJointe = (demande) => (demande.id === 'pj-0'
           ? { data: null, error: { name: 'not_found', message: 'Pièce jointe introuvable chez Resend' } }
           : rendre(demande))
-        m.pannes.push({ table: 'pieces_jointes_ecartees', operation: 'upsert', erreur: { code: '57014', message: messageQuiCite(m, 'canceling statement due to statement timeout') }, fois: 1 })
+        // Un refus définitif de la trace (edge-receive-email-1901#1 ; une panne passagère se rejoue, TRACE_EN_PANNE).
+        m.pannes.push({ table: 'pieces_jointes_ecartees', operation: 'upsert', erreur: { code: '23514', message: messageQuiCite(m, 'new row for relation "pieces_jointes_ecartees" violates check constraint') }, fois: 1 })
         m.sensibles.push(NOM_PERDU)
       },
       requete: requeteWebhook(evenementRecu({ fichiers: [{ nom: NOM_PERDU, type: 'application/pdf' }, { nom: 'facture-1.png', type: 'image/png' }] })),
@@ -3188,8 +3339,30 @@ const RECEIVE_EMAIL: ContratFonction = {
         statut: 200,
         depenses: ['Resend piece-jointe', 'écriture upsert pieces_jointes_ecartees', ...deposee('pj-1')],
         verifier: (_r, m) => [
-          ...journalise(m, /pièce jointe écartée NON consignée \(depot, poids inconnu\) : 57014$/, 'le refus de la trace'),
+          ...journalise(m, /pièce jointe écartée NON consignée \(depot, poids inconnu\) : 23514$/, 'le refus de la trace'),
           ...ecartsConsignes(m, [], [NOM_PERDU]),
+          ...(lignes(m, 'pieces').length === 1 ? [] : [`${lignes(m, 'pieces').length} pièce(s) déposée(s) au lieu d’une`]),
+        ],
+      },
+    },
+    {
+      nom: `${TRACE_EN_PANNE} — un dépôt échoué`,
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine)
+        const rendre = m.resend.pieceJointe!
+        m.resend.pieceJointe = (demande) => (demande.id === 'pj-0'
+          ? { data: null, error: { name: 'not_found', message: 'Pièce jointe introuvable chez Resend' } }
+          : rendre(demande))
+        m.pannes.push({ table: 'pieces_jointes_ecartees', operation: 'upsert', erreur: { code: 'PGRST001', message: messageQuiCite(m, 'Could not connect to the database') }, fois: 1 })
+        m.sensibles.push(NOM_PERDU)
+      },
+      requete: requeteWebhook(evenementRecu({ fichiers: [{ nom: NOM_PERDU, type: 'application/pdf' }, { nom: 'facture-1.png', type: 'image/png' }] })),
+      attendu: {
+        statut: 503, refusEnFrancais: true,
+        depenses: ['Resend piece-jointe', 'écriture upsert pieces_jointes_ecartees', ...deposee('pj-1')],
+        verifier: (_r, m) => [
+          ...journalise(m, /pièce jointe écartée NON consignée \(depot, poids inconnu\) : PGRST001$/, 'la panne de la trace'),
+          ...laisseAuRejeu(m, ['pj-0']),
           ...(lignes(m, 'pieces').length === 1 ? [] : [`${lignes(m, 'pieces').length} pièce(s) déposée(s) au lieu d’une`]),
         ],
       },
@@ -8149,7 +8322,7 @@ function superPdp(m: Monde) {
       return Response.json({
         id: 7, direction: 'in',
         en_invoice: {
-          number: 'F-7', issue_date: '2026-09-30', seller: { name: 'Fournisseur fictif' }, buyer: { name: 'Dossier fictif' },
+          number: 'F-7', issue_date: '2026-09-30', type_code: 380, seller: { name: 'Fournisseur fictif' }, buyer: { name: 'Dossier fictif' },
           totals: { total_without_vat: '10.00', total_vat_amount: { value: '2.00', currency_code: 'EUR' }, total_with_vat: '12.00' },
         },
       })
@@ -8280,12 +8453,57 @@ function superPdpQuiRendDesIdentifiantsIllisibles(m: Monde, options: { pageSuiva
   m.hotes['api.superpdp.tech'] = async (requete) => {
     if (requete.method === 'GET' && new URL(requete.url).pathname === '/v1.beta/invoices') {
       const data = [{ id: 7, direction: 'in' }, ...IDENTIFIANTS_ILLISIBLES.map((id) => ({ id, direction: 'in' }))]
-      // La page suivante demandée après le DERNIER identifiant de la page : illisible, elle ne se demande pas.
-      return Response.json({ data: options.pageSuivante ? [...data, { id: ID_CHEMIN, direction: 'out' }] : data, has_after: options.pageSuivante === true })
+      // La page suivante demandée après le DERNIER identifiant de la page : illisible, elle ne se demande pas (et la relève, coupée,
+      // le dit). Sous `order=desc`, ce qui reste est plus ancien : `has_before` (superpdp-sync#1).
+      return Response.json({ data: options.pageSuivante ? [...data, { id: ID_CHEMIN, direction: 'out' }] : data, has_before: options.pageSuivante === true })
     }
     return suite(requete)
   }
 }
+/**
+ * Super PDP tel que la référence publique de son API décrit la liste (https://www.superpdp.tech/openapi/, GET /v1.beta/invoices,
+ * version 1.45.0.beta, lue le 01/01/2027) : `total` factures reçues, d'identifiants 1 à `total` ; `order=desc` range par identifiant
+ * décroissant, `ending_before_id` rend les strictement plus petits, `starting_after_id` les strictement plus grands, cent par page
+ * au plus ; `has_before` et `has_after` disent ce qui reste hors de la page de chaque côté, `count` le total. Les `connues` plus
+ * récentes sont déjà au dossier ; le détail d'une facture est `detail(id)` (superpdp-sync#1, #2).
+ */
+function superPdpSelonSaReference(m: Monde, total: number, connues: number, detail: (id: number) => unknown): void {
+  identifiantsSuperPdp(m); superPdp(m)
+  ;(m.base.pieces ??= []).push(...Array.from({ length: connues }, (_, i) => ({
+    id: identifiantGenere(), dossier_id: D, source: 'superpdp', superpdp_invoice_id: total - i,
+  })))
+  const suite = m.hotes['api.superpdp.tech']!
+  m.hotes['api.superpdp.tech'] = async (requete) => {
+    const url = new URL(requete.url)
+    if (requete.method === 'GET' && url.pathname === '/v1.beta/invoices') {
+      const avant = url.searchParams.get('ending_before_id')
+      const apres = url.searchParams.get('starting_after_id')
+      let ids = Array.from({ length: total }, (_, i) => i + 1)
+        .filter((id) => (avant === null || id < Number(avant)) && (apres === null || id > Number(apres)))
+      if (url.searchParams.get('order') === 'desc') ids = ids.reverse()
+      const page = ids.slice(0, 100)
+      return Response.json({
+        data: page.map((id) => ({ id, direction: 'in' })), count: total,
+        has_before: page.length > 0 && Math.min(...page) > 1, has_after: page.length > 0 && Math.max(...page) < total,
+      })
+    }
+    const detailDe = /^\/v1\.beta\/invoices\/(\d+)$/.exec(url.pathname)
+    if (requete.method === 'GET' && detailDe) return Response.json(detail(Number(detailDe[1])))
+    return suite(requete)
+  }
+}
+/** Le détail d'une facture de la référence ; `'absent'` ôte le type (BT-3), que la référence dit pourtant requis. */
+const factureDeLaReference = (id: number, typeCode: unknown = 380) => ({
+  id, direction: 'in',
+  en_invoice: {
+    number: `F-${id}`, issue_date: '2026-09-30', ...(typeCode === 'absent' ? {} : { type_code: typeCode }),
+    seller: { name: 'Fournisseur fictif' }, buyer: { name: 'Dossier fictif' },
+    totals: { total_without_vat: '10.00', total_vat_amount: { value: '2.00', currency_code: 'EUR' }, total_with_vat: '12.00' },
+  },
+})
+/** Les pièces que la synchronisation a écrites : celles d'avant, posées par le scénario, ne portent pas de `storage_path`. */
+const piecesImportees = (m: Monde) => lignes(m, 'pieces').filter((p) => p.storage_path !== undefined)
+
 const DEPENSES_DE_LA_FACTURE_7 = [
   'réseau POST api.superpdp.tech/oauth2/token', 'réseau GET api.superpdp.tech/v1.beta/invoices',
   'réseau GET api.superpdp.tech/v1.beta/invoices/7', 'stockage upload pieces', 'écriture insert pieces',
@@ -8340,7 +8558,7 @@ function trenteFacturesRecues(m: Monde) {
       return Response.json({
         id: Number(n), direction: 'in',
         en_invoice: {
-          number: `F-${n}`, issue_date: '2026-09-30', seller: { name: 'Fournisseur fictif' }, buyer: { name: 'Dossier fictif' },
+          number: `F-${n}`, issue_date: '2026-09-30', type_code: 380, seller: { name: 'Fournisseur fictif' }, buyer: { name: 'Dossier fictif' },
           totals: { total_without_vat: '10.00', total_vat_amount: { value: '2.00', currency_code: 'EUR' }, total_with_vat: '12.00' },
         },
       })
@@ -8487,15 +8705,183 @@ const SUPERPDP_SYNC: ContratFonction = {
       nom: 'un dernier identifiant illisible : la page suivante ne se demande pas',
       preparer: (m) => superPdpQuiRendDesIdentifiantsIllisibles(m, { pageSuivante: true }),
       requete: (s) => requeteDe(s, { personne: 'chef', corps: { dossierId: D } }),
-      attendu: { statut: 200, depenses: DEPENSES_DE_LA_FACTURE_7, verifier: septSeuleImportee(IDENTIFIANTS_ILLISIBLES.length + 1) },
+      attendu: {
+        statut: 200, depenses: DEPENSES_DE_LA_FACTURE_7,
+        verifier: (r, m) => [
+          ...septSeuleImportee(IDENTIFIANTS_ILLISIBLES.length + 1)(r, m),
+          ...(corpsDe(r).tronquee === true ? [] : ['la relève coupée ne se dit pas']),
+        ],
+      },
+    },
+    // SUPERPDP-SYNC#1 (relecture adverse du 01/01/2027) : la page suivante se demandait par `starting_after_id` — les plus GRANDS
+    // identifiants, sous `order=desc` — et la boucle s'arrêtait sur `has_after`, toujours faux sur la première page. La
+    // synchronisation ne lisait que les cent factures les plus récentes : les plus anciennes jamais importées, et rien ne le
+    // disait. Ici, cent cinq factures, les cent plus récentes déjà au dossier : les cinq plus anciennes s'importent.
+    {
+      nom: `${RELEVE_DE_SUPER_PDP} — les plus anciennes, au-delà des cent plus récentes déjà importées, s’importent`,
+      preparer: (m) => superPdpSelonSaReference(m, 105, 100, (id) => factureDeLaReference(id)),
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: { dossierId: D } }),
+      attendu: {
+        statut: 200,
+        depenses: [
+          'réseau POST api.superpdp.tech/oauth2/token', 'réseau GET api.superpdp.tech/v1.beta/invoices', 'réseau GET api.superpdp.tech/v1.beta/invoices',
+          ...[5, 4, 3, 2, 1].flatMap((id) => [`réseau GET api.superpdp.tech/v1.beta/invoices/${id}`, 'stockage upload pieces', 'écriture insert pieces']),
+        ],
+        verifier: (r, m) => [
+          ...(corpsDe(r).importees === 5 && corpsDe(r).deja_connues === 100 && corpsDe(r).tronquee === false ? [] : [`réponse : ${r.texte.slice(0, 300)}`]),
+          ...(JSON.stringify(piecesImportees(m).map((p) => p.superpdp_invoice_id)) === '[5,4,3,2,1]' ? [] : [`importées : ${JSON.stringify(piecesImportees(m).map((p) => p.superpdp_invoice_id))}`]),
+        ],
+      },
+    },
+    // Au-delà de cent factures nouvelles, la synchronisation s'arrête et le DIT : la réponse porte `tronquee`, et une phrase.
+    // Cent trente factures, aucune connue, encore en traitement chez Super PDP (sans `en_invoice`) : cent détails demandés.
+    {
+      nom: `${RELEVE_DE_SUPER_PDP} — au-delà de cent factures nouvelles, la relève tronquée le dit`,
+      preparer: (m) => superPdpSelonSaReference(m, 130, 0, (id) => ({ id, direction: 'in' })),
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: { dossierId: D } }),
+      attendu: {
+        statut: 200,
+        depenses: [
+          'réseau POST api.superpdp.tech/oauth2/token', 'réseau GET api.superpdp.tech/v1.beta/invoices',
+          ...Array.from({ length: 100 }, (_, i) => `réseau GET api.superpdp.tech/v1.beta/invoices/${130 - i}`),
+        ],
+        verifier: (r) => [
+          ...(corpsDe(r).tronquee === true && corpsDe(r).en_attente_traitement === 100 ? [] : [`réponse : ${r.texte.slice(0, 300)}`]),
+          ...(((corpsDe(r).erreurs ?? []) as string[]).some((e) => /^D'autres factures, plus anciennes, restent chez Super PDP/.test(e))
+            ? [] : [`la relève tronquée ne se dit pas : ${r.texte.slice(0, 300)}`]),
+        ],
+      },
+    },
+    {
+      nom: `${RELEVE_DE_SUPER_PDP} — vingt pages lues, toutes connues, la relève coupée le dit`,
+      preparer: (m) => superPdpSelonSaReference(m, 2_050, 2_050, (id) => factureDeLaReference(id)),
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: { dossierId: D } }),
+      attendu: {
+        statut: 200,
+        depenses: ['réseau POST api.superpdp.tech/oauth2/token', ...Array.from({ length: 20 }, () => 'réseau GET api.superpdp.tech/v1.beta/invoices')],
+        verifier: (r) => (corpsDe(r).tronquee === true && corpsDe(r).deja_connues === 2_000 && corpsDe(r).importees === 0 ? [] : [`réponse : ${r.texte.slice(0, 300)}`]),
+      },
+    },
+    {
+      nom: `${RELEVE_DE_SUPER_PDP} — une page suivante qui ne recule pas : la relève s’arrête et le dit`,
+      preparer: (m) => {
+        superPdpSelonSaReference(m, 3, 3, (id) => factureDeLaReference(id))
+        const suite = m.hotes['api.superpdp.tech']!
+        // Une plateforme qui ne suivrait pas sa référence : la même page, toujours « d'autres avant ».
+        m.hotes['api.superpdp.tech'] = async (requete) => (new URL(requete.url).pathname === '/v1.beta/invoices'
+          ? Response.json({ data: [3, 2, 1].map((id) => ({ id, direction: 'in' })), has_before: true })
+          : suite(requete))
+      },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: { dossierId: D } }),
+      attendu: {
+        statut: 200,
+        depenses: ['réseau POST api.superpdp.tech/oauth2/token', 'réseau GET api.superpdp.tech/v1.beta/invoices', 'réseau GET api.superpdp.tech/v1.beta/invoices'],
+        verifier: (r) => (corpsDe(r).tronquee === true && corpsDe(r).deja_connues === 3 ? [] : [`réponse : ${r.texte.slice(0, 300)}`]),
+      },
+    },
+    (() => {
+      // Chaque appel à 24 s : le jeton de 0 à 24 s, trois pages jusqu'à 96 s ; la quatrième partirait avec 24 s de reste, moins
+      // qu'un appel entier : la relève s'arrête et le dit, plutôt que la liste coupée au mur et « rien n'a été importé ».
+      const departs: number[] = []
+      return {
+        nom: `${RELEVE_DE_SUPER_PDP} — Super PDP lente : la relève s’arrête avant le mur, le dit, et les détails suivent`,
+        preparer: (m: Monde) => { departs.length = 0; superPdpSelonSaReference(m, 500, 250, (id) => ({ id, direction: 'in' })); superPdpLente(m, departs) },
+        requete: (s: string) => requeteDe(s, { personne: 'chef', corps: { dossierId: D } }),
+        attendu: {
+          statut: 200,
+          verifier: (r: Resultat) => {
+            const c = corpsDe(r)
+            return [
+              ...(JSON.stringify(departs.slice(0, 4)) === '[0,24000,48000,72000]' ? [] : [`appels partis à ${JSON.stringify(departs)} ms`]),
+              // Les cinquante nouvelles de la troisième page : une lue à 96 s, les quarante-neuf autres dites restantes.
+              ...(c.tronquee === true && c.deja_connues === 250 && c.en_attente_traitement === 1 && c.restantes === 49 ? [] : [`réponse : ${r.texte.slice(0, 300)}`]),
+            ]
+          },
+        },
+      }
+    })(),
+    // La cent unième nouvelle au milieu d'une page : deux cent cinquante factures, les cinquante plus récentes connues ; la
+    // relève s'arrête sur la 100 de la deuxième page, les cent d'avant (200 à 101) demandées.
+    {
+      nom: `${RELEVE_DE_SUPER_PDP} — la cent unième facture nouvelle au milieu d’une page : la relève s’y arrête et le dit`,
+      preparer: (m) => superPdpSelonSaReference(m, 250, 50, (id) => ({ id, direction: 'in' })),
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: { dossierId: D } }),
+      attendu: {
+        statut: 200,
+        depenses: [
+          'réseau POST api.superpdp.tech/oauth2/token', 'réseau GET api.superpdp.tech/v1.beta/invoices', 'réseau GET api.superpdp.tech/v1.beta/invoices',
+          ...Array.from({ length: 100 }, (_, i) => `réseau GET api.superpdp.tech/v1.beta/invoices/${200 - i}`),
+        ],
+        verifier: (r) => (corpsDe(r).tronquee === true && corpsDe(r).deja_connues === 50 && corpsDe(r).en_attente_traitement === 100
+          ? [] : [`réponse : ${r.texte.slice(0, 300)}`]),
+      },
+    },
+    // SUPERPDP-SYNC#2 (relecture adverse du 01/01/2027) : un avoir reçu s'importait comme une facture — montants positifs, confiance
+    // « haute », une charge comptée là où elle se réduit. Son type (BT-3, `type_code`) le dit : sans montants, le sens n'étant pas
+    // deviné, en confiance « basse », le résumé et le nom du fichier disant l'avoir. Un type que la norme ne nomme pas, de même.
+    ...([
+      ['un avoir (381)', 381, /^Avoir Super PDP F-1 - /, 'Avoir reçu via Super PDP'],
+      ['un type que la norme ne nomme pas (999)', 999, /^Document Super PDP F-1 - /, 'Document reçu via Super PDP'],
+      ['un type absent', 'absent', /^Document Super PDP F-1 - /, 'Document reçu via Super PDP'],
+    ] as const).map(([quoi, typeCode, nom, titre]): Scenario => {
+      // Le résumé déposé se lit par son Blob, dont le texte se recueille au dépôt : la vérification, synchrone, le trouve prêt.
+      const resumes = new Map<string, string>()
+      return {
+      nom: `${TYPE_DU_DOCUMENT_DE_SUPER_PDP} — ${quoi}`,
+      preparer: (m) => {
+        resumes.clear()
+        superPdpSelonSaReference(m, 1, 0, (id) => factureDeLaReference(id, typeCode))
+        const poser = m.fichiers.set.bind(m.fichiers)
+        m.fichiers.set = (cle: string, corps: unknown) => {
+          if (corps instanceof Blob) void corps.text().then((texte) => resumes.set(cle, texte))
+          return poser(cle, corps)
+        }
+      },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: { dossierId: D } }),
+      attendu: {
+        statut: 200,
+        depenses: [
+          'réseau POST api.superpdp.tech/oauth2/token', 'réseau GET api.superpdp.tech/v1.beta/invoices',
+          'réseau GET api.superpdp.tech/v1.beta/invoices/1', 'stockage upload pieces', 'écriture insert pieces',
+        ],
+        verifier: (_r, m) => {
+          const piece = piecesImportees(m)[0]
+          const resume = resumes.get(`pieces/${String(piece?.storage_path)}`) ?? ''
+          return [
+            ...(piece && piece.montant_ht === null && piece.montant_tva === null && piece.montant_ttc === null ? [] : [`montants : ${JSON.stringify(piece)}`]),
+            ...(piece?.confiance === 'basse' ? [] : [`confiance : ${String(piece?.confiance)}`]),
+            ...(nom.test(String(piece?.nom_fichier)) ? [] : [`nom du fichier : ${String(piece?.nom_fichier)}`]),
+            ...(resume.startsWith(titre) ? [] : [`résumé : ${resume.slice(0, 80)}`]),
+            ...(/ne sont pas repris sur la pièce/.test(resume) ? [] : [`la réserve ne se dit pas : ${resume.slice(0, 200)}`]),
+          ]
+        },
+      },
+      }
+    }),
+    {
+      nom: `${TYPE_DU_DOCUMENT_DE_SUPER_PDP} — une facture (380) : ses montants, en confiance « haute », comme hier`,
+      preparer: (m) => superPdpSelonSaReference(m, 1, 0, (id) => factureDeLaReference(id, 380)),
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: { dossierId: D } }),
+      attendu: {
+        statut: 200,
+        depenses: [
+          'réseau POST api.superpdp.tech/oauth2/token', 'réseau GET api.superpdp.tech/v1.beta/invoices',
+          'réseau GET api.superpdp.tech/v1.beta/invoices/1', 'stockage upload pieces', 'écriture insert pieces',
+        ],
+        verifier: (_r, m) => {
+          const piece = piecesImportees(m)[0]
+          return piece && piece.montant_ht === 10 && piece.montant_tva === 2 && piece.montant_ttc === 12 && piece.confiance === 'haute'
+            && /^Facture Super PDP F-1 - /.test(String(piece.nom_fichier)) ? [] : [`pièce : ${JSON.stringify(piece)}`]
+        },
+      },
     },
     {
       nom: 'les factures déjà importées illisibles : 503, rien d’importé',
       preparer: (m) => { identifiantsSuperPdp(m); superPdp(m); m.pannes.push({ table: 'pieces', operation: 'select', erreur: { message: 'délai dépassé', code: '57014' } }) },
       requete: (s) => requeteDe(s, { personne: 'chef', corps: { dossierId: D } }),
       attendu: {
-        statut: 503, refusEnFrancais: true,
-        depenses: ['réseau POST api.superpdp.tech/oauth2/token', 'réseau GET api.superpdp.tech/v1.beta/invoices'],
+        // Lue avant le jeton depuis superpdp-sync#1 : refusée, elle ne coûte aucun appel à Super PDP.
+        statut: 503, refusEnFrancais: true, depenses: [],
       },
     },
     (() => {
@@ -8577,6 +8963,7 @@ function superPdpQuiRecoit(m: Monde) {
 }
 
 export const EMISSION_D_UNE_SUPERPDP_LENTE = 'superpdp-emit — le jeton et la validation à une minute chacun : l’envoi ne part pas sans ses 25 s avant le mur, rien de réservé, 504'
+export const DEPOT_NON_ENREGISTRE = 'superpdp-emit — un dépôt réussi que la transmission n’enregistre pas (superpdp-emit#1)'
 export const EMISSION_AU_STATUT_ILLISIBLE = 'superpdp-emit — la facture partie, puis son statut illisible (500) : 200, la facture dite partie, son numéro rendu, « Actualiser » conseillé'
 export const EMISSION_AU_JETON_REFUSE = 'superpdp-emit — actualiser, le jeton refusé : 502 en français, sans la raison anglaise de Super PDP'
 export const EMISSION_AUX_EVENEMENTS_ILLISIBLES = 'superpdp-emit — actualiser, des événements illisibles : écartés et comptés, ni écrits ni rendus, la transmission jugée sur les lisibles'
@@ -8767,6 +9154,95 @@ const SUPERPDP_EMIT: ContratFonction = {
       requete: (s: string) => requeteDe(s, { personne: 'chef', corps: EMISSION('envoyer') }),
       attendu: { statut: connue ? 409 : 500, refusEnFrancais: true, verifier: reservationDite(connue) },
     })),
+    // SUPERPDP-EMIT#1 (relecture adverse du 01/01/2027) : un dépôt réussi dont l'issue ne s'enregistrait pas laissait la transmission
+    // « envoi », sans numéro, pour toujours — aucune actualisation ne la reprenait, l'écran la disait abandonnable après un quart
+    // d'heure (son abandon écrit « rien n'est parti »), et un rejet qui suivait ne s'y reportait pas. L'écriture se retente une fois ;
+    // en échec, la réponse le dit ; « Actualiser » reprend la transmission restée « envoi » sans numéro.
+    {
+      nom: `${DEPOT_NON_ENREGISTRE} — une coupure passagère : l’écriture retentée, la transmission déposée sous son numéro`,
+      preparer: (m) => {
+        superPdpQuiRecoit(m); factureValidee(m); transmissionsReservables(m)
+        m.pannes.push({ table: 'transmissions_factures', operation: 'update', erreur: { code: '57014', message: 'canceling statement due to statement timeout' }, fois: 1 })
+      },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: EMISSION('envoyer') }),
+      attendu: {
+        statut: 200,
+        verifier: (r, m) => {
+          const t = lignes(m, 'transmissions_factures')[0]
+          return [
+            ...(corpsDe(r).ok === true && t?.etat === 'depose' && t.flux_id === '43' ? [] : [`transmission : ${JSON.stringify(t)} ; ${r.texte.slice(0, 200)}`]),
+            ...(corpsDe(r).avertissement === undefined ? [] : [`un avertissement de trop : ${String(corpsDe(r).avertissement)}`]),
+          ]
+        },
+      },
+    },
+    {
+      nom: `${DEPOT_NON_ENREGISTRE} — deux échecs : la facture dite partie sous son numéro, sa transmission à ne pas abandonner`,
+      preparer: (m) => {
+        superPdpQuiRecoit(m); factureValidee(m); transmissionsReservables(m)
+        m.pannes.push({ table: 'transmissions_factures', operation: 'update', erreur: { code: '57014', message: 'canceling statement due to statement timeout' }, fois: 2 })
+      },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: EMISSION('envoyer') }),
+      attendu: {
+        statut: 200,
+        verifier: (r, m) => {
+          const avertissement = String(corpsDe(r).avertissement)
+          return [
+            ...(corpsDe(r).ok === true && corpsDe(r).superpdp_invoice_id === 43 ? [] : [r.texte.slice(0, 200)]),
+            ...(/partie sous le numéro Super PDP 43/.test(avertissement) && /ne doit pas être abandonnée/.test(avertissement)
+              ? [] : [`l’avertissement ne le dit pas : ${avertissement}`]),
+            // La réservation est fraîche : une autre requête pourrait encore l'écrire, rien ne la reprend dans celle-ci.
+            ...(lignes(m, 'transmissions_factures')[0]?.etat === 'envoi' ? [] : [`transmission : ${JSON.stringify(lignes(m, 'transmissions_factures')[0])}`]),
+          ]
+        },
+      },
+    },
+    {
+      nom: `${DEPOT_NON_ENREGISTRE} — « Actualiser » reprend la transmission restée « envoi », puis y reporte le rejet`,
+      preparer: (m) => {
+        superPdpQuiRecoit(m); factureValidee(m, { superpdp_invoice_id: 43 })
+        m.base.transmissions_factures = [{
+          id: identifiantGenere(), dossier_id: D, facture_id: FACTURE, canal: 'superpdp', hote: 'api.superpdp.tech', flux_id: null, etat: 'envoi',
+          detail: null, cree_le: new Date(Date.now() - 20 * 60_000).toISOString(),
+        }]
+        const suite = m.hotes['api.superpdp.tech']
+        m.hotes['api.superpdp.tech'] = async (requete) => (new URL(requete.url).pathname === '/v1.beta/invoices/43'
+          ? Response.json({
+            id: 43,
+            events: [
+              { id: 1, status_code: 'fr:200', status_text: 'Déposée', created_at: '2026-10-10T08:00:00Z' },
+              { id: 2, status_code: 'fr:501', status_text: 'Irrecevable', created_at: '2026-10-10T09:00:00Z' },
+            ],
+          })
+          : suite(requete))
+      },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: EMISSION('actualiser') }),
+      attendu: {
+        statut: 200,
+        verifier: (_r, m) => {
+          const t = lignes(m, 'transmissions_factures')[0]
+          return t?.etat === 'rejete' && t.flux_id === '43' ? [] : [`transmission : ${JSON.stringify(t)}`]
+        },
+      },
+    },
+    {
+      nom: `${DEPOT_NON_ENREGISTRE} — « Actualiser » laisse une réservation fraîche, qu’un envoi en cours peut encore écrire`,
+      preparer: (m) => {
+        superPdpQuiRecoit(m); factureValidee(m, { superpdp_invoice_id: 43 })
+        m.base.transmissions_factures = [{
+          id: identifiantGenere(), dossier_id: D, facture_id: FACTURE, canal: 'superpdp', hote: 'api.superpdp.tech', flux_id: null, etat: 'envoi',
+          detail: null, cree_le: new Date().toISOString(),
+        }]
+      },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: EMISSION('actualiser') }),
+      attendu: {
+        statut: 200,
+        verifier: (_r, m) => {
+          const t = lignes(m, 'transmissions_factures')[0]
+          return t?.etat === 'envoi' && t.flux_id === null ? [] : [`transmission : ${JSON.stringify(t)}`]
+        },
+      },
+    },
     {
       nom: EMISSION_AU_STATUT_ILLISIBLE,
       preparer: (m) => {
@@ -10623,6 +11099,7 @@ function refusDeLAuteurNonLu(r: Resultat, monde: Monde): string[] {
 // 03/12/2026), l'auteur de la connexion posé au chef.
 // Les scénarios de DEPOT-EDGE-Q1, que les défauts plantés désignent (edgeFunctionsHttp.test.ts).
 export const RECEPTION_REFUSEE_PAR_LA_BASE = 'recevoir_achat — la pièce refusée par la base (un code) : ses deux fichiers se retirent, le retrait vérifié, rien ne reste'
+export const RECEPTION_ECHEC_SANS_ECRITURE = 'recevoir_achat — un échec passager du stockage qui n’a rien écrit : aucun fichier dit laissé (diff-36#3)'
 export const RECEPTION_DEPOT_SANS_REPONSE = 'recevoir_achat — un fichier déposé sans réponse du stockage : retiré, le retrait vérifié, rien de laissé'
 export const RECEPTION_DEPOT_SANS_REPONSE_LAISSE = 'recevoir_achat — un fichier déposé sans réponse du stockage, son retrait sans effet : il se compte et se dit'
 export const RECEPTION_DEPOT_REFUSE = 'recevoir_achat — le stockage refuse le fichier (413) : rien n’est déposé, aucun retrait tenté'
@@ -10880,6 +11357,47 @@ export const SCENARIOS_RECEPTION_SOUS_L_AUTEUR: readonly Scenario[] = ([
       ],
     },
   })),
+  // DIFF-36#3 (relecture adverse du 01/01/2027) : un échec passager du stockage qui n'a RIEN écrit (un 503 rendu avant
+  // l'écriture) faisait dire « il reste dans le dossier » d'un fichier absent — le retrait ne nomme que ce qu'il supprime. Seul un
+  // fichier que le stockage tient encore reste ; une relecture qui échoue garde le côté fermé.
+  ...([
+    ['l’original', 0, 'La facture n\'a pas pu être déposée'],
+    ['la version lisible', 1, 'Sa version lisible n\'a pas pu être déposée'],
+  ] as const).map(([quoi, sauter, phrase]): Scenario => ({
+    nom: `${RECEPTION_ECHEC_SANS_ECRITURE} — ${quoi}`,
+    preparer: (m) => {
+      plateformeDesAchats()(m); accesAchats(true)(m)
+      m.pannes.push({ stockage: 'upload', erreur: { message: 'Service Unavailable', status: 503 }, fois: 1, sauter })
+    },
+    requete: (s) => requeteDe(s, { personne: 'client', corps: RECEPTION_D_UN_ACHAT }),
+    attendu: {
+      statut: 500, refusEnFrancais: true,
+      verifier: (r, m) => [
+        ...(m.fichiers.size === 0 ? [] : [`${m.fichiers.size} fichier(s) resté(s) au stockage`]),
+        ...(corpsDe(r).fichiers_laisses === 0 && String(corpsDe(r).error).startsWith(phrase)
+          && !/pas pu être retirés?|restent? dans le dossier/.test(String(corpsDe(r).error)) ? [] : [r.texte.slice(0, 300)]),
+        ...(m.journaux.some((j) => /non retiré/.test(j.texte)) ? ['un fichier dit non retiré au journal'] : []),
+        ...(lignes(m, 'pieces').length === 0 ? [] : ['une pièce écrite']),
+      ],
+    },
+  })),
+  {
+    nom: `${RECEPTION_ECHEC_SANS_ECRITURE} — la relecture du stockage en échec : le fichier dit laissé, le côté fermé`,
+    preparer: (m) => {
+      plateformeDesAchats()(m); accesAchats(true)(m)
+      m.pannes.push({ stockage: 'upload', erreur: { message: 'Service Unavailable', status: 503 }, fois: 1 })
+      m.pannes.push({ stockage: 'list', erreur: { message: 'Service Unavailable', status: 503 }, fois: 1 })
+    },
+    requete: (s) => requeteDe(s, { personne: 'client', corps: RECEPTION_D_UN_ACHAT }),
+    attendu: {
+      statut: 500, refusEnFrancais: true,
+      verifier: (r, m) => [
+        ...(m.journal.some((e) => e.genre === 'stockage' && e.operation === 'list') ? [] : ['aucune relecture du stockage']),
+        ...(corpsDe(r).fichiers_laisses === 1 && /il reste dans le dossier/.test(String(corpsDe(r).error)) ? [] : [r.texte.slice(0, 300)]),
+        ...journalise(m, /^\[plateforme-agreee\] recevoir_achat : 1 fichier\(s\) déposé\(s\) non retiré\(s\)$/, 'le fichier peut-être resté, compté'),
+      ],
+    },
+  },
   {
     nom: RECEPTION_DEPOT_SANS_REPONSE_LAISSE,
     preparer: (m) => {
@@ -10923,7 +11441,8 @@ export const SCENARIOS_RECEPTION_SOUS_L_AUTEUR: readonly Scenario[] = ([
     requete: (s) => requeteDe(s, { personne: 'client', corps: RECEPTION_D_UN_ACHAT }),
     attendu: {
       statut: 500, refusEnFrancais: true,
-      depenses: [...DEPOT_D_UN_ACHAT, 'stockage remove pieces'],
+      // Les deux fichiers que le retrait ne nomme pas se cherchent au stockage, qui les tient encore (diff-36#3).
+      depenses: [...DEPOT_D_UN_ACHAT, 'stockage remove pieces', 'stockage list pieces', 'stockage list pieces'],
       verifier: (r, m) => [
         ...(m.fichiers.size === 2 ? [] : [`${m.fichiers.size} fichier(s) au stockage au lieu des deux`]),
         ...(corpsDe(r).fichiers_laisses === 2 && /Les fichiers envoyés n'ont pas pu être retirés/.test(String(corpsDe(r).error)) ? [] : [r.texte.slice(0, 300)]),
@@ -11928,6 +12447,8 @@ export const SCENARIOS_ACOMPTES_EN_BASE: Readonly<Record<'superpdp-emit' | 'plat
 // 22/11/2026) et sur la même, baissée en mémoire (l'état d'avant, éprouvé tant que son code existe). Les PDF sont FICTIFS, fabriqués par le test (pdf-lib) : leurs octets arrivent ici.
 
 /** Les PDF fictifs des scénarios : le bordereau, une facture ordinaire, un PDF qui ne se lit pas. */
+/** La seconde de lecture des PDF d'un e-mail, comptée en temps de lecture seulement (scen-depot-mail#1). */
+export const SECONDE_DES_PDF = 'la seconde de lecture des PDF, comptée en temps de lecture (scen-depot-mail#1)'
 export interface PdfDesBordereaux { bordereau: Uint8Array<ArrayBuffer>; facture: Uint8Array<ArrayBuffer>; illisible: Uint8Array<ArrayBuffer> }
 
 /** Un nom de pièce jointe inventé pour le bordereau, qu'aucun journal ni aucune trace ne doit porter. */
@@ -12106,6 +12627,77 @@ export function scenariosDesBordereauxLeves(pdf: PdfDesBordereaux): Scenario[] {
           ...(m.fichiers.size === 0 ? [] : ['un fichier est arrivé au stockage']),
           ...(lignes(m, 'documents_divers').length === 0 ? [] : ['un document posé']),
           ...sansExtractPiece(m),
+        ],
+      },
+    },
+    // SCEN-DEPOT-MAIL#1 (relecture adverse du 01/01/2027) : la seconde de lecture des PDF était une échéance d'horloge posée avant la
+    // boucle des pièces jointes — le téléchargement et la lecture des pièces d'avant la consommaient, et un bordereau en fin d'e-mail
+    // n'était plus lu : au-delà du plafond, il entrait au dossier sans aucune lecture. Elle se compte en temps de lecture seulement.
+    {
+      nom: `${SECONDE_DES_PDF} — au-delà du plafond, après une image longue à télécharger : le bordereau écarté quand même`,
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine, { octetsPar: { 'pj-1': pdf.bordereau } })
+        lecturesDuJourEnBase(m, { pieces: 100 })
+        m.sensibles.push(NOM_DU_BORDEREAU, ...NOMINATIFS_DU_BORDEREAU)
+        const servir = m.hotes[HOTE_PIECES_JOINTES]!
+        m.hotes[HOTE_PIECES_JOINTES] = (requete) => {
+          if (new URL(requete.url).pathname === '/pj-0') m.decalageHorloge += 2_000
+          return servir(requete)
+        }
+      },
+      requete: requeteWebhook(evenementRecu({ fichiers: [{ nom: 'facture-0.png', type: 'image/png' }, { nom: NOM_DU_BORDEREAU, type: 'application/pdf' }] })),
+      attendu: {
+        statut: 200,
+        depenses: ['Resend piece-jointe', `réseau GET ${HOTE_PIECES_JOINTES}/pj-0`, 'stockage upload pieces', 'écriture insert pieces', ...ecartee('pj-1')],
+        verifier: (_r, m) => [
+          ...journalise(m, /^Pièce jointe écartée, forme d'un bordereau de télétransmission : pj-1$/, 'le bordereau écarté'),
+          ...ecartsConsignes(m, [{ raison: 'bordereau', octets: pdf.bordereau.length }], [NOM_DU_BORDEREAU, ...NOMINATIFS_DU_BORDEREAU]),
+          // Ce que la fonction a écrit : sans `created_at` (les lectures du jour posées d'avance en portent un).
+          ...(lignes(m, 'pieces').filter((p) => p.created_at === undefined).length === 1 ? [] : ['l’image n’est pas posée, ou le bordereau l’est']),
+          ...sansLecture(m, 1, 'plafond de 100 lectures par jour atteint'),
+        ],
+      },
+    },
+    {
+      nom: `${SECONDE_DES_PDF} — après une facture que la lecture met deux secondes à lire : le bordereau écarté quand même`,
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine, { octetsPar: { 'pj-0': pdf.facture, 'pj-1': pdf.bordereau } })
+        m.sensibles.push(NOM_DU_BORDEREAU, ...NOMINATIFS_DU_BORDEREAU)
+        const lire = m.hotes[HOTE_PROJET]!
+        m.hotes[HOTE_PROJET] = (requete) => { m.decalageHorloge += 2_000; return lire(requete) }
+      },
+      requete: requeteWebhook(evenementRecu({ fichiers: [{ nom: 'facture-0.pdf', type: 'application/pdf' }, { nom: NOM_DU_BORDEREAU, type: 'application/pdf' }] })),
+      attendu: {
+        statut: 200, depenses: [...deposeePdf('pj-0'), ...ecartee('pj-1')],
+        verifier: (_r, m) => [
+          ...journalise(m, /^Pièce jointe écartée, forme d'un bordereau de télétransmission : pj-1$/, 'le bordereau écarté'),
+          ...ecartsConsignes(m, [{ raison: 'bordereau', octets: pdf.bordereau.length }], [NOM_DU_BORDEREAU, ...NOMINATIFS_DU_BORDEREAU]),
+          ...(lignes(m, 'pieces').length === 1 ? [] : ['la facture n’est pas posée, ou le bordereau l’est']),
+          ...(((m.notes.appelsExtractPiece ?? []) as unknown[]).length === 1 ? [] : ['extract-piece a lu le bordereau']),
+        ],
+      },
+    },
+    // La seconde reste COMMUNE à tous les PDF de l'e-mail (le budget de calcul d'une requête) : la lecture du texte d'un premier PDF
+    // qui la prend toute — chaque mesure de la fonction avance ici de 300 ms, le temps de ce seul PDF — laisse le second sans
+    // lecture du texte (à sa borne d'emblée, jamais « sans page », ce que sa lecture dirait), déposé comme avant (BOR6-Q1 (A)), et lu
+    // par extract-piece.
+    {
+      nom: `${SECONDE_DES_PDF} — la seconde reste commune : un premier PDF qui la prend toute, le second déposé comme avant`,
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine, { octetsPar: { 'pj-0': pdf.facture, 'pj-1': pdf.illisible } })
+        const servir = m.hotes[HOTE_PIECES_JOINTES]!
+        m.hotes[HOTE_PIECES_JOINTES] = (requete) => {
+          m.avanceParMesureFine = new URL(requete.url).pathname === '/pj-0' ? 300 : 0
+          return servir(requete)
+        }
+      },
+      requete: requeteWebhook(evenementRecu({ fichiers: [{ nom: 'facture-0.pdf', type: 'application/pdf' }, { nom: 'facture-1.pdf', type: 'application/pdf' }] })),
+      attendu: {
+        statut: 200, depenses: [...deposeePdf('pj-0'), ...deposeePdf('pj-1')],
+        verifier: (_r, m) => [
+          ...journalise(m, /^\[receive-email\] texte du PDF non lu \(borne\), pièce jointe déposée comme avant : pj-0$/, 'le premier PDF à sa borne'),
+          ...journalise(m, /^\[receive-email\] texte du PDF non lu \(borne\), pièce jointe déposée comme avant : pj-1$/, 'le second sans reste'),
+          ...(lignes(m, 'pieces').length === 2 ? [] : ['les deux factures ne sont pas posées']),
         ],
       },
     },

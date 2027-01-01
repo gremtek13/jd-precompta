@@ -1720,6 +1720,15 @@ async function actualiserStatut(
   return { dernierStatut: dernier?.status_code ?? null, evenements, ecartes }
 }
 
+// UN DÉPÔT QUE LA TRANSMISSION N'A PAS ENREGISTRÉ (superpdp-emit#1, relecture adverse du 01/01/2027). Super PDP a reçu la facture
+// et rendu son numéro, mais l'écriture de l'issue sur la transmission a échoué : elle restait « envoi », sans numéro, pour toujours
+// — le report ci-dessous ne vise qu'une transmission déposée de ce numéro, l'écran la disait abandonnable après un quart d'heure
+// (son abandon écrit « rien n'est parti »), et un rejet qui suivait ne s'y reportait pas. Une transmission Super PDP de la facture
+// restée « envoi » sans numéro reçoit donc le numéro relu et l'état « déposée », avant la suite de l'historique — seulement
+// passé le mur d'une fonction (150 s) depuis sa réservation : plus aucun envoi ne peut alors l'écrire lui-même. Elle se compte
+// d'abord (une lecture, sans liste) : l'actualisation d'une transmission en règle n'écrit rien de plus qu'hier.
+const FIN_DE_TOUT_ENVOI_MS = 150_000
+
 // Ce que l'historique dit se reporte sur la transmission DÉPOSÉE de ce numéro (`suiteDeLHistorique`). Rejetée ou
 // acceptée, elle ne change plus — le déclencheur le garantit —, et le report ne vaut que tant qu'elle est déposée :
 // deux actualisations concurrentes ne s'écrasent pas. Non bloquant, comme l'historique : la facture est partie, et une
@@ -1727,6 +1736,17 @@ async function actualiserStatut(
 async function reporterSurLaTransmission(
   admin: ReturnType<typeof createClient>, factureId: string, superpdpInvoiceId: number, evenements: InvoiceEvent[],
 ): Promise<void> {
+  const limite = new Date(Date.now() - FIN_DE_TOUT_ENVOI_MS).toISOString()
+  const { count: restees, error: erreurDesRestees } = await admin.from("transmissions_factures")
+    .select("id", { count: "exact", head: true })
+    .eq("facture_id", factureId).eq("canal", "superpdp").eq("etat", "envoi").is("flux_id", null).lt("cree_le", limite)
+  if (erreurDesRestees) console.error(`[superpdp-emit] transmissions restées « envoi » non lues : ${citationDeLErreur(erreurDesRestees)}`)
+  if ((restees ?? 0) > 0) {
+    const { error: erreurReprise } = await admin.from("transmissions_factures")
+      .update({ etat: "depose", flux_id: String(superpdpInvoiceId) })
+      .eq("facture_id", factureId).eq("canal", "superpdp").eq("etat", "envoi").is("flux_id", null).lt("cree_le", limite)
+    if (erreurReprise) console.error(`[superpdp-emit] transmission restée « envoi » non reprise : ${citationDeLErreur(erreurReprise)}`)
+  }
   const suite = suiteDeLHistorique(evenements)
   if (!suite) return
   const { error } = await admin.from("transmissions_factures")
@@ -2246,10 +2266,24 @@ Deno.serve(async (req: Request) => {
     // LA FACTURE EST PARTIE : plus rien ne se dit en échec (relecture adverse du 12/12/2026). Un numéro que la facture n'a pas
     // pu noter, ou un premier statut que Super PDP n'a pas rendu, faisaient répondre « Erreur inattendue » (500) à une facture
     // transmise. La transmission déposée garde le numéro, et « Actualiser » le retrouve ; la réponse le dit, en succès.
+    // Un dépôt que la transmission n'a pas enregistré (superpdp-emit#1, voir `reporterSurLaTransmission`) se retente une fois ;
+    // encore en échec, la réponse dit le numéro sous lequel la facture est partie, et que sa transmission ne s'abandonne pas.
+    let suiviEcrit = !erreurSuivi
+    if (!suiviEcrit) {
+      const { error: erreurDuSecondSuivi } = await admin.from("transmissions_factures").update(suivi).eq("id", reservee.id).eq("etat", "envoi")
+      if (erreurDuSecondSuivi) console.error(`[superpdp-emit] dépôt toujours non enregistré sur la transmission : ${citationDeLErreur(erreurDuSecondSuivi)}`)
+      else suiviEcrit = true
+    }
     const avertissements: string[] = []
     const { error: updateError } = await admin.from("factures_emises").update({ superpdp_invoice_id: issue.id }).eq("id", factureId)
     if (updateError) {
       console.error(`[superpdp-emit] numéro Super PDP non écrit sur la facture : ${citationDeLErreur(updateError)}`)
+    }
+    if (!suiviEcrit) {
+      avertissements.push(updateError
+        ? `La facture est partie sous le numéro Super PDP ${issue.id}, que ni sa transmission ni la facture n'ont pu noter : sa transmission reste « en cours » et ne doit pas être abandonnée ; le numéro se retrouve sur Super PDP.`
+        : `La facture est partie sous le numéro Super PDP ${issue.id}, mais sa transmission n'a pas pu l'enregistrer : elle reste « en cours » et ne doit pas être abandonnée ; « Actualiser », dans quelques minutes, la reprendra.`)
+    } else if (updateError) {
       avertissements.push("Son numéro Super PDP n'a pas pu être noté sur la facture : « Actualiser » le reprendra de sa transmission.")
     }
 

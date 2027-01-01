@@ -386,23 +386,32 @@ async function retirerLeFichierDepose(
 //
 // Le gestionnaire l'appelle par `noterLaPieceJointeEcartee`, sa jumelle propre à chaque réception, qui retient aussi les
 // dépôts échoués de CETTE réception (EDGE-Q2 ; SECU5, relecture de sécurité du 02/12/2026).
+//
+// LA TRACE QUE LA BASE N'ÉCRIT PAS (edge-receive-email-1901#1, relecture adverse du 01/01/2027) : l'issue se rend — écrite (ou
+// déjà là : l'upsert n'écrit rien), passagère (la base momentanément en erreur, `refusPassagerDeLaBase`, ou une exception), ou
+// refusée (une contrainte). Elle se perdait sans trace sous un 200 : une trace passagère se rejoue désormais, comme le dépôt
+// (la règle d'en tête, 19/12/2026) — la réservation reste ouverte, la réception rend 503 ; un refus définitif garde le journal.
 async function consignerLaPieceJointeEcartee(
   supabase: ReturnType<typeof createClient>, dossierId: string, emailId: string, pieceJointeId: string,
   raison: "format" | "taille" | "depot" | "vide" | "bordereau" | "numero_de_securite_sociale", octets: number | null,
-): Promise<void> {
+): Promise<"ecrite" | "passagere" | "refusee"> {
   let erreur: string | null
+  let issue: "ecrite" | "passagere" | "refusee" = "ecrite"
   try {
     const empreinte = await hashBytes(new TextEncoder().encode(JSON.stringify([emailId, pieceJointeId])))
     const { error } = await supabase
       .from("pieces_jointes_ecartees")
       .upsert({ dossier_id: dossierId, raison, octets, empreinte }, { onConflict: "dossier_id,empreinte", ignoreDuplicates: true })
     erreur = error ? genreDeLErreur(error) : null
+    if (error) issue = refusPassagerDeLaBase(error) ? "passagere" : "refusee"
   } catch (err) {
     erreur = genreDeLException(err)
+    issue = "passagere"
   }
   if (erreur !== null) {
     console.error(`[receive-email] pièce jointe écartée NON consignée (${raison}, ${octets === null ? "poids inconnu" : `${octets} octets`}) : ${erreur}`)
   }
+  return issue
 }
 
 // LES ÉLÉMENTS DE L'E-MAIL QUI NE SONT PAS DES PIÈCES JOINTES, COMPTÉS AU JOURNAL (ligne 22.92 ; décision du cabinet du
@@ -1924,7 +1933,8 @@ const BORDEREAUX_ECARTES_A_LA_RECEPTION = true
 const NUMEROS_DE_SECURITE_SOCIALE_ECARTES_A_LA_RECEPTION = false
 
 // LES BORNES DE LA LECTURE. Une Edge Function a 2 s de calcul par requête : la lecture de TOUS les PDF d'un e-mail tient dans
-// une même seconde de durée (mesurée par l'horloge, qui ne compte pas moins que le calcul), et chaque PDF dans 48 Mio d'octets
+// une même seconde de durée (mesurée par l'horloge, qui ne compte pas moins que le calcul ; la durée de leurs seules lectures, pas
+// celle des téléchargements ni des lectures d'extract-piece qui les séparent, scen-depot-mail#1), et chaque PDF dans 48 Mio d'octets
 // décompressés (la mémoire est de 256 Mo, la pièce jointe en prend jusqu'à 20). Mesuré le 21/11/2026 : un bordereau de
 // quelques pages se reconnaît en quelques dizaines de millisecondes ; un PDF de 30 pages de texte se lit en une centaine.
 const LECTURE_DES_PDF_MS = 1000
@@ -2403,9 +2413,13 @@ Deno.serve(async (req: Request) => {
   // rejeu de Resend arrivé pendant que cette réception lit encore — le cas même d'EDGE-Q2 — effaçait, en finissant, la marque
   // de ses dépôts échoués ; elle achevait alors la réservation d'une pièce jointe perdue, que le rejeu tardif ne reprenait plus.
   const depotsEchoues = new Set<string>()
-  const noterLaPieceJointeEcartee: typeof consignerLaPieceJointeEcartee = (client, dossierId, emailId, pieceJointeId, raison, poids) => {
+  const noterLaPieceJointeEcartee: typeof consignerLaPieceJointeEcartee = async (client, dossierId, emailId, pieceJointeId, raison, poids) => {
     if (raison === "depot") depotsEchoues.add(pieceJointeId)
-    return consignerLaPieceJointeEcartee(client, dossierId, emailId, pieceJointeId, raison, poids)
+    const issue = await consignerLaPieceJointeEcartee(client, dossierId, emailId, pieceJointeId, raison, poids)
+    // Une trace que la base n'a pas écrite, momentanément en erreur, se rejoue (edge-receive-email-1901#1) : un échec passager de la
+    // réception (voir `echecsPassagers`) ; à la dernière tentative de Resend, il n'y a rien de mieux que le journal.
+    if (issue === "passagere" && !derniere) echecsPassagers.add(pieceJointeId)
+    return issue
   }
   // LES ÉCHECS PASSAGERS DE CETTE RÉCEPTION (voir `statutPassager`) : leur réservation ne s'achève pas, rien ne se consigne, et la
   // réception rend 503 — Resend rejoue, et le rejeu reprend la pièce jointe (après quatre minutes, la réservation morte) sans
@@ -2425,8 +2439,11 @@ Deno.serve(async (req: Request) => {
     }
     echecsPassagers.add(pieceJointeId)
   }
-  // L'échéance commune des lectures de PDF de cet e-mail (BOR6) : posée une fois, avant la première pièce jointe.
-  const finDesLecturesMs = performance.now() + LECTURE_DES_PDF_MS
+  // La seconde commune des lectures de PDF de cet e-mail (BOR6), comptée en temps de LECTURE seulement : chaque lecture en retranche
+  // sa durée mesurée. Une échéance d'horloge posée avant la boucle (scen-depot-mail#1, relecture adverse du 01/01/2027) se
+  // consommait aussi aux téléchargements et aux lectures d'extract-piece des pièces jointes d'avant : un bordereau en fin d'e-mail
+  // n'était plus lu, et au-delà du plafond des lectures il entrait au dossier sans aucune lecture.
+  let resteDesLecturesPdfMs = LECTURE_DES_PDF_MS
   let nbEngagees = 0
   for (const fichier of fichiers) {
     // Le budget, avant d'engager la pièce jointe : au-delà, rien de plus ne s'engage, et le rejeu reprendra la suite.
@@ -2530,7 +2547,9 @@ Deno.serve(async (req: Request) => {
       // bordereau prenait le type de son extension et n'était pas lu — et, en « .csv », ni Textract ni le classement ne le lisaient.
       // Depuis RECEP2-Q1a, `type` est celui des octets pour un PDF : le second terme reste, pour le jour où la règle changerait.
       if (BORDEREAUX_ECARTES_A_LA_RECEPTION && (type === "application/pdf" || typeParSignature(bytes.subarray(0, 16)) === "application/pdf")) {
-        const lecture = await formeDUnBordereauDansLePdf(bytes, finDesLecturesMs)
+        const debutDeLaLecture = performance.now()
+        const lecture = await formeDUnBordereauDansLePdf(bytes, debutDeLaLecture + resteDesLecturesPdfMs)
+        resteDesLecturesPdfMs -= performance.now() - debutDeLaLecture
         if (lecture.forme === "bordereau") {
           console.warn(`Pièce jointe écartée, forme d'un bordereau de télétransmission : ${fichier.id}`)
           await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "bordereau", bytes.byteLength)

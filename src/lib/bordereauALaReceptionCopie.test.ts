@@ -113,8 +113,13 @@ describe('les copies de BOR6 dans receive-email', () => {
     expect(horsBlocs).toContain(
       'if (BORDEREAUX_ECARTES_A_LA_RECEPTION && (type === "application/pdf" || typeParSignature(bytes.subarray(0, 16)) === "application/pdf")) {',
     )
-    const jugement = horsBlocs.indexOf('await formeDUnBordereauDansLePdf(bytes, finDesLecturesMs)')
+    const jugement = horsBlocs.indexOf('await formeDUnBordereauDansLePdf(bytes, debutDeLaLecture + resteDesLecturesPdfMs)')
     expect(jugement).toBeGreaterThan(horsBlocs.indexOf('bytes.byteLength > TAILLE_MAX_PIECE'))
+    // La seconde commune se compte en temps de lecture (scen-depot-mail#1) : aucune échéance d'horloge posée avant la boucle, et
+    // chaque lecture retranche sa durée mesurée, juste après elle.
+    expect(horsBlocs).not.toContain('performance.now() + LECTURE_DES_PDF_MS')
+    expect(horsBlocs).toContain('  let resteDesLecturesPdfMs = LECTURE_DES_PDF_MS\n')
+    expect(horsBlocs.indexOf('        resteDesLecturesPdfMs -= performance.now() - debutDeLaLecture\n')).toBeGreaterThan(jugement)
     expect(jugement).toBeLessThan(horsBlocs.indexOf('const hash = await hashBytes(bytes)'))
     expect(jugement).toBeLessThan(horsBlocs.indexOf('.upload(path,'))
     expect(jugement).toBeLessThan(horsBlocs.indexOf('await classifierEtExtraire(bytes'))
