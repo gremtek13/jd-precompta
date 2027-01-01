@@ -799,3 +799,37 @@ describe('le module ne prend aucune valeur par défaut', () => {
       .toEqual(['champ facultatif : sansReglement'])
   })
 })
+
+describe('Filet du 01/01/2027 — la nature d’une sortie, les modes du registre, la clé d’un virement mixte', () => {
+  it('l’écriture d’une sortie dit la nature de ses lignes de résultat, jamais une opération de bilan (filet-fec-bnc#1)', () => {
+    // Un véhicule cédé le 1er juillet : le complément de dotation (681100, en CH), l'amortissement, la VNC au 657000, le bien.
+    const lignes = [
+      ligne('d', '681100', { de: 'moteur', poste: POSTE_AMORTISSEMENTS }), ligne('a', '281830', AUCUN),
+      ligne('v', '657000', AUCUN), ligne('b', '218300', AUCUN),
+    ]
+    const c = champsDUneSortie('2026-07-01', lignes, DATE_ECRITURE)
+    expect(c).toMatchObject({ dateRglt: '2026-07-01', modeRglt: 'Sans règlement', nature: 'Dépense', idClient: '' })
+    expect(c.natOp.get('d')).toBe('Dépense — Dotation aux amortissements')
+    expect(c.natOp.get('v')).toBe('Dépense')
+    // Le 757 d'une cession en engagement s'y ajoute : recette et dépense.
+    expect(champsDUneSortie('2026-07-01', [...lignes, ligne('p', '757000', AUCUN)], DATE_ECRITURE).nature).toBe('Recette et dépense')
+  })
+
+  it('chaque moyen du registre a son mode, en toutes lettres (filet-fec-bnc#2, #3)', () => {
+    expect(MODE_DU_MOYEN).toEqual({
+      virement: 'Virement', cheque: 'Chèque', carte: 'Carte bancaire', prelevement: 'Prélèvement', especes: 'Espèces',
+      effet: 'Effet', compensation: 'Compensation', autre: 'Autre',
+    })
+    expect(champsDUnEncaissement(encaissement({ moyen: 'prelevement', date_encaissement: '2026-03-05' }), facture({}), []).modeRglt)
+      .toBe('Prélèvement')
+    expect(champsDUnEncaissement(encaissement({ moyen: 'compensation', ligne_bancaire_id: null, date_encaissement: '2025-12-01' }),
+      facture({}), []).modeRglt).toBe('Compensation')
+  })
+
+  it('deux virements mixtes de deux moyens le même jour ont deux clés ; du même moyen, une seule (filet-fec-bnc#4)', () => {
+    const mixte = (moyen: MoyenEncaissement, id = 'enc-1'): ReglementDUnePiece =>
+      ({ par: 'virement_mixte', date: '2026-02-03', encaissement: encaissement({ id, moyen }) })
+    expect(champs.cleDuReglement(mixte('cheque'))).not.toBe(champs.cleDuReglement(mixte('virement')))
+    expect(champs.cleDuReglement(mixte('cheque'))).toBe(champs.cleDuReglement(mixte('cheque', 'enc-2')))
+  })
+})

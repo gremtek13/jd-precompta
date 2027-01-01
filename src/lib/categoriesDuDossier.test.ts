@@ -335,3 +335,27 @@ describe('PC7Q2-Q1 : la classe du compte d’une catégorie commune, en base', (
     expect(CLASSES_DES_CATEGORIES_COMMUNES_PREVUES).toBe(versionExportee('classes_des_categories_communes') !== undefined)
   })
 })
+
+describe('Filet du 01/01/2027 — l’emploi d’une catégorie et la borne des six chiffres', () => {
+  it('chaque emploi, seul, fait une catégorie employée (filet-balance#4)', () => {
+    for (const k of ['pieces', 'mouvements', 'ventilations', 'operationsDeCaisse', 'regles', 'reglesDesTiers'] as const) {
+      expect(estEmployee({ ...RIEN, [k]: 1 }), k).toBe(true)
+    }
+  })
+
+  it('une catégorie que seuls des mouvements du relevé emploient garde son compte et son poste (filet-balance#4)', () => {
+    // « Remplacements » classe 40 mouvements, aucune pièce : changer son compte ferait diverger la 2035 (calculée depuis la
+    // catégorie) des écritures déjà passées.
+    const lue = categorie({ id: 'k1' })
+    const contexte = { plan: PLAN_PAR_DEFAUT, categories: [...COMMUNES, lue], modifiee: { categorie: lue, emplois: { ...RIEN, mouvements: 40 } } }
+    expect(jugerLaCategorie({ libelle: 'Fournitures', compte: '606300', poste: 'Achats' }, contexte)).toEqual({ refus: COMPTE_ET_POSTE_FIGES })
+    expect(jugerLaCategorie({ libelle: 'Fournitures', compte: '606400', poste: 'Fournitures de bureau' }, contexte)).toEqual({ refus: COMPTE_ET_POSTE_FIGES })
+  })
+
+  it('accepte un compte à exactement six chiffres significatifs, que la base accepte aussi (filet-plan#1)', () => {
+    // La garde de la base (classes_des_categories) ne juge que « ^[67][0-9]{2} » : 625611 y passe.
+    expect(compteDeCategorie('625611')).toEqual({ compte: '625611', classe: 6 })
+    expect(compteDeCategorie('6256110')).toEqual({ compte: '625611', classe: 6 })
+    expect(compteDeCategorie('6256111')).toEqual({ refus: 'Le compte a six chiffres significatifs au plus.' })
+  })
+})

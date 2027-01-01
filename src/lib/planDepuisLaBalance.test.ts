@@ -319,3 +319,60 @@ describe('la migration plan_depuis_la_balance', () => {
     expect(md5(corps(MIGRATION, 'function public.enregistrer_a_nouveaux('))).toBe('4ba4d3f5c51cbef540ab19ea3148dd66')
   })
 })
+
+describe('Filet du 01/01/2027 — la borne des six chiffres, les préfixes, les caractères de contrôle, le libellé de repli', () => {
+  it('un compte à exactement six chiffres significatifs est un compte de rôle, et la reprise le propose (filet-plan#1)', () => {
+    expect(formeDUnCompteDeRole('512101')).toBe('512101')
+    expect(formeDUnCompteDeRole('4456610')).toBe('445661')
+    expect(formeDUnCompteDeRole('5121011')).toBeNull()
+    expect(du(planDepuisLaBalance([ligne('512101', 'CCP', 8450, 0)], planLu(PLAN_PAR_DEFAUT), []), 'banque')).toEqual({
+      role: 'banque', etat: 'propose', change: true, ecartes: [],
+      candidat: { compte: '512101', comptesOrigine: ['512101'], libelle: 'CCP' },
+    })
+  })
+
+  it('un préfixe d’auxiliaire réglé part avec le plan, même quand le compte du rôle est celui du catalogue (filet-plan#2)', () => {
+    // regler_plan_du_dossier remet au catalogue tout rôle absent : sans sa ligne, « FO » repasserait à « F » sans rien dire.
+    const lu: PlanLu = { plan: PLAN_PAR_DEFAUT, libelles: LIBELLES_DU_CATALOGUE, prefixes: { fournisseurs: 'FO', fournisseurs_immobilisations: 'FI', clients: 'C' } }
+    const retenu = planRetenu(planDepuisLaBalance([ligne('512100', 'Banque A', 100, 0)], lu, []), {}, lu)
+    expect(retenu.refus).toBeNull()
+    expect(retenu.comptes).toEqual([
+      { role: 'banque', compte: '512100', libelle: 'Banque A', prefixe_auxiliaire: null },
+      { role: 'fournisseurs', compte: '401000', libelle: null, prefixe_auxiliaire: 'FO' },
+    ])
+  })
+
+  it('un libellé qui porte un caractère de contrôle C1 ou DEL laisse celui du catalogue (filet-plan#3)', () => {
+    // La base refuse `~ '[[:cntrl:]]'` (refus 11 de regler_plan_du_dossier) ; trim ne retire ni U+0085 ni U+007F.
+    const p = planDepuisLaBalance([ligne('164', 'Emprunt\u0085', 0, 1), ligne('411', 'Clients\u007f', 1, 0)], planLu(PLAN_PAR_DEFAUT), [])
+    expect(du(p, 'emprunt')).toMatchObject({ etat: 'propose', candidat: { compte: '164000', libelle: null } })
+    expect(du(p, 'clients')).toMatchObject({ etat: 'propose', change: false, candidat: { compte: '411000', libelle: null } })
+    const bornes = planDepuisLaBalance([ligne('164', 'Emprunt\u009f', 0, 1), ligne('411', 'Clients\u00a1', 1, 0)], planLu(PLAN_PAR_DEFAUT), [])
+    expect(du(bornes, 'emprunt')).toMatchObject({ candidat: { libelle: null } })
+    expect(du(bornes, 'clients')).toMatchObject({ candidat: { libelle: 'Clients\u00a1' } })
+  })
+
+  describe('le libellé de repli d’un candidat sans libellé (filet-plan#4)', () => {
+    const lu: PlanLu = { plan: PLAN_PAR_DEFAUT, libelles: { ...LIBELLES_DU_CATALOGUE, emprunt: 'Prêt du cabinet (modèle)' }, prefixes: PREFIXES_DU_CATALOGUE }
+
+    it('un autre compte reprend le libellé du catalogue, jamais celui réglé pour l’ancien compte', () => {
+      expect(planRetenu(planDepuisLaBalance([ligne('1641', '', 0, 9000)], lu, []), {}, lu).comptes)
+        .toEqual([{ role: 'emprunt', compte: '164100', libelle: null, prefixe_auxiliaire: null }])
+    })
+
+    it('le même compte garde le libellé réglé du plan', () => {
+      expect(planRetenu(planDepuisLaBalance([ligne('164', '', 0, 9000)], lu, []), {}, lu).comptes)
+        .toEqual([{ role: 'emprunt', compte: '164000', libelle: 'Prêt du cabinet (modèle)', prefixe_auxiliaire: null }])
+    })
+
+    it('au choix : la même règle, sur le candidat retenu', () => {
+      const p = planDepuisLaBalance([ligne('1641', '', 0, 9000), ligne('1642', 'Autre prêt', 0, 1)], lu, [])
+      expect(du(p, 'emprunt').etat).toBe('au_choix')
+      expect(planRetenu(p, { emprunt: '164100' }, lu).comptes)
+        .toEqual([{ role: 'emprunt', compte: '164100', libelle: null, prefixe_auxiliaire: null }])
+      const memeCompte = planDepuisLaBalance([ligne('164', '', 0, 9000), ligne('1642', 'Autre prêt', 0, 1)], lu, [])
+      expect(planRetenu(memeCompte, { emprunt: '164000' }, lu).comptes)
+        .toEqual([{ role: 'emprunt', compte: '164000', libelle: 'Prêt du cabinet (modèle)', prefixe_auxiliaire: null }])
+    })
+  })
+})

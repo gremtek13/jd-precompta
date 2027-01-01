@@ -302,3 +302,66 @@ describe('classeDuCompte', () => {
     expect(classeDuCompte('TOTAUX')).toBeNull()
   })
 })
+
+// Filet du 01/01/2027 (filet2-G19) : la balance reprise est la porte d'entrée du premier dossier réel — elle devient ses
+// à-nouveaux, une fois. Chaque cas ci-dessous a été joué sur le code d'aujourd'hui avant d'être épinglé.
+describe('Filet du 01/01/2027 — la lecture et le contrôle d’une balance reprise', () => {
+  it('refuse une balance sans en-tête à TROIS colonnes de montants (période puis solde), au lieu d’y lire la période (filet-balance#1)', () => {
+    // Débit et crédit de la période, puis un solde signé. Lue par les deux colonnes les plus à gauche, la période passerait
+    // pour le solde : le 512 à 5 000 au lieu de 15 000, le capital à zéro, et 95 000 = 95 000, « équilibrée ».
+    const r = lireBalance(parseCsv([
+      '512000;Banque;50 000,00;45 000,00;15 000,00',
+      '101000;Capital;0,00;0,00;-10 000,00',
+      '606100;Achats;45 000,00;0,00;45 000,00',
+      '706000;Prestations;0,00;50 000,00;-50 000,00',
+    ].join('\n')))
+    expect(r.refus).toEqual({ motif: 'plus de deux colonnes de montants', colonnes: 3 })
+    expect(r.colonnes).toBeNull()
+    expect(r.lignes).toEqual([])
+  })
+
+  it('sans en-tête, garde le débit à gauche même quand la colonne du crédit est la plus remplie (filet-balance#2)', () => {
+    // Les zéros du débit laissés vides : la colonne 2 ne porte qu'un montant, la colonne 3 en porte trois. Le tri par
+    // densité les rend dans l'ordre [3, 2] ; la position, seule, dit débit puis crédit.
+    const r = lireBalance(parseCsv([
+      '401000;Fournisseurs;;1 250,00',
+      '706000;Prestations;;500,00',
+      '512000;Banque;1 750,00;0,00',
+    ].join('\n')))
+    expect(r.refus).toBeNull()
+    expect(r.colonnes).toEqual({ compte: 0, libelle: 1, debit: 2, credit: 3 })
+    expect(r.lignes).toEqual([
+      { compte: '401000', libelle: 'Fournisseurs', debit: 0, credit: 1250 },
+      { compte: '706000', libelle: 'Prestations', debit: 0, credit: 500 },
+      { compte: '512000', libelle: 'Banque', debit: 1750, credit: 0 },
+    ])
+  })
+
+  it('garde aussi débit et crédit dans leur ordre quand « - » tient lieu de zéro au débit (filet-balance#2)', () => {
+    // Le cas du test « ne prend jamais une colonne de montants pour le libellé » : densités 2 et 4.
+    const r = lireBalance(parseCsv([
+      '401000;Fournisseurs;-;1250,00',
+      '512000;;1250,00;0,00',
+      '606100;;-;10,00',
+      '706000;;10,00;0,00',
+    ].join('\n')))
+    expect(r.colonnes).toMatchObject({ debit: 2, credit: 3 })
+    expect(r.lignes[0]).toMatchObject({ compte: '401000', debit: 0, credit: 1250 })
+    expect(r.lignes[1]).toMatchObject({ compte: '512000', debit: 1250, credit: 0 })
+  })
+
+  it('arrondit chaque montant à ses centimes, jamais ne les tronque (filet-balance#3)', () => {
+    // 4,35 × 100 vaut 434,99999999999994 en binaire : tronqué, une balance juste se dirait en écart d'un centime.
+    expect(controlerBalance([
+      { compte: '606100', libelle: '', debit: 4.35, credit: 0 },
+      { compte: '401000', libelle: '', debit: 0, credit: 4 },
+      { compte: '512000', libelle: '', debit: 0, credit: 0.35 },
+    ])).toEqual({ totalDebit: 4.35, totalCredit: 4.35, ecart: 0, equilibree: true })
+    // Et l'inverse : 0,29 × 100 = 28,999999999999996 et 0,28 × 100 = 28,000000000000004, un vrai centime d'écart que la
+    // troncature effacerait.
+    expect(controlerBalance([
+      { compte: '606100', libelle: '', debit: 0.29, credit: 0 },
+      { compte: '512000', libelle: '', debit: 0, credit: 0.28 },
+    ])).toEqual({ totalDebit: 0.29, totalCredit: 0.28, ecart: 0.01, equilibree: false })
+  })
+})
