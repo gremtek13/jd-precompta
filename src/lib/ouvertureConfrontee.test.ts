@@ -295,3 +295,19 @@ describe('exerciceAConfronter', () => {
     expect(exerciceAConfronter([])).toBeNull()
   })
 })
+
+// FILET DU 01/01/2027 (filet-ouverture#1) : le bilan d'ouverture de N ne lit que les écritures d'AVANT le 1er janvier de N.
+// Une écriture datée du 1er janvier de N (un paiement par carte du jour de l'an) est une écriture de N, pas son ouverture.
+describe('Filet du 01/01/2027 — ouvertureConfrontee', () => {
+  it('une écriture datée du 1er janvier de N n’entre pas dans le bilan d’ouverture confronté', () => {
+    // Clôture de 2025 (plus haut) : 512 10 000 D, 101 10 000 C. Report juste. En 2026, 606 D 400 / 512 C 400 au 01/01/2026.
+    // Si l'écriture du 01/01 entrait dans l'ouverture, les disponibilités vaudraient 9 600 contre 10 000 et le résultat
+    // −400 contre 0 : deux rubriques en écart, sans aucun compte en écart.
+    const d = entrees({
+      modele: EXPLOITANT_BNC, anneesValidees: [2025],
+      ecritures: [...EXERCICE_2025_EXPLOITANT, ...ecrire('2026-01-01', [['606000', 'D', 400], ['512000', 'C', 400]])],
+      reportes: reportes('2026-01-01', [['512000', 'D', 10_000], ['101000', 'C', 10_000]]),
+    })
+    expect(confronterLOuverture(d, 'complete')).toMatchObject({ etat: 'concordante', comptes: 2 })
+  })
+})

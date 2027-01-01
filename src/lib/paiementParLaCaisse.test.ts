@@ -591,3 +591,32 @@ describe('l’ensemble du jour d’une recette, sur le jeu de l’essai (B8, le 
       .toBe(MOTS.ensemble_paiement_en_trop.gabarit)
   })
 })
+
+// FILET DU 01/01/2027 : le 9 ter ne compte que les paiements par la caisse NON retirés DE CETTE pièce (filet-caisse-paiement#1,
+// #2), et l'écart d'alignement du 8 bis et du 9 ter plafonne à 5 € au-delà de 250 € de pièce (filet-caisse-paiement#3).
+describe('Filet du 01/01/2027 — paiementParLaCaisse', () => {
+  const cent = (o: Partial<PieceDuPaiement> = {}) => piece({ statut: 'validee', montant_ttc: 100, ...o })
+  const payer = (montant: number, p: PieceDuPaiement, d = dossier()) => juger({ piece_id: 'qa', date: '2026-03-05', montant }, d, [p])
+
+  it('le 9 ter : 60 € au relevé, un paiement de 40 € retiré (une correction), 40 € de nouveau passent — reste 0', () => {
+    const d = dossier({ caisse: caisse({ operations: [operation({ id: 'apport' }),
+      operation({ id: 'p1', genre: 'paiement', date: '2026-03-02', montant: -40, piece_id: 'qa', retire_le: '2026-03-03T08:00:00Z' })] }) })
+    expect(payer(-40, cent({ paiementsDuReleve: [{ montant: -60 }] }), d)).toBeNull()
+  })
+
+  it('le 9 ter : 60 € au relevé, 50 € d’espèces payés pour une AUTRE pièce, 40 € de solde passent — reste 0', () => {
+    const d = dossier({ caisse: caisse({ operations: [operation({ id: 'apport' }),
+      operation({ id: 'pB', genre: 'paiement', date: '2026-03-02', montant: -50, piece_id: 'autre' })] }) })
+    expect(payer(-40, cent({ paiementsDuReleve: [{ montant: -60 }] }), d)).toBeNull()
+  })
+
+  it('une pièce de 1 000 € à 10 € de son reste : l’écart d’alignement vaut 5 €, pas 2 % (20 €)', () => {
+    // 8 bis : 1 000 − 990 = 10 € de reste, au-delà de 5 € : pas réglée par le relevé ; 10 € d'espèces la soldent.
+    expect(payer(-10, piece({ statut: 'a_valider', montant_ttc: 1000, paiementsDuReleve: [{ montant: -990 }] }))).toBeNull()
+  })
+  it('une pièce de 1 000 € payée 1 010 € : 10 € au-delà, plus que l’écart de 5 €, se refuse', () => {
+    // 9 ter : 600 € au relevé + 410 € d'espèces = 1 010 €, 10 € au-delà, plus que 5 € : refusé sous le reste dépassé.
+    expect(payer(-410, piece({ statut: 'validee', montant_ttc: 1000, paiementsDuReleve: [{ montant: -600 }] }))?.message)
+      .toMatch(/de 10,00 € au-delà de son montant/)
+  })
+})

@@ -3646,3 +3646,60 @@ describe('prealablesDeValidation — les sorties du registre', () => {
 const drapeauDuSolde = vi.hoisted(() => ({ leve: false }))
 vi.mock('./soldeDOuvertureDrapeau', () => ({ get SOLDE_D_OUVERTURE_PREVU() { return drapeauDuSolde.leve } }))
 afterEach(() => { drapeauDuSolde.leve = false })
+
+// FILET DU 01/01/2027 : les bornes des préalables qui retiennent la validation — un relevé incohérent à cheval sur une borne de
+// l'exercice (filet-prealables#1), une pièce à valider du jour même de l'ouverture reprise (filet-prealables#2), les mouvements à
+// traiter de janvier suivant hors de l'écart expliqué (filet-prealables#3), un premier relevé parti d'un découvert
+// (filet-prealables#4). Données FICTIVES.
+describe('prealablesDeValidation — Filet du 01/01/2027', () => {
+  const sous = <R,>(leve: boolean, f: () => R): R => { banqueRetenue.leve = leve; try { return f() } finally { banqueRetenue.leve = null } }
+  const incoherent = (o: Partial<ControleReleveBancaire>): ControleReleveBancaire => ({
+    id: 'r1', dossier_id: 'd1', compte_bancaire_id: 'cb-essai', source_fichier: 'releve.pdf', solde_initial: 0, solde_final: 0, somme_mouvements: 80, ecart: 80,
+    coherent: false, periode_debut: '2025-03-01', periode_fin: '2025-03-31', created_at: '2026-01-05T00:00:00Z', ...o,
+  })
+
+  it('un relevé incohérent à cheval sur le 31 décembre, ou sur le 1er janvier, est de l’exercice : il retient', () => {
+    for (const [periode_debut, periode_fin] of [['2025-12-05', '2026-01-04'], ['2024-12-15', '2025-01-14']]) {
+      const d = donnees({ controlesReleves: [incoherent({ periode_debut, periode_fin })] })
+      expect(prealable(d, 'releve-incoherent'), periode_debut).toMatchObject({ nb: 1, bloquant: true })
+      expect(prealablesDeValidation(d).validable, periode_debut).toBe(false)
+    }
+    expect(ids(donnees({ controlesReleves: [incoherent({ periode_debut: '2026-01-01', periode_fin: '2026-01-31' })] }))).not.toContain('releve-incoherent')
+  })
+
+  it('une pièce à valider datée du jour même de l’ouverture reprise est de la période tenue : elle retient', () => {
+    const d = donnees({ aNouveaux: ouvertureReprise('2025-01-01'), piecesAValider: [piece('a1', { statut: 'a_valider', date_piece: '2025-01-01', montant_ttc: 480 })] })
+    expect(prealable(d, 'pieces-a-valider')).toMatchObject({ nb: 1, bloquant: true })
+    expect(prealablesDeValidation(d).validable).toBe(false)
+    expect(prealable(donnees({ aNouveaux: [aNouveau('2025-06-01')], piecesAValider: [piece('a1', { statut: 'a_valider', date_piece: '2025-06-01' })] }),
+      'pieces-a-valider')?.nb).toBe(1)
+    expect(ids(donnees({ aNouveaux: [aNouveau('2025-06-01')], piecesAValider: [piece('a1', { statut: 'a_valider', date_piece: '2025-05-31' })] })))
+      .not.toContain('pieces-a-valider')
+  })
+
+  it('drapeau levé : un mouvement à traiter de janvier suivant n’explique pas l’écart du 31 décembre', () => {
+    // Le 512 au 31/12/2025 : −120 € ; le relevé de décembre finit à −230 € : 110 € d'écart, aucun mouvement de 2025 à traiter.
+    // Un prélèvement du 08/01/2026 de −110 € reste à traiter : il n'est pas de l'exercice, l'écart retient tout entier.
+    const lignesDe = (montant: number) => [L1, ligne('l-jan', { piece_id: null, date: '2026-01-08', montant, statut: 'non_rapprochee' })]
+    const etat = sous(true, () => prealablesDeValidation(donnees({ lignes: lignesDe(-110), controlesReleves: [controle({ solde_final: -230 })] })))
+    expect(etat.validable).toBe(false)
+    const p = etat.prealables.find((x) => x.id === 'banque-au-releve-retenue')
+    expect(p?.bloquant).toBe(true)
+    expect(p?.message).toContain(`un écart de ${formatMoney(110)}.`)
+    expect(p?.message).not.toContain('encore à traiter')
+    const autre = sous(true, () => prealable(donnees({ lignes: lignesDe(-100), controlesReleves: [controle({ solde_final: -230 })] }), 'banque-au-releve-retenue'))
+    expect(autre?.message).toContain(`un écart de ${formatMoney(110)}.`)
+    expect(autre?.message).not.toContain('traités, l’écart serait')
+  })
+
+  it('un premier relevé parti d’un découvert de 350 € retient la validation d’un dossier ouvert sans reprise', () => {
+    const d = donnees({ controlesReleves: [
+      controle({ id: 'r-jan', periode_debut: '2025-01-01', periode_fin: '2025-01-31', solde_initial: -350, solde_final: -350 }),
+      controle({ solde_initial: -350, solde_final: -470 }),
+    ] })
+    const p = prealable(d, 'ouverture-sans-reprise')
+    expect(p?.bloquant).toBe(true)
+    expect(p?.message).toContain(`part d'un solde de ${formatMoney(-350)} au 01/01/2025`)
+    expect(prealablesDeValidation(d).validable).toBe(false)
+  })
+})

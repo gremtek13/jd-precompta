@@ -5,7 +5,7 @@ import { COMPTES_BANCAIRES_PREVUS } from './comptesBancaires'
 import type { CompteDuReleve } from './importParCompte'
 import {
   REFUS_DE_LA_VALIDATION, REFUS_DE_L_ECLATEMENT, REFUS_DU_CLIC, eclatementsAFaire, etatDeLEclatement, eurosDeLaBase, libelleDeLEclatement,
-  ouvertureEclateeAttendue, phraseDeLEclatement, refusALaValidation, refusDeLOuvertureSuivante, type EntreesDeLEclatement,
+  ouvertureEclateeAttendue, phraseDeLEclatement, refusALaValidation, refusDeLaBanquePartagee, refusDeLOuvertureSuivante, type EntreesDeLEclatement,
 } from './ouvertureEclatee'
 import { releveParCompte } from './releveParCompte'
 import type { ControleReleveBancaire } from './types'
@@ -334,5 +334,46 @@ describe('le refus de l’ouverture suivante, à la validation (MCBR-Q2)', () =>
     expect(RETOUR).toMatch(/drop function public\.garder_ouverture_suivante_a_la_validation\(\);/i)
     expect(RETOUR_OUVERTURE).toContain("if to_regprocedure('public.garder_ouverture_suivante_a_la_validation()') is not null then")
     expect(RETOUR_OUVERTURE.indexOf('garder_ouverture_suivante_a_la_validation')).toBeLessThan(RETOUR_OUVERTURE.search(/^drop /im))
+  })
+})
+
+// FILET DU 01/01/2027 : l'ouverture du 512 du rôle comptée au centime sur des montants qui ne sont pas des euros ronds
+// (filet-ouverture-comptes#2), et un compte clos le 31 décembre même, tenu pour clos (filet-ouverture-comptes#4).
+describe('Filet du 01/01/2027 — ouvertureEclatee', () => {
+  // Le relevé de décembre du second compte finit à 234,10 € : 1 000,00 + 234,10 = 1 234,10 € = 123 410 centimes. Le report porte
+  // 1 234,10 € au 512000, que la virgule flottante ne multiplie pas juste par cent : l'arrondi au centime tient la somme.
+  const S_CENTIMES = { lignes: [ligne('s', 's_dec.csv', '2025-12-10', 34.1)],
+    controles: [controle('s', 's_dec.csv', '2025-12-01', '2025-12-31', 200, 234.1, 34.1)] }
+  const reportDeLaValidation = (montant: number) => ({ date: '2026-01-01', soldes: [
+    { compte: '512000', sens: 'debit' as const, montant }, { compte: '101000', sens: 'credit' as const, montant }] })
+
+  it('l’ouverture du 512 du rôle à 1 234,10 € fait la somme des relevés, au centime : l’éclatement s’écrit', () => {
+    expect(1234.1 * 100).not.toBe(123410) // l'ancre : sans l'arrondi, la somme ne tomberait pas juste
+    const r = ouvertureEclateeAttendue(entrees({ releves: [RELEVE_P, S_CENTIMES], reportes: report(1234.1) }))
+    expect(r.etat === 'lignes' && r.lignes.map((l) => `${l.compte}:${l.sens}:${l.montant}`)).toEqual(['512200:debit:234.1', '512000:credit:234.1'])
+  })
+
+  it('l’ouverture suivante au report de 1 234,10 € : aucun refus', () => {
+    const e2025 = { ...entrees({ releves: [RELEVE_P, S_CENTIMES], reportes: [], validees: [] }), annee: 2025 }
+    expect(refusDeLOuvertureSuivante(e2025, reportDeLaValidation(1234.1))).toBeNull()
+  })
+  it('la banque partagée au report de 1 234,10 € : aucun refus', () => {
+    // Le second compte au 512 du rôle au 31/12/2025 (son 512 propre en 2027) : la somme des relevés fait le 512 reporté.
+    const partagee = { ...entrees({ comptes: [P, { ...S, compte_propre_depuis: '2027-01-01' }], releves: [RELEVE_P, S_CENTIMES], reportes: [] }), annee: 2025 }
+    expect(refusDeLaBanquePartagee(partagee, reportDeLaValidation(1234.1))).toBeNull()
+  })
+
+  // Un compte clos le 31/12/2025, dont le dernier relevé contrôlé (novembre au 15 décembre) finit à 0 € : aucun relevé ne dit le
+  // 31/12, mais un compte clos au plus tard ce jour vaut zéro (la base : `k.clos_le <= b.fin then 'clos'`).
+  const S_NOVEMBRE = { lignes: [] as ReturnType<typeof ligne>[],
+    controles: [controle('s', 's_nov.csv', '2025-11-01', '2025-12-15', 0, 0, 0)] }
+  it('un compte clos le 31 décembre même n’a rien à éclater, sans relevé du 31', () => {
+    expect(ouvertureEclateeAttendue(entrees({ comptes: [P, { ...S, clos_le: '2025-12-31' }], releves: [RELEVE_P, S_NOVEMBRE],
+      reportes: report(1000) }))).toEqual({ etat: 'rien' })
+  })
+  it('un compte clos le 31 décembre même ne partage plus le 512 du rôle : la validation de 2025 n’est pas retenue', () => {
+    const e = { ...entrees({ comptes: [P, { ...S, compte_propre_depuis: '2027-01-01', clos_le: '2025-12-31' }],
+      releves: [RELEVE_P, S_NOVEMBRE], reportes: [] }), annee: 2025 }
+    expect(refusDeLaBanquePartagee(e, reportDeLaValidation(1000))).toBeNull()
   })
 })

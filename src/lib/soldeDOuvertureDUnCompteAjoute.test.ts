@@ -252,3 +252,29 @@ describe('le lot 3 : les comptes du dossier, la validation et la carte', () => {
     expect(dateDOuvertureFigee(undefined)).toBeNull()
   })
 })
+
+// FILET DU 01/01/2027 : le 512 d'un compte qui entre au dossier le jour même de son 512 propre (filet-ouverture-comptes#1), et la
+// validation qui retient un solde écrit dans l'exercice quand le relevé le commande à une autre année (filet-ouverture-comptes#3).
+describe('Filet du 01/01/2027 — soldeDOuvertureDUnCompteAjoute', () => {
+  it('un compte ouvert le jour de son 512 propre y passe son solde ; ouvert avant, au 512 de la banque (la base : `<`)', () => {
+    const lib = "Solde d'ouverture du 512200 au 01/01/2026"
+    const duJour = { releves: [{ ...RELEVE, periode_debut: '2026-01-01' }] }
+    expect(lignes(entrees({ ...duJour, compte: { ouvert_le: '2026-01-01', compte_propre_depuis: '2026-01-01' } })))
+      .toBe(`512200:debit:125000:${lib} | 108000:credit:125000:${lib}`)
+    expect(lignes(entrees({ ...duJour, compte: { ouvert_le: '2026-01-01', compte_propre_depuis: '2027-01-01' } })))
+      .toBe(`512000:debit:125000:${lib} | 108000:credit:125000:${lib}`)
+  })
+
+  it('un solde écrit au 15/03/2026 que le relevé commande au 04/01/2027 retient la validation de 2026 : le réécrire', () => {
+    const a = soldeDOuvertureAttendu(entrees({ compte: { ouvert_le: '2027-01-04' }, releves: [{ ...RELEVE, periode_debut: '2027-01-04' }] }))
+    const lib = "Solde d'ouverture du 512200 au 15/03/2026"
+    const b: LigneEcriteDuSoldeDOuverture[] = [
+      { date: '2026-03-15', compte: '512200', sens: 'debit', montant: 1250, libelle: lib, compte_bancaire_ajoute_id: 's' },
+      { date: '2026-03-15', compte: '108000', sens: 'credit', montant: 1250, libelle: lib, compte_bancaire_ajoute_id: 's' },
+    ]
+    const etat = etatDuSoldeDOuverture(a, b, 's', [2025])
+    expect(etat.etat).toBe('a_reecrire')
+    expect(retenueALaValidation(etat, S, b, 's', 2026)).toBe(
+      "Le solde d'ouverture du compte bancaire « ESSAI BANQUENEUF SECOND » n'est plus celui que son relevé du 04/01/2027 commande : le réécrire.")
+  })
+})

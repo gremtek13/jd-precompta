@@ -304,3 +304,15 @@ describe('la caisse reprise, selon que la caisse est en base', () => {
     expect(preparerANouveaux([ligne('530', 0, 40), ligne('101', 40, 0)], 2026, PLAN_PAR_DEFAUT, null).refus === null).toBe(!CAISSE_EXPORTEE)
   })
 })
+
+// FILET DU 01/01/2027 (filet-ouverture#2) : une caisse reprise au solde exactement nul est « débiteur ou nul » (PCG art. 1215-53),
+// même quand l'un de ses comptes est au crédit : la base l'accepte, la reprise aussi.
+describe('Filet du 01/01/2027 — aNouveaux', () => {
+  it('5300 au crédit de 10 € et 5310 au débit de 10 € : la caisse à 0 € s’ouvre, ses deux lignes sous le 530000', () => {
+    // Débit : 5310 10 + 512 100 = 110 ; crédit : 5300 10 + 101 100 = 110. Caisse : −10 + 10 = 0.
+    const nul = preparerANouveauxSelon([ligne('5300', 0, 10, 'Caisse'), ligne('5310', 10, 0, 'Caisse secondaire'), ligne('512', 100, 0),
+      ligne('101', 0, 100)], 2026, PLAN_PAR_DEFAUT, true)
+    expect(nul.refus).toBeNull()
+    expect(nul.lignes.filter((l) => l.compte === '530000').map((l) => `${l.sens} ${l.montant}`).sort()).toEqual(['credit 10', 'debit 10'])
+  })
+})
