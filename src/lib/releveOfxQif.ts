@@ -240,17 +240,38 @@ function natureDUnAutreReleve(nom: string): string {
   return `un relevé d’une autre nature (${nom})`
 }
 
+/**
+ * Le texte sans ses commentaires, chacun refermé par le premier « --> » qui le suit, comme le motif `/<!--[\s\S]*?-->/g`
+ * d'hier — en un seul passage : le motif reprenait la fin du texte à chaque « <!-- » jamais refermé, et quarante mille
+ * (160 Kio) gelaient l'onglet 4 s (relecture du 01/01/2027). Un commentaire jamais refermé, et ce qui le suit, restent.
+ */
+function sansCommentaires(texte: string): string {
+  let sortie = ''
+  let depuis = 0
+  for (;;) {
+    const ouverture = texte.indexOf('<!--', depuis)
+    if (ouverture < 0) break
+    const fermeture = texte.indexOf('-->', ouverture + 4)
+    if (fermeture < 0) break
+    sortie += texte.slice(depuis, ouverture)
+    depuis = fermeture + 3
+  }
+  return sortie + texte.slice(depuis)
+}
+
 function lireOfx(texte: string, format: FormatOfxQif): LectureOfxQif {
   const debut = texte.search(/<OFX>/i)
   if (debut < 0) return { format, refus: 'Le fichier n’a pas de corps <OFX> : il ne se lit pas.' }
-  const corps = texte.slice(debut).replace(/<!--[\s\S]*?-->/g, '')
+  const corps = sansCommentaires(texte.slice(debut))
   const comptes: CompteOfx[] = []
   const pile: string[] = []
   let compte: CompteOfx | null = null
   let operation: OperationOfx | null = null
   let dansLedger = false
   let dtserver: string | null = null
-  for (const m of corps.matchAll(/<(\/?)([A-Za-z0-9_.]+)(?:\s[^>]*)?>([^<]*)/g)) {
+  // Une balise ne porte pas de « < » (XML l'interdit dans un attribut) : `[^>]*` courait jusqu'au « > » suivant par-dessus les
+  // autres « < », et quarante mille « <A » sans « > » (120 Kio) se relisaient chacun jusqu'au bout, 5 s (relecture du 01/01/2027).
+  for (const m of corps.matchAll(/<(\/?)([A-Za-z0-9_.]+)(?:\s[^<>]*)?>([^<]*)/g)) {
     const nom = m[2].toUpperCase()
     const texteDuJeton = decoderEntites(m[3]).trim()
     if (m[1] === '/') {

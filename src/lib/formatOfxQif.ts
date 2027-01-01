@@ -19,7 +19,11 @@ export type FormatOfxQif = 'ofx-sgml' | 'ofx-xml' | 'qif'
 export function formatOfxQif(texte: string): FormatOfxQif | null {
   const t = texte.replace(/^\uFEFF/, '').trimStart()
   if (/^OFXHEADER\s*:\s*100\b/i.test(t)) return 'ofx-sgml'
-  if (/^(<\?xml[^>]*\?>\s*)?(<!--[\s\S]*?-->\s*)*<\?OFX\b/i.test(t)) return 'ofx-xml'
+  // Le corps d'un commentaire ne franchit jamais un « --> » : un seul découpage d'une suite de commentaires, donc un temps
+  // linéaire. Le corps paresseux d'hier pouvait s'étendre jusqu'au « --> » suivant, et une suite de k commentaires non suivie
+  // de « <?OFX » essayait ses 2^(k-1) découpages : quarante commentaires, 321 octets, ne se jugeaient pas en une minute
+  // (relecture du 01/01/2027, nl-11#1). Seul un « --> » orphelin entre deux commentaires, hors de la syntaxe XML, cesse de passer.
+  if (/^(<\?xml[^>]*\?>\s*)?(<!--(?:(?!-->)[\s\S])*-->\s*)*<\?OFX\b/i.test(t)) return 'ofx-xml'
   if (/^!(Type|Account|Option|Clear)\b/i.test(t)) return 'qif'
   return null
 }

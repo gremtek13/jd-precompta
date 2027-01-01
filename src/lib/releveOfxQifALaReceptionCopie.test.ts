@@ -102,6 +102,19 @@ describe('la copie des blocs formatOfxQif et releveOfxQif dans receive-email', (
     expect(lire(executerModule<Copie>(copieDe(FONCTION)))).toEqual(lire(module))
   })
 
+  it('la copie exécutée juge une suite de commentaires en temps linéaire (nl-11#1, relecture du 01/01/2027)', () => {
+    // Quarante commentaires non suivis de « <?OFX » ne se jugeaient pas en une minute sous le motif d'hier ; deux mille, puis la
+    // déclaration, tiennent dans les 16 Kio que lit la réception.
+    const copie = executerModule<Copie>(copieDe(FONCTION))
+    const octets = (texte: string) => new TextEncoder().encode(texte)
+    const debut = performance.now()
+    expect(copie.aLaFormeDUnReleveOfxQif(octets('<!--a-->'.repeat(40) + 'x'))).toBe(false)
+    const declare = octets('<!--a-->'.repeat(2_000) + '<?OFX OFXHEADER="200"?>')
+    expect(declare.length).toBeLessThanOrEqual(copie.OCTETS_LUS_POUR_LE_FORMAT)
+    expect(copie.aLaFormeDUnReleveOfxQif(declare)).toBe(true)
+    expect(performance.now() - debut).toBeLessThan(1_000)
+  })
+
   it('la grille n’est pas aveugle : des noms et des contenus reconnus, d’autres non', () => {
     const lus = lire(module).slice(2)
     expect(lus.filter((v) => v === true).length).toBeGreaterThanOrEqual(12)

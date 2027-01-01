@@ -558,7 +558,11 @@ export type FormatOfxQif = 'ofx-sgml' | 'ofx-xml' | 'qif'
 export function formatOfxQif(texte: string): FormatOfxQif | null {
   const t = texte.replace(/^\uFEFF/, '').trimStart()
   if (/^OFXHEADER\s*:\s*100\b/i.test(t)) return 'ofx-sgml'
-  if (/^(<\?xml[^>]*\?>\s*)?(<!--[\s\S]*?-->\s*)*<\?OFX\b/i.test(t)) return 'ofx-xml'
+  // Le corps d'un commentaire ne franchit jamais un « --> » : un seul découpage d'une suite de commentaires, donc un temps
+  // linéaire. Le corps paresseux d'hier pouvait s'étendre jusqu'au « --> » suivant, et une suite de k commentaires non suivie
+  // de « <?OFX » essayait ses 2^(k-1) découpages : quarante commentaires, 321 octets, ne se jugeaient pas en une minute
+  // (relecture du 01/01/2027, nl-11#1). Seul un « --> » orphelin entre deux commentaires, hors de la syntaxe XML, cesse de passer.
+  if (/^(<\?xml[^>]*\?>\s*)?(<!--(?:(?!-->)[\s\S])*-->\s*)*<\?OFX\b/i.test(t)) return 'ofx-xml'
   if (/^!(Type|Account|Option|Clear)\b/i.test(t)) return 'qif'
   return null
 }
@@ -1006,11 +1010,16 @@ class Lexeur {
   readonly o: Uint8Array
   readonly fin: number
   private readonly references: boolean
-  constructor(o: Uint8Array, debut: number, fin: number, references = true) {
+  /** La durée de la lecture, tous les 65 536 jetons : un seul objet, un seul tableau, en porte des millions (relecture du
+   *  01/01/2027 : un tableau de 24 millions de nombres, d'un fichier de quelques Kio, se lisait 2,6 s d'un tenant). */
+  private readonly verifier: (() => void) | null
+  private jetons = 0
+  constructor(o: Uint8Array, debut: number, fin: number, references = true, verifier: (() => void) | null = null) {
     this.o = o
     this.i = debut
     this.fin = fin
     this.references = references
+    this.verifier = verifier
   }
 
   sauterLesEspaces(): void {
@@ -1031,6 +1040,7 @@ class Lexeur {
   /** Le jeton suivant, ou null à la fin. */
   jeton(): Jeton | null {
     if (this.retour.length > 0) return this.retour.pop() as Jeton
+    if (this.verifier !== null && (++this.jetons & 0xffff) === 0) this.verifier()
     this.sauterLesEspaces()
     const o = this.o
     if (this.i >= this.fin) return null
@@ -1114,8 +1124,10 @@ class Lexeur {
 
   private chaineHexa(): Chaine {
     const o = this.o
-    let fin = o.indexOf(0x3e, this.i + 1)
-    if (fin < 0 || fin > this.fin) fin = this.fin
+    // Le « > » se cherche jusqu'à la fin du morceau, jamais au-delà (relecture du 01/01/2027) : la recherche courait jusqu'au bout
+    // des octets, et cinquante mille objets « < » d'un flux d'objets (0,7 Mio) la relançaient chacun, 4,7 s et 1,2 Go.
+    let fin = o.subarray(0, this.fin).indexOf(0x3e, this.i + 1)
+    if (fin < 0) fin = this.fin
     const sortie = new Uint8Array((fin - this.i) >> 1)
     let n = 0
     let moitie = -1
@@ -1191,9 +1203,12 @@ const nomDe = (v: unknown): string | null =>
 /** Cherche `motif` dans `o` à partir de `depuis`, par la recherche native de son premier octet. */
 function chercher(o: Uint8Array, motif: string, depuis: number, fin = o.length): number {
   const premier = motif.charCodeAt(0)
+  // La recherche native s'arrête à `fin` (relecture du 01/01/2027) : elle courait jusqu'au bout du fichier, et trois cent mille
+  // objets sans « s » (3,4 Mio) y cherchaient chacun leur « stream », 17 s.
+  const champ = fin < o.length ? o.subarray(0, Math.max(0, fin)) : o
   let i = depuis
   for (;;) {
-    i = o.indexOf(premier, i)
+    i = champ.indexOf(premier, i)
     if (i < 0 || i + motif.length > fin) return -1
     let k = 1
     while (k < motif.length && o[i + k] === motif.charCodeAt(k)) k++
@@ -1229,8 +1244,13 @@ class FichierPdf {
   /** Les objets du fichier, dans l'ordre : un objet redéfini plus loin (une mise à jour incrémentale) remplace le premier. */
   lireLesObjets(): void {
     const o = this.o
+    const verifier = () => this.verifierLaDuree()
+    // La première position d'où « endstream » s'est cherché en vain : plus loin, il ne se trouvera pas non plus. Cent mille
+    // « stream » sans fin le cherchaient chacun jusqu'au bout du fichier (relecture du 01/01/2027).
+    let sansFinDeFlux = Infinity
     let i = 0
-    for (;;) {
+    for (let candidats = 1; ; candidats++) {
+      if ((candidats & 0xfff) === 0) this.verifierLaDuree()
       const j = chercher(o, 'obj', i)
       if (j < 0) break
       i = j + 3
@@ -1248,9 +1268,11 @@ class FichierPdf {
       while (k >= 0 && o[k] >= 0x30 && o[k] <= 0x39) k--
       if (k + 1 === finNum) continue
       const numero = Number(latin1(o, k + 1, finNum))
-      const lexeur = new Lexeur(o, j + 3, o.length)
+      const lexeur = new Lexeur(o, j + 3, o.length, true, verifier)
       const valeur = lexeur.valeur()
-      if (estMot(valeur)) continue
+      // Ce que la valeur a lu, un commentaire compris, ne porte aucun objet : la recherche reprend après. Cent mille « obj %… »
+      // sur une seule ligne relisaient chacun le commentaire jusqu'au bout (relecture du 01/01/2027).
+      if (estMot(valeur)) { i = Math.max(i, lexeur.i); continue }
       lexeur.sauterLesEspaces()
       let position = lexeur.i
       if (estDico(valeur) && chercher(o, 'stream', position, position + 6) === position) {
@@ -1260,13 +1282,17 @@ class FichierPdf {
         const longueur = valeur.v.get('Length')
         let fin = -1
         if (typeof longueur === 'number' && Number.isInteger(longueur) && longueur >= 0 && debut + longueur <= o.length) {
+          // Une fin de ligne sépare les données de « endstream » (ISO 32000-1, § 7.3.8.1) : au-delà de 64 blancs, la longueur ne
+          // vaut pas, et « endstream » se cherche. Vingt mille longueurs qui visaient les mêmes 2 Mio de blancs les parcouraient.
           let e = debut + longueur
-          while (e < o.length && ESPACE[o[e]]) e++
+          const blancs = Math.min(o.length, e + 64)
+          while (e < blancs && ESPACE[o[e]]) e++
           if (chercher(o, 'endstream', e, e + 9) === e) fin = debut + longueur
         }
         if (fin < 0) {
-          const e = chercher(o, 'endstream', debut)
-          if (e < 0) continue
+          const e = debut < sansFinDeFlux ? chercher(o, 'endstream', debut) : -1
+          // Sans fin, le dictionnaire lu ne porte aucun objet : la recherche reprend à « stream ».
+          if (e < 0) { sansFinDeFlux = Math.min(sansFinDeFlux, debut); i = Math.max(i, position); continue }
           fin = e
           while (fin > debut && (o[fin - 1] === 10 || o[fin - 1] === 13)) fin--
         }
@@ -1314,6 +1340,8 @@ class FichierPdf {
     const parametres = this.dans(f.dico, 'DecodeParms')
     const listeParametres = Array.isArray(parametres) ? parametres : [parametres]
     for (let k = 0; k < filtres.length; k++) {
+      // La durée, à chaque filtre : chacun relit toutes les données, et un flux en enchaîne autant qu'il veut.
+      this.verifierLaDuree()
       const p = this.resoudre(listeParametres[k] ?? null)
       if (estDico(p)) {
         const predicteur = this.dans(p, 'Predictor')
@@ -1375,6 +1403,8 @@ class FichierPdf {
 
   /** Les objets des flux d'objets (PDF 1.5) qu'aucun objet direct ne définit déjà. */
   async lireLesFluxDObjets(): Promise<void> {
+    const entier = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0
+    const verifier = () => this.verifierLaDuree()
     const flux = [...this.objets.values()].filter((v): v is Flux => estFlux(v) && nomDe(this.dans(v.dico, 'Type')) === 'ObjStm')
     for (const f of flux) {
       const octets = await this.decoder(f)
@@ -1382,16 +1412,23 @@ class FichierPdf {
       const premier = this.dans(f.dico, 'First')
       if (octets === null || typeof n !== 'number' || typeof premier !== 'number') continue
       const entete = new Lexeur(octets, 0, Math.min(premier, octets.length))
+      // Des entiers, aux décalages croissants (ISO 32000-1, § 7.5.7) : chaque objet se lit dans sa tranche, jusqu'au décalage du
+      // suivant. Lu jusqu'au bout du flux, un grand objet que cent mille décalages désignaient se relisait cent mille fois
+      // (relecture du 01/01/2027) ; la première paire qui sort de la règle arrête la liste.
       const paires: [number, number][] = []
       for (let k = 0; k < n && k < 100_000; k++) {
         const numero = entete.jeton()
         const decalage = entete.jeton()
-        if (typeof numero !== 'number' || typeof decalage !== 'number') break
+        if (!entier(numero) || !entier(decalage)) break
+        if (paires.length > 0 && decalage <= paires[paires.length - 1][1]) break
         paires.push([numero, decalage])
       }
-      for (const [numero, decalage] of paires) {
+      for (let p = 0; p < paires.length; p++) {
+        if ((p & 0xff) === 0xff) this.verifierLaDuree()
+        const [numero, decalage] = paires[p]
         if (this.objets.has(numero) || premier + decalage >= octets.length) continue
-        const v = new Lexeur(octets, premier + decalage, octets.length).valeur()
+        const fin = p + 1 < paires.length ? Math.min(premier + paires[p + 1][1], octets.length) : octets.length
+        const v = new Lexeur(octets, premier + decalage, fin, true, verifier).valeur()
         if (estMot(v)) continue
         this.objets.set(numero, v as Valeur)
       }
@@ -1408,7 +1445,10 @@ class FichierPdf {
   pages(): Dico[] {
     const vues = new Set<Dico>()
     const rangees: Dico[] = []
+    let appels = 0
     const parcourir = (noeud: Valeur, profondeur: number) => {
+      // La durée, tous les 4 096 enfants : un tableau `Kids` en porte autant que le fichier a de références.
+      if ((++appels & 0xfff) === 0) this.verifierLaDuree()
       if (!estDico(noeud) || vues.has(noeud) || profondeur > 32) return
       vues.add(noeud)
       const kids = this.dans(noeud, 'Kids')
@@ -1513,9 +1553,9 @@ function utf16(o: Uint8Array): string {
 }
 
 /** Un CMap (ToUnicode, ou l'encodage embarqué d'une police composite) : ses plages de codes, ses textes, ses CID. */
-function lireCMap(octets: Uint8Array): CMapLu {
+function lireCMap(octets: Uint8Array, verifier: () => void): CMapLu {
   const lu: CMapLu = { plages: [], unicode: new Map(), plagesUnicode: [], cid: new Map(), plagesCid: [] }
-  const lexeur = new Lexeur(octets, 0, octets.length)
+  const lexeur = new Lexeur(octets, 0, octets.length, true, verifier)
   const chaine = (v: unknown): Uint8Array | null =>
     typeof v === 'object' && v !== null && !Array.isArray(v) && (v as Chaine).t === 'chaine' ? (v as Chaine).v : null
   let section: string | null = null
@@ -1532,7 +1572,8 @@ function lireCMap(octets: Uint8Array): CMapLu {
     operandes.push(v)
     if (section === 'begincodespacerange' && operandes.length === 2) {
       const [bas, haut] = operandes.map(chaine)
-      if (bas !== null && haut !== null && bas.length === haut.length && bas.length >= 1 && bas.length <= 4) {
+      // Mille plages au plus : la longueur de chaque code se cherche parmi elles, et un CMap réel en déclare quelques-unes.
+      if (bas !== null && haut !== null && bas.length === haut.length && bas.length >= 1 && bas.length <= 4 && lu.plages.length < 1_000) {
         lu.plages.push({ octets: bas.length, bas, haut })
       }
       operandes.length = 0
@@ -1593,10 +1634,13 @@ interface Police {
 }
 
 async function lirePolice(doc: FichierPdf, police: Dico): Promise<Police> {
+  // La durée, à chaque police : une page en nomme autant que son contenu a de `Tf`.
+  doc.verifierLaDuree()
+  const verifier = () => doc.verifierLaDuree()
   const sousType = nomDe(doc.dans(police, 'Subtype'))
   const toUnicodeFlux = doc.dans(police, 'ToUnicode')
   const toUnicodeOctets = estFlux(toUnicodeFlux) ? await doc.decoder(toUnicodeFlux) : null
-  const toUnicode = toUnicodeOctets === null ? null : lireCMap(toUnicodeOctets)
+  const toUnicode = toUnicodeOctets === null ? null : lireCMap(toUnicodeOctets, verifier)
 
   if (sousType === 'Type0') {
     const descendantes = doc.dans(police, 'DescendantFonts')
@@ -1604,7 +1648,7 @@ async function lirePolice(doc: FichierPdf, police: Dico): Promise<Police> {
     const encodage = doc.dans(police, 'Encoding')
     const identite = nomDe(encodage) === 'Identity-H' || nomDe(encodage) === 'Identity-V'
     const embarque = estFlux(encodage) ? await doc.decoder(encodage) : null
-    const cmapEncodage = embarque === null ? null : lireCMap(embarque)
+    const cmapEncodage = embarque === null ? null : lireCMap(embarque, verifier)
     const lisible = identite || cmapEncodage !== null
     const plages = cmapEncodage?.plages.length ? cmapEncodage.plages : toUnicode?.plages.length ? toUnicode.plages : null
     const largeurs = new Map<number, number>()
@@ -1614,17 +1658,26 @@ async function lirePolice(doc: FichierPdf, police: Dico): Promise<Police> {
       if (typeof dw === 'number') parDefaut = dw
       const w = doc.dans(descendante, 'W')
       if (Array.isArray(w)) {
-        for (let k = 0; k < w.length && largeurs.size < 100_000;) {
+        // Un CID est un entier sûr (relecture du 01/01/2027, edge-receive-email-951#1) : au-delà de 2^53, « c++ » ne changeait plus
+        // c, la table ne grandissait plus, et la boucle ne finissait pas — un PDF de 600 octets gelait receive-email. Un entier qui
+        // n'est pas sûr ou une plage inversée arrêtent la lecture ; deux cent mille largeurs posées au plus (une police en a 65 536
+        // CID), même quand des plages qui se recouvrent ne font plus grandir la table.
+        const cid = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v)
+        let tours = 0
+        for (let k = 0; k < w.length && largeurs.size < 100_000 && tours < 200_000;) {
           const premier = doc.resoudre(w[k])
           const suivant = doc.resoudre(w[k + 1])
-          if (typeof premier !== 'number') break
+          if (!cid(premier)) break
           if (Array.isArray(suivant)) {
-            suivant.forEach((l, r) => { const v = doc.resoudre(l); if (typeof v === 'number') largeurs.set(premier + r, v) })
+            for (let r = 0; r < suivant.length && largeurs.size < 100_000 && tours < 200_000; r++, tours++) {
+              const v = doc.resoudre(suivant[r])
+              if (typeof v === 'number') largeurs.set(premier + r, v)
+            }
             k += 2
           } else {
             const largeur = doc.resoudre(w[k + 2])
-            if (typeof suivant !== 'number' || typeof largeur !== 'number') break
-            for (let c = premier; c <= suivant && largeurs.size < 100_000; c++) largeurs.set(c, largeur)
+            if (!cid(suivant) || suivant < premier || typeof largeur !== 'number') break
+            for (let c = premier; c <= suivant && largeurs.size < 100_000 && tours < 200_000; c++, tours++) largeurs.set(c, largeur)
             k += 3
           }
         }
@@ -1737,7 +1790,7 @@ class Interprete {
   }
 
   async contenu(octets: Uint8Array, ressources: Valeur, ctmInitiale: Matrice, profondeur: number): Promise<void> {
-    const lexeur = new Lexeur(octets, 0, octets.length, false)
+    const lexeur = new Lexeur(octets, 0, octets.length, false, () => this.doc.verifierLaDuree())
     const parNom = new Map<string, Police | null>()
     const pile: EtatGraphique[] = []
     let e: EtatGraphique = { ctm: ctmInitiale, police: null, taille: 0, espacementCaracteres: 0, espacementMots: 0, echelle: 1, interligne: 0 }
@@ -1754,6 +1807,7 @@ class Interprete {
       let texte = ''
       let avance = 0
       let largeurConnue = true
+      let codes = 0
       const debut = produit(tm, e.ctm)
       for (const el of elements) {
         if (typeof el === 'number') {
@@ -1765,6 +1819,8 @@ class Interprete {
         if (typeof el !== 'object' || el === null || Array.isArray(el) || el.t !== 'chaine') continue
         const o = el.v
         for (let i = 0; i < o.length;) {
+          // La durée, tous les 64 codes : chacun se cherche parmi les plages de sa police, jusqu'à cinquante mille.
+          if ((++codes & 0x3f) === 0) this.doc.verifierLaDuree()
           const n = police.longueur(o, i)
           let code = 0
           for (let k = 0; k < n && i + k < o.length; k++) code = code * 256 + o[i + k]
