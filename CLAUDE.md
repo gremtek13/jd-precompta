@@ -1182,27 +1182,19 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
 
 ### Edge Functions : déploiement, clés, copies
 
-- **Quatorze fonctions redéployées le 13/12/2026 au commit `d4fe1ab4`** (toutes sauf `create-client-access`, v23, qui attend l'accord du cabinet, et
-  `evaluer-extraction`) : `agent-comptable` v77, `extract-piece` v58, `receive-email` v35, `send-email` v21, `plateforme-agreee` v21, `superpdp-emit` v23,
-  `superpdp-sync` v16, `superpdp-credentials` v9, `proposer-categorie` v7, `banque-connexion` v7, `taux-change-bce` v7, `create-cabinet` v11,
-  `create-team-member` v16, `delete-cabinet` v8 → « QUATORZE EDGE FUNCTIONS REDÉPLOYÉES » ; puis, le même jour, au commit `637db720` : `superpdp-emit` v24,
-  `plateforme-agreee` v22 (la facture déjà payée, constantes baissées). Le 14/12/2026, au commit `561c7dca` : `agent-comptable` v78,
-  `receive-email` v36, `send-email` v22, `superpdp-emit` v25, `extract-piece` v59, `superpdp-sync` v17, `create-client-access` v25,
-  `delete-cabinet` v9, `plateforme-agreee` v23 → « TROISIÈME LOT : LES PRÉPARÉES 48 À 53 » ; puis, au commit `63b222e5`, dans cet ordre : `receive-email` v37, `extract-piece` v60, `send-email` v23 (les constantes de 321 et 322 levées) ; puis `send-email` v24 au commit `f438f72f` (l'adresse de réponse, 323) ; le 15/12/2026, `create-team-member` v17 au commit `caa58e1d` (la phrase du 409, 324), par sa ligne d'import ; le 20/12/2026, `receive-email` v38 puis `agent-comptable` v79 au commit `3bb83223` ; le 24/12/2026, `receive-email` v39 au commit `72b1ab79` (PRATOFX-Q2 (A)), par sa ligne d'import ; le 26/12/2026, `proposer-categorie` v9 et `delete-cabinet` v10 au commit `ed9785ee`, `extract-piece` v61 au commit `2e8b410c` → « 26/12/2026 — TROIS EDGE FUNCTIONS REDÉPLOYÉES » ; le 28/12/2026, neuf fonctions au commit `ef90c6ae` (le lot des réponses du 27 et du 28) → « 28/12/2026 — NEUF EDGE FUNCTIONS REDÉPLOYÉES ».
+- **Les versions déployées** de chaque fonction et le commit de chacune se lisent dans HISTORIQUE.md (la dernière entrée de
+  redéploiement → « 28/12/2026 — NEUF EDGE FUNCTIONS REDÉPLOYÉES ») et par `list_edge_functions`, jamais ici.
 - **`verify_jwt`** : `deploy_edge_function` le REMET à `true` si on l'omet ; toujours la valeur de
   `supabase/config.toml` (`configFonctions.test.ts`) ; `receive-email` à `false` → « ET DÉPLOYER PAR L'OUTIL MCP REMET
   `verify_jwt` ».
 - **Un déploiement se vérifie** : la copie déployée comparée au dépôt AVANT d'écraser, puis `allerretour.py` ; l'outil
   décode les `\uXXXX` → « Déployer une Edge Function via l'outil MCP décode les échappements » ; les bordures `─`
-  répétées d'abord par `bordures.py`, le texte ENVOYÉ relu dans le journal → « LES BORDURES SE RECOPIENT ».
-  `agent-comptable`, `extract-piece`, depuis le 02/11/2026 `send-email`, `plateforme-agreee` et `superpdp-emit`, depuis
-  le 04/11/2026 `receive-email` et `delete-cabinet`, depuis le 11/11/2026 `create-client-access`, depuis le 12/11/2026 `taux-change-bce`, depuis le 20/11/2026 `banque-connexion`, `proposer-categorie`, `superpdp-credentials` et `superpdp-sync` ne se recopient plus (de 10 à 300 Ko ; la recopie de l'assistant
-  est refusée ou coupée, celle des autres coûtait le fichier entier à chaque fois) : une ligne IMPORTE leur fichier du
+  répétées d'abord par `bordures.py`, le texte ENVOYÉ relu dans le journal → « LES BORDURES SE RECOPIENT ». Les fonctions
+  ne se recopient plus (de 10 à 300 Ko ; la recopie de l'assistant est refusée ou coupée) : une ligne IMPORTE leur fichier du
   dépôt public à un commit écrit en entier, `allerretour.py` compare le fichier de ce commit au dépôt, et revenir en
-  arrière ne change que le commit → « L'ASSISTANT SE DÉPLOIE PAR UNE LIGNE QUI IMPORTE LE DÉPÔT », « L'ASSISTANT ET EXTRACT-PIECE REDÉPLOYÉS
-  (V51), CELLE-CI PAR UNE LIGNE QUI IMPORTE LE DÉPÔT », « LA FACTURE : LA MIGRATION EN PRODUCTION (FACTURE-Q1) ». **Un
-  commit n'est pas un déploiement, un déploiement n'est pas une autorisation** ; `bright-task` (410, hors du dépôt) : à
-  supprimer quand un outil le permettra, ne pas réenquêter → « UN DÉPLOIEMENT N'EST PAS UN COMMIT NON PLUS ».
+  arrière ne change que le commit → « L'ASSISTANT SE DÉPLOIE PAR UNE LIGNE QUI IMPORTE LE DÉPÔT ». **Un commit n'est pas un
+  déploiement, un déploiement n'est pas une autorisation** ; `bright-task` (410, hors du dépôt) : à supprimer quand un outil le
+  permettra, ne pas réenquêter → « UN DÉPLOIEMENT N'EST PAS UN COMMIT NON PLUS ».
 - **Clés de Supabase** : les historiques sont quittées ; le bloc `cleSupabase` lit les nouvelles ; une fonction appelée
   sans session passe à `verify_jwt = false` avec son propre contrôle → « LES CLÉS HISTORIQUES DE SUPABASE SONT
   QUITTÉES ». **`extract-piece`** : un compte RATTACHÉ ou la clé secrète en `apikey`, avant le corps ; l'inscription
