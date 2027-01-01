@@ -249,9 +249,11 @@ async function reglerLesPagesDeLaReception(
   }
   if (lues === reservees.pire) return
   try {
-    const { data, error } = await admin.rpc("regler_des_pages", {
+    // Sous sa borne, comme les deux compteurs (relecture adverse du 01/01/2027) : sans elle, une base qui ne répondait pas menait la
+    // lecture, déjà payée, jusqu'au mur de la plateforme, et receive-email la rejouait. Passée, le `catch` garde le pire.
+    const { data, error } = await sousSaBorne(() => admin.rpc("regler_des_pages", {
       p_dossier: reservees.dossier, p_jour: reservees.jour, p_reserve: reservees.pire, p_lues: Math.min(lues, PAGES_AU_PIRE_D_UN_PDF),
-    })
+    }), BORNE_D_UN_COMPTEUR_MS)
     if (error || data !== true) {
       console.error(`[extract-piece] règlement des pages de la réception refusé (${error ? citationDeLErreur(error) : "sans effet"}) : le pire reste compté`)
     }
@@ -298,9 +300,9 @@ async function rendreLesPagesDUnRefusDEmblee(
 ): Promise<void> {
   if (!PAGES_RENDUES_AU_REFUS_D_EMBLEE_EN_BASE || err === null || typeof err !== "object" || !refusDEmblee.has(err)) return
   try {
-    const { data, error } = await admin().rpc("rendre_des_pages", {
+    const { data, error } = await sousSaBorne(() => admin().rpc("rendre_des_pages", {
       p_dossier: reservees.dossier, p_jour: reservees.jour, p_reserve: reservees.pire, p_plafond: PLAFOND_DES_PAGES_RENDUES_PAR_JOUR,
-    })
+    }), BORNE_D_UN_COMPTEUR_MS)
     if (error) {
       console.error(`[extract-piece] réservation d'un refus d'emblée non rendue (${citationDeLErreur(error)}) : le pire reste compté`)
     } else if (data !== true) {
@@ -365,7 +367,8 @@ function json(body: unknown, status = 200) {
 class ErreurDeLaLecture extends Error {}
 
 // ── DÉBUT APPEL SOUS SA BORNE ──
-// UN APPEL SORTANT SOUS SA BORNE (relecture adverse du 26/12/2026) : Textract, S3 et les deux compteurs n'avaient pas de délai
+// UN APPEL SORTANT SOUS SA BORNE (relecture adverse du 26/12/2026 ; le règlement et le rendu des pages de la réception, relecture
+// adverse du 01/01/2027) : Textract, S3 et les deux compteurs n'avaient pas de délai
 // par appel ; un appel qui ne répondait pas menait la requête jusqu'au mur de la plateforme (150 s), qui coupe sans réponse. Chaque
 // appel part sous un signal d'abandon (le SDK d'AWS l'honore, `abortSignal`) et sous une course contre sa borne : passée, il lève
 // `AppelSansReponse`, la requête répond. Les minuteries sont celles de la fonction, effacées dès que l'appel rend.
