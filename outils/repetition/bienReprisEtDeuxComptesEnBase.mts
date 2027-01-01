@@ -11,7 +11,8 @@
 //       de 2025 écrites ; CH de la 2035 recalculé à la main ; la validation ; l'ouverture de 2026 ; la cession de l'échographe le
 //       15/09/2026 (CB, l'article 151 septies) ; les dotations de 2026 ; la validation ; le FEC des deux années jugé par
 //       outils/fec/controleur.mjs. Variantes : le bien repris d'un dossier sans balance reprise ; un bien repris ajouté après la
-//       validation de 2025 (BIENREPRIS2-Q1, constaté seulement).
+//       validation de 2025 : sans cumul, refusé des deux côtés ; avec son cumul au 31/12/2025,
+//       accepté par la base (la n° 142, BIENREPRIS2-Q1 (B)), refusé par l'écran tant que son drapeau reste baissé, puis retiré.
 //   (B) DEUX COMPTES BANCAIRES DÈS 2025, AU 512 PARTAGÉ : un principal et un second compte ouverts avant 2025, créés par la fiche
 //       « Comptes bancaires » (le second au 512 propre depuis 2026, la date que la fiche propose, avant tout relevé : elle ne change
 //       plus dès que le compte porte un mouvement) ; les relevés de 2025 importés (CSV, puis l'OFX du principal en 2026), le second
@@ -28,7 +29,7 @@
 //       « Annuler le rapprochement » retire le paiement, que le geste réécrit ; la balance reprise redéposée sous une dette plus basse
 //       que le payé, retenue par l'écran et par la base (la borne rejugée), puis remise ; la validation acceptée des deux côtés, la
 //       2035 la même qu'avant le paiement, le FEC jugé par outils/fec/controleur.mjs (le paiement au journal de banque), le 404000
-//       soldé à l'ouverture de 2026. Il ne se joue que la 131 en base et son drapeau levé (`--lever=PAIEMENT_DE_LA_DETTE_REPRISE_PREVU`).
+//       soldé à l'ouverture de 2026. La 131 en production depuis le 29/12/2026 (344), son drapeau levé : il se joue d'office.
 //
 // Chaque verdict : PASSE (le geste attendu accepté des deux côtés), REFUSÉ (le refus attendu, l'écran et la base d'accord), DIT (ce que
 // l'écran dit et qui est juste), DÉFAUT (l'écran et la base en désaccord, ou un chiffre faux), QUESTION (un choix qui revient au
@@ -89,7 +90,7 @@ import { sortiesDeLaValidation, type ConditionsDesSorties } from '../../src/lib/
 import { ECRITURES_LIBRES_ABSENTES } from '../../src/lib/ecrituresLibresDesExports'
 import { formaterFec, numerotationValidee } from '../../src/lib/fec'
 import { CHAMPS_BNC_EXPORTES } from '../../src/lib/champsBncExportes'
-import { demandeDeValidation, frontiereDeValidation, instantane2035 } from '../../src/lib/validationExercice'
+import { dateFigee, demandeDeValidation, frontiereDeValidation, instantane2035 } from '../../src/lib/validationExercice'
 import { citationsSansLecture } from '../../src/lib/relevesRetenusParLeRemede'
 import { comptesDesRolesDuPlan, jugerLaCreation, jugerLaModification, saisieDuCompte, saisieNeuve, usageDesComptes, usageDe, type ExercicesValidesLus } from '../../src/lib/ficheDesComptesBancaires'
 import type { CompteDuReleve } from '../../src/lib/importParCompte'
@@ -115,6 +116,7 @@ import { lireLesCitationsDuRetrait, retirerLImportDuReleve } from '../../src/lib
 import { relevesQuiNeTiennentPlus } from '../../src/lib/relevesQuiNeTiennentPlus'
 import { argumentsDeLaPrecision } from '../../src/lib/banqueClient'
 import { gesteDuPaiementDeLaDetteReprise, PAIEMENT_DE_LA_DETTE_REPRISE_PREVU } from '../../src/lib/paiementDeLaDetteReprise'
+import { BIEN_REPRIS_APRES_LA_VALIDATION_PREVU, champsDuCumulApresLaValidation, dateDuCumulApresLaValidation, refusDuBienReprisApresLaValidation } from '../../src/lib/bienReprisApresLaValidation'
 import { lireLaDetteReprise } from '../../src/lib/paiementDeLaDetteRepriseLecture'
 import { retirerContrepartieBanque } from '../../src/lib/contrepartieBanque'
 
@@ -486,14 +488,23 @@ const BALANCE_A = ['Compte;Libellé;Débit;Crédit', '215400;Matériel médical;
 const PRINCIPAL_A = (await ficheCreer(A, { libelle: 'Compte courant', ouvertLe: '2012-09-01' })).id!
 // « Ajouter un bien repris » : le formulaire, ce qu'il dit avant le clic, l'insertion.
 const OUVERTURE_A = '2025-01-01'
-async function ajouterUnBienRepris(d: string, ouverture: string | null, s: { libelle: string; natureId: string; valeur: string; dateAcquisition: string; dateMiseEnService: string; duree: string; cumulRepris: string }) {
+/** `cumulAuEnvoye` : la date du cumul envoyée à la base quoi que l'écran juge (A8b : celle que la n° 142 admet, le drapeau baissé). */
+async function ajouterUnBienRepris(d: string, ouverture: string | null, s: { libelle: string; natureId: string; valeur: string; dateAcquisition: string; dateMiseEnService: string; duree: string; cumulRepris: string }, cumulAuEnvoye?: string) {
   const lu = lire(d)
-  const champs = champsDuCumulRepris(s.cumulRepris, ouverture)
-  const dit = refusBienRepris(s, ouverture) ?? refusCumulRepris(s, ouverture) ?? refusDuCumulFige(null, champs, valides(lu))
+  // Le jugement de l'onglet (ImmobilisationsTab.tsx, `refusDuBienRepris`) : un bien acquis dans un exercice figé se refuse aux mots
+  // de la base, sauf, le drapeau de la n° 142 levé (BIENREPRIS2-Q1 (B)), avec son cumul au dernier 31 décembre validé.
+  const fige = dateFigee(s.dateAcquisition, valides(lu))
+  const au = fige ? dateDuCumulApresLaValidation(ouverture, frontiereDeValidation(valides(lu))) : null
+  const champs = au !== null ? champsDuCumulApresLaValidation(s.cumulRepris, au) : champsDuCumulRepris(s.cumulRepris, ouverture)
+  const envoyes = cumulAuEnvoye !== undefined ? champsDuCumulApresLaValidation(s.cumulRepris, cumulAuEnvoye) : champs
+  const dit = refusBienRepris(s, ouverture) ?? (fige
+    ? (au === null ? `${fige} : un bien acquis dans cet exercice ne s’inscrit plus au registre.`
+      : refusDuBienReprisApresLaValidation(s, au) ?? refusDuCumulFige(null, champs, valides(lu)))
+    : refusCumulRepris(s, ouverture) ?? refusDuCumulFige(null, champs, valides(lu)))
   const id = nouvelId(4)
   brancherLaPoche(adresse!, CHEF)
   const { error } = await poche.from('immobilisations').insert({ id, dossier_id: d, piece_id: null, nature_id: s.natureId, libelle: s.libelle, valeur: Number(s.valeur.replace(',', '.')),
-    date_acquisition: s.dateAcquisition, date_mise_en_service: s.dateMiseEnService, duree_annees: Number(s.duree), ...champs })
+    date_acquisition: s.dateAcquisition, date_mise_en_service: s.dateMiseEnService, duree_annees: Number(s.duree), ...envoyes })
   return { id, dit, i: issueDe(error as never) }
 }
 const ECHO = await ajouterUnBienRepris(A, OUVERTURE_A, { libelle: 'Échographe repris', natureId: NATURE_MED, valeur: '6000', dateAcquisition: '2022-07-01', dateMiseEnService: '2022-07-01', duree: '5', cumulRepris: '2400' })
@@ -582,9 +593,22 @@ const FIN_2025_A = await anneeDuPraticien(A, 2025, PRINCIPAL_A, 8000)
   const tardif = await ajouterUnBienRepris(A, OUVERTURE_A, { libelle: 'Lampe d’examen reprise', natureId: NATURE_MED, valeur: '900', dateAcquisition: '2023-02-01', dateMiseEnService: '2023-02-01', duree: '5', cumulRepris: '' })
   // Constaté seulement : l'écran muet devant le refus de la base est BIENREPRIS2-Q1, déjà posée au cabinet (une QUESTION, pas un défaut
   // nouveau) ; la base qui accepterait serait un DÉFAUT, l'écran qui le dirait avant le clic un REFUSÉ.
-  verdict('A8. un bien repris ajouté après la validation de 2025 (BIENREPRIS2-Q1, constaté)', tardif.i.ok ? 'DÉFAUT' : tardif.dit === null ? 'QUESTION' : 'REFUSÉ',
-    tardif.i.ok ? 'la base l’accepte : le registre change sous une 2035 validée'
-      : `écran ${tardif.dit === null ? 'muet, la question BIENREPRIS2-Q1 déjà posée au cabinet' : `« ${tardif.dit} »`} ; base « ${tardif.i.refus} »`)
+  // Sans cumul : refusé des deux côtés, drapeau baissé ou levé (la n° 142 ne l'admet qu'avec son cumul au dernier 31 décembre validé).
+  confronter('A8. un bien repris ajouté après la validation de 2025, sans cumul (BIENREPRIS2-Q1 (B))', tardif.dit, tardif.i, true)
+  // Avec son cumul au 31/12/2025 (la n° 142, en production depuis le 29/12/2026, 347) : la base l'accepte ; l'écran, son drapeau
+  // BAISSÉ, le refuse encore comme hier (dit dans lib/bienReprisApresLaValidationDrapeau.ts) — levé, il l'accepte aussi. Le bien
+  // se retire ensuite : la suite du parcours A (CH de 2026, la sortie, le FEC) se juge sans lui.
+  const avecCumul = await ajouterUnBienRepris(A, OUVERTURE_A, { libelle: 'Lampe d’examen reprise, son cumul', natureId: NATURE_MED, valeur: '900', dateAcquisition: '2023-02-01', dateMiseEnService: '2023-02-01', duree: '5', cumulRepris: '540' }, '2025-12-31')
+  if (BIEN_REPRIS_APRES_LA_VALIDATION_PREVU) confronter('A8b. le même bien, son cumul de 540 € au 31/12/2025 (le drapeau levé)', avecCumul.dit, avecCumul.i, false)
+  else if (!avecCumul.i.ok) verdict('A8b. le même bien, son cumul de 540 € au 31/12/2025', 'DÉFAUT', `la base refuse ce que la n° 142 admet : « ${avecCumul.i.refus} »`)
+  else verdict('A8b. le même bien, son cumul de 540 € au 31/12/2025, le drapeau baissé', avecCumul.dit !== null ? 'DIT' : 'DÉFAUT',
+    `la base l’accepte (la n° 142) ; l’écran le refuse encore comme hier${avecCumul.dit !== null ? ` (« ${avecCumul.dit} »)` : ' — ou ne dit rien'} (lancer avec --lever=BIEN_REPRIS_APRES_LA_VALIDATION_PREVU)`)
+  if (avecCumul.i.ok) {
+    brancherLaPoche(adresse!, CHEF)
+    const r = await poche.rpc('retirer_immobilisation', { p_immobilisation_id: avecCumul.id })
+    const reste = lire(A).immobilisations.some((x) => x.id === avecCumul.id)
+    attendu('A8c. le bien inscrit après la validation retiré (aucune écriture), la suite jouée sans lui', !r.error && !reste, r.error ? `${r.error.code} ${r.error.message}` : 'encore au registre')
+  }
 }
 // 2026 : le relevé, la cession de l'échographe le 15/09/2026 pour 4 000 €, le prix encaissé le 20/09 (classé au 757, sans poste).
 const CAT_CESSION = nouvelId(5)
@@ -1025,8 +1049,9 @@ async function deuxComptes(etiquette: string, ordre: 'normal' | 'tardif' | 'clos
   const balance = () => requete(`select coalesce(string_agg(compte || ' ' || d || ' ' || c, '; ' order by compte), '') from (select compte, trim_scale(sum(case when sens = 'debit' then montant else 0 end))::text d, trim_scale(sum(case when sens = 'credit' then montant else 0 end))::text c from ecritures_brouillon where dossier_id = '${d}' group by 1) b`)
   const empreintes = () => requete(`select coalesce(string_agg(annee || ':' || empreinte, ',' order by annee), '') from exercices_valides where dossier_id = '${d}'`)
   // La trace des imports retirés (la 128) : au plan de sauvegarde sous `RETRAIT_D_UN_IMPORT_PREVU` seul ; sans lui, elle part avec
-  // le dossier et ne revient pas — ce que la production ferait si la 128 était collée sans le drapeau.
-  const traces = () => ordre !== 'retrait' ? '' : requete(`select coalesce(string_agg(source_fichier || '/' || compte_bancaire_id || '/' || mouvements || '/' || retire_par || '/' || retire_le, ',' order by source_fichier), '') from retraits_d_imports_de_releve where dossier_id = '${d}'`)
+  // le dossier et ne revient pas — ce que la production ferait si la 128 était collée sans le drapeau. Deux retraits du même fichier
+  // (B4 puis B4 bis, la 128 par lot) : l'ordre se tient à l'instant du retrait, puis à la clé, jamais à l'ordre physique.
+  const traces = () => ordre !== 'retrait' ? '' : requete(`select coalesce(string_agg(source_fichier || '/' || compte_bancaire_id || '/' || mouvements || '/' || retire_par || '/' || retire_le, ',' order by source_fichier, retire_le, id), '') from retraits_d_imports_de_releve where dossier_id = '${d}'`)
   const tracesAvant = traces()
   const avant = { balance: balance(), empreintes: empreintes(), comptes: requete(`select string_agg(coalesce(compte, '—') || '/' || coalesce(compte_propre_depuis::text, '—'), ',' order by principal desc, compte) from comptes_bancaires where dossier_id = '${d}'`) }
   try {

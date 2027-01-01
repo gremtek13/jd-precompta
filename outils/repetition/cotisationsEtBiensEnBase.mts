@@ -27,6 +27,7 @@ import {
   avisDuChangementDExercice, ceQuiFigeLEcheance, exercicesDesEcheances, jugerLaModification, lueAvecSaDescription, lueAvecSaPart,
   refusDeLaReunion, saisieDe, valeursReunies, type ContexteDesGestes, type ValeursDeLEcheance,
 } from '../../src/lib/gestesDesEcheances'
+import { FONCTION_DE_LA_REUNION, parametresDeLaReunion, REUNION_DES_ECHEANCES_EN_BASE_PREVUE } from '../../src/lib/reunionDesEcheancesEnBase'
 import { lignesRetenues, peutEtreLeTotal, raisonDeLaLigneFigee, selectionInitiale } from '../../src/lib/selectionDesEcheancesProposees'
 import { remplacementsDesPrevisionnelles, sortDeLaProposee, type EcheanceProposee } from '../../src/lib/previsionnelles'
 import { ecritureDeLaCotisation, refusRapprochementCotisation } from '../../src/lib/cotisationRapprochee'
@@ -252,9 +253,16 @@ export async function jouerLesCotisationsEtBiens(ctx: ContexteDesCotisationsEtBi
       const r = refusDeLaReunion(k1, k2, contexte(lire()))
       if (r) ctx.constat(`${E} « Réunir » : l’écran refuse (« ${r} »)`)
       else {
-        const i = await mettreAJour(k1, valeursReunies(k1, k2))
-        if (!i.ok) ctx.constat(`${E} « Réunir » : la gardée n’est pas portée à la somme (${i.refus})`)
-        else await rpc(`${E} « Réunir » : l’autre retirée`, 'supprimer_echeance_cotisation', { p_cotisation_id: k2.id })
+        // Comme l'onglet (CotisationsTab.tsx, `reunir`) : sous REUNION_DES_ECHEANCES_EN_BASE_PREVUE (la 192, en production depuis le
+        // 29/12/2026), la réunion d'un seul tenant par la fonction en base ; baissé, les deux écritures d'hier.
+        if (REUNION_DES_ECHEANCES_EN_BASE_PREVUE) {
+          const i = await rpc(`${E} « Réunir » d’un seul tenant`, FONCTION_DE_LA_REUNION, parametresDeLaReunion(dossier, k1, k2, valeursReunies(k1, k2)))
+          if (!i.ok) ctx.constat(`${E} « Réunir » : la base refuse la réunion que l’écran offre (${i.refus})`)
+        } else {
+          const i = await mettreAJour(k1, valeursReunies(k1, k2))
+          if (!i.ok) ctx.constat(`${E} « Réunir » : la gardée n’est pas portée à la somme (${i.refus})`)
+          else await rpc(`${E} « Réunir » : l’autre retirée`, 'supprimer_echeance_cotisation', { p_cotisation_id: k2.id })
+        }
       }
     }
   }
