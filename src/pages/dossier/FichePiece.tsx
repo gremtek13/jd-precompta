@@ -1252,7 +1252,10 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
                 pieceMarquee, exemplaire.factures?.lignes.find((f) => f.id === factureId) ?? null, operationsDeLaCaisse)}
             />
           )}
-          <ApercuDuFichier dossierId={dossierId} chemin={cheminApercu} fichierLocal={file} genre={genreApercu} libelle="Aperçu de la pièce">
+          {/* « Ouvrir dans un onglet » signe une adresse neuve au clic (apercu-telechargement#1) : celle de l'aperçu, signée au
+              montage pour cinq minutes, expirait sous le lien d'une fiche restée ouverte. Un fichier choisi, local, garde son lien. */}
+          <ApercuDuFichier dossierId={dossierId} chemin={cheminApercu} fichierLocal={file} genre={genreApercu} libelle="Aperçu de la pièce"
+            ouvrir={!file && cheminApercu !== null ? () => { void ouvrirJustificatif(cheminApercu, dossierId) } : undefined}>
             {!file && fichierMontre?.lisible && piece && (
               <p className="muted" style={{ margin: 0 }}>
                 Version lisible rendue par la plateforme.{' '}
