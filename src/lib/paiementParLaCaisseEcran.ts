@@ -12,7 +12,7 @@ import { formatMoney } from './format'
 import type { LectureComplete } from './lectureComplete'
 import { montantsAuFormatDeLApplication, montantsOuRien } from './montantsDesRefus'
 import {
-  especesEntrentPour, jugerLeReglementSelon, MOTS_DU_PAIEMENT, PAIEMENT_PAR_LA_CAISSE_EXPORTE, paiementsParLaCaisseSelon,
+  CAISSE_HORS_DES_PIECES_REGLEES_EN_BASE, especesEntrentPour, jugerLeReglementSelon, MOTS_DU_PAIEMENT, PAIEMENT_PAR_LA_CAISSE_EXPORTE, paiementsParLaCaisseSelon,
   refusDuChangementDeLaPiece, type PieceDuPaiement, type SaisieDuReglement,
 } from './paiementParLaCaisse'
 import { estParLeReleve, type PartPayeeParLaCaisse, type PaiementDePiece } from './rattachement'
@@ -209,16 +209,18 @@ export function regleeParLeReleve(piece: Pick<PieceDuPaiement, 'montant_ttc' | '
 }
 
 /**
- * L'AVERTISSEMENT AVANT LE CLIC (relecture du 01/11/2026) : payer en espèces une pièce que la BANQUE paie déjà, en tout ou en
- * partie — un paiement en double se glisse là —, ou au-delà de ce qui reste. Dit sur le reste de TOUS ses paiements (`paiementNet`,
- * le relevé et la caisse mêlés, comme `partsDesPaiements` les compte) : ce que le relevé et la caisse ont déjà payé, ce qu'il
- * reste, et, quand ce paiement la paierait en trop au-delà de l'écart d'alignement, combien — la Vue d'ensemble le dira ensuite
- * (`pieces-payees-en-trop`). Rien n'est refusé : la base ne juge que les paiements par la caisse (son plafond) et le reste au
- * centime ; un acompte réglé par la banque et un solde en espèces sont légitimes. Rien quand il n'y a rien à dire : ni paiement
- * du relevé, ni trop-payé.
+ * L'AVERTISSEMENT AVANT LE CLIC (relecture du 01/11/2026) : payer en espèces une pièce que la BANQUE paie déjà, en partie — un
+ * paiement en double se glisse là —, ou au-delà de ce qui reste. Dit sur le reste de TOUS ses paiements (`paiementNet`, le relevé
+ * et la caisse mêlés, comme `partsDesPaiements` les compte) : ce que le relevé et la caisse ont déjà payé, ce qu'il reste, et,
+ * quand ce paiement la paierait en trop au-delà de l'écart d'alignement, combien — la Vue d'ensemble le dira ensuite
+ * (`pieces-payees-en-trop`). Ce que la base refuse, le jugement le refuse avant le clic (`jugerSelonLeLecteur`) : le plafond
+ * d'une pièce validée, le reste au centime, et, depuis la préparée 74 (sql-caisse#1), la pièce que le relevé règle déjà (8 bis)
+ * et la pièce validée que le relevé règle en partie, payée au-delà de son reste (9 ter) — pour elles, le trop-payé ne se dit pas
+ * comme un point que la Vue d'ensemble dirait ensuite. Un acompte réglé par la banque et un solde en espèces sont légitimes.
+ * Rien quand il n'y a rien à dire : ni paiement du relevé, ni trop-payé.
  */
 export function avertissementDuReglement(
-  piece: Pick<PieceDuPaiement, 'id' | 'montant_ttc' | 'devise' | 'paiementsDuReleve'>,
+  piece: Pick<PieceDuPaiement, 'id' | 'statut' | 'montant_ttc' | 'devise' | 'paiementsDuReleve'>,
   d: Pick<DonneesDeLaCaisse, 'operations'>,
   centimes: number,
 ): string | null {
@@ -239,7 +241,10 @@ export function avertissementDuReglement(
       : reste > 0 ? `${deja} : il en reste ${euros(reste)} à régler, tous paiements compris.`
         : `${deja} : ses paiements la règlent déjà.`)
   }
-  if (enTrop !== null) {
+  // Ce que la préparée 74 refuse (8 bis, 9 ter, sous ses règles exactes : `least(abs(ttc) * 0.02, 5)`) ne se dit pas ici.
+  const refusParLa74 = CAISSE_HORS_DES_PIECES_REGLEES_EN_BASE && pieceCentimes !== null && pieceCentimes !== 0 && releve.centimes > 0
+    && (piece.statut === 'validee' || pieceCentimes - releve.centimes <= Math.min(pieceCentimes * 0.02, 500))
+  if (enTrop !== null && !refusParLa74) {
     parties.push(`Ce paiement la paierait de ${euros(enTrop)} en trop, tous paiements compris — un paiement en double ? La Vue `
       + 'd’ensemble le dira (« pièce payée plus que son montant »).')
   }
@@ -357,7 +362,7 @@ export function verdictDeLaCorrection(
  * payée en trop — l'ancien paiement ne compte plus, puisque le nouveau le remplace.
  */
 export function avertissementDeLaCorrection(
-  piece: Pick<PieceDuPaiement, 'id' | 'montant_ttc' | 'devise' | 'paiementsDuReleve'>, d: Pick<DonneesDeLaCaisse, 'operations'>,
+  piece: Pick<PieceDuPaiement, 'id' | 'statut' | 'montant_ttc' | 'devise' | 'paiementsDuReleve'>, d: Pick<DonneesDeLaCaisse, 'operations'>,
   ancienId: string, centimes: number,
 ): string | null {
   return avertissementDuReglement(piece, { operations: d.operations.filter((o) => o.id !== ancienId) }, centimes)
