@@ -194,16 +194,20 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
   const generationEnCours = useRef(false)
   // RELU55-Q2 (A) : le début d'activité de l'onglet Cotisations borne la phrase du mobilier à l'exercice du début et au
   // suivant. Gardé AVEC le dossier lu ; la lecture ne rejette jamais, et illisible, rien ne se tait (le début inconnu).
-  const [debutLu, setDebutLu] = useState<{ dossierId: string; debut: string | null } | null>(null)
+  // jourd-9#2 : l'état de la lecture est gardé avec le début, qu'une lecture illisible ne confonde pas « aucun début saisi ».
+  const [debutLu, setDebutLu] = useState<{ dossierId: string; debut: string | null; illisible: boolean } | null>(null)
   useEffect(() => {
     let annule = false
     void lireLesParametresDesCotisations(dossierId).then((p) => {
-      if (!annule) setDebutLu({ dossierId, debut: p.etat === 'lus' ? p.debutActivite : null })
+      if (!annule) setDebutLu({ dossierId, debut: p.etat === 'lus' ? p.debutActivite : null, illisible: p.etat !== 'lus' })
     })
     return () => { annule = true }
   }, [dossierId])
   // Pas encore revenue : `undefined`, la phrase attend (rien ne se dit, puis ne se retire).
   const debutDuMobilier = debutLu?.dossierId === dossierId ? debutLu.debut : undefined
+  // La période que l'avis de la 2035-E annonce : illisible à l'ouverture, la règle sans dates (`'a_lire'`), le PDF relisant le
+  // début au clic ; jamais l'année civile d'un début qu'on n'a pas lu.
+  const debutDeLAnnexeLu = debutLu?.dossierId === dossierId && !debutLu.illisible
 
   // `instantane` : la 2035 d'un exercice VALIDÉ, remplie telle qu'elle a été validée — ses cases à l'euro et son
   // déclarant — plutôt que recalculée. `annexe` : la 2035-E de l'exercice, portée en page 3 quand elle est due — celle
@@ -1579,7 +1583,7 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
                   blocage={lectureIncomplete ?? saisiesIncompletes}
                   blocageDeLAnnexe={saisiesAnnexeIncompletes}
                   // La période que le PDF portera au cadre coché (48Q6-Q1 (A)), du début lu à l'ouverture ; pas encore revenu, la règle.
-                  periodeDeLAnnexe={debutDuMobilier === undefined ? 'a_lire' : periodeDeLaDeclaration(debutDuMobilier, annee)}
+                  periodeDeLAnnexe={!debutDeLAnnexeLu ? 'a_lire' : periodeDeLaDeclaration(debutDuMobilier ?? null, annee)}
                   cotisations={cotisations}
                   // Les échéances d'un exercice validé sont figées : leur part se relit sur le calcul d'aujourd'hui.
                   autresImpotsNonRendus={partAutresImpotsDesCotisations(f.declaration)}

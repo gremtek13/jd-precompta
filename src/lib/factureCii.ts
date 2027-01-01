@@ -1203,6 +1203,13 @@ export const REFUS_CII_FIGES = {
   },
 } as const
 
+/** jourd-15#1 : le refus de l'article d'un exonéré quand la règle G1.47 refuse aussi la même facture figée (le dossier sans numéro
+ *  de TVA) : l'avoir et la nouvelle facture ne se conseillent que sous la condition du numéro, comme le dit le refus G1.47. */
+export const REFUS_CII_FIGE_ARTICLE_EXONERE_SANS_NUMERO = 'Le dossier est exonéré sans article d’exonération : cette facture a '
+  + `figé à sa validation l’absence d’article, ${FIGE_SANS_EFFET}. Une fois l’article choisi dans l’onglet TVA du dossier, elle ne `
+  + 'se corrige par un avoir, puis une nouvelle facture, que si le dossier a un numéro de TVA (règle G1.47) : sans lui, la nouvelle '
+  + 'facture se heurterait au même refus.'
+
 const renvoieALOngletTva = (refus: string) => refus.includes('l’onglet TVA du dossier')
 
 /** La phrase d'un refus d'une facture ou d'un avoir figés qui renvoyait à l'onglet TVA ; un refus inconnu reste le sien. */
@@ -1219,7 +1226,10 @@ export function refusDuCii(d: DonneesCii): string[] {
   if (estUneFactureReprise(d.facture)) return [REFUS_CII_D_UNE_REPRISE]
   const refus = refusEmission(d)
   if (d.facture.mentions_figees !== true) return refus
-  return [...new Set(refus.map((r) => refusFige(r, d.facture.type)))]
+  const figes = [...new Set(refus.map((r) => refusFige(r, d.facture.type)))]
+  return figes.includes(REFUS_CII_FIGES.g147.facture)
+    ? figes.map((r) => r === REFUS_CII_FIGES.article_exonere.facture ? REFUS_CII_FIGE_ARTICLE_EXONERE_SANS_NUMERO : r)
+    : figes
 }
 
 // ── Mentions imprimées ─────────────────────────────────────────────────────────────────────────────────────────────

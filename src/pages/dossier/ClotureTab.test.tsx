@@ -5039,3 +5039,44 @@ describe('ClotureTab — les mouvements du relevé non classés, dits au-dessus 
     expect(screen.queryByText(PHRASE)).toBeNull()
   })
 })
+
+// jourd-9#2 : la lecture du début d'activité, à l'ouverture, échoue ; l'avis d'avant le clic ne dit pas une période (l'année
+// civile) que le PDF, relu au clic, ne porterait peut-être pas : la règle sans dates. Le PDF relit et porte la vraie période.
+describe('ClotureTab — l’avis de la 2035-E sur un début d’activité illisible à l’ouverture', () => {
+  it('l’avis dit la règle sans dates, puis le PDF porte la période relue au clic', async () => {
+    poser()
+    faux.saisies2035E = true
+    faux.debutActivite = undefined
+    try {
+      faux.parTable.categories = [CATEGORIE, {
+        id: 'cat-recettes', dossier_id: null, code: 'ventes_prestations', libelle: 'Ventes / prestations', ordre: 2,
+        compte_comptable: '706000', poste_2035: 'Recettes',
+      }]
+      faux.parTable.pieces = [PIECE, {
+        ...PIECE, id: 'p-recette', type_piece: 'vente', date_piece: '2025-05-02', montant_ttc: 160_000, tiers: 'CPAM',
+        categorie_id: 'cat-recettes',
+      }]
+      faux.parTable.saisies_2035e = [{
+        id: 's1', annee: 2025, loyers_deductibles: 0, plus_values: 0, variation_de_stock: 0, taxes_sur_le_chiffre_d_affaires: 0,
+        dotations_biens_mis_a_disposition: 0, moins_values: 0, mono_etablissement: true, effectif: 2,
+      }]
+      faux.annexes = []
+      monter(2025, false)
+      await screen.findByText(/^Cadre réservé aux mono-établissements : coché/)
+      const avis = await screen.findByText(/^Le cadre des mono-établissements, coché, s’imprime sur le PDF/)
+      await waitFor(() => expect(avis.textContent).toContain('du début d’activité de l’onglet Cotisations au 31 décembre quand il tombe'))
+      expect(avis.textContent).not.toContain('01/01/2025')
+      faux.debutActivite = '2025-09-14'
+      URL.createObjectURL = () => 'blob:formulaire'
+      URL.revokeObjectURL = () => {}
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+      const bouton = await screen.findByRole('button', { name: /Remplir le formulaire officiel/ })
+      await act(async () => { bouton.click() })
+      vi.restoreAllMocks()
+      expect(faux.annexes[0]!.cadre).toEqual({ etat: 'coche', chiffreDeReference: 160_000, du: '2025-09-14', au: '2025-12-31', effectif: 2 })
+    } finally {
+      faux.saisies2035E = false
+      faux.debutActivite = null
+    }
+  })
+})

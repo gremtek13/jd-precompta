@@ -167,7 +167,7 @@ const EXCEPTIONS: ReadonlyArray<readonly [string, number, string]> = [
   ['src/lib/ecrituresLibresVue.ts', 2, VOIX_CLIENT],
   ['src/lib/encaissementsFactures.ts', 3, VOIX_CLIENT], // le 01/01/2027 : la phrase du mouvement non lu, pour une facture d'avant la bascule (jourc-20#1)
   ['src/lib/encartFactureElectronique.ts', 6, VOIX_CLIENT],
-  ['src/lib/espaceVentes.ts', 81, VOIX_CLIENT], // le 01/01/2027 : les huit phrases d'une facture ou d'un avoir figés réécrites au client (jourb-14#1, jourb-16#1, jourb-16#2), une pour l'échéance d'un achat, une pour la relève
+  ['src/lib/espaceVentes.ts', 84, VOIX_CLIENT], // le 01/01/2027 : les neuf phrases d'une facture ou d'un avoir figés réécrites au client (jourb-14#1, jourb-16#1, jourb-16#2, jourd-15#1), une pour l'échéance d'un achat, une pour la relève
   ['src/lib/especesDuClientHorsDesReprises.ts', 4, VOIX_CLIENT],
   ['src/lib/especesSurUnePieceRegleeParLeReleve.ts', 5, VOIX_CLIENT],
   ['src/lib/estimation.ts', 3, VOIX_CLIENT],

@@ -17,7 +17,7 @@ import {
 import { REFUS_ENREGISTREMENT_CONTACT, REFUS_REPRISE_CONTACT } from './contacts'
 import { manqueMentionTva, motifExoneration, refusDeLaMentionTva, refusTauxPositif } from './statutTva'
 import { REFUS_SANS_PENALITES, retenueIllisible, retenueMandataireIllisible } from './mentionsFigeesVue'
-import { REFUS_CII_FIGES, refusEmission } from './factureCii'
+import { REFUS_CII_FIGES, REFUS_CII_FIGE_ARTICLE_EXONERE_SANS_NUMERO, refusEmission } from './factureCii'
 import { refusDesMentions, saisieDesMentions } from './mentionsFacture'
 import {
   REFUS_CLASSEMENT, REFUS_CONTRE_PASSATION, REFUS_DECLARATION, REFUS_ENREGISTREMENT, REFUS_ENREGISTREMENT_DES_REPRISES,
@@ -59,7 +59,7 @@ const PRODUITES: Record<string, () => string> = {
     lignes: [ligne({ taux_tva: 0 })], vendeur: { statutTva: 'franchise', numeroTva: null },
   })).join(' '),
   'refusDuCii, une facture ou un avoir figés (cii#1, jourb-14#1, jourb-16#1, jourb-16#2)': () => Object.values(REFUS_CII_FIGES)
-    .flatMap((p) => [p.facture, p.avoir]).join('\n'),
+    .flatMap((p) => [p.facture, p.avoir]).concat(REFUS_CII_FIGE_ARTICLE_EXONERE_SANS_NUMERO).join('\n'),
   'obligationEncaissee, statut à préciser': () => obligationEncaissee({
     id: 'f1', statut: 'validee', type: 'facture', date_emission: '2027-10-01', type_client: 'assujetti',
     nature_operation: 'services', option_debits: false,
@@ -486,5 +486,16 @@ describe('refusDUnGesteDesVentes', () => {
     }
     expect(refusDUnGesteDesVentes({ message: 'Le devis est déjà facturé.' }, 'repli')).toBe('Le devis est déjà facturé.')
     expect(refusDUnGesteDesVentes(null, 'Le devis n’a pas pu être envoyé.')).toBe('Le devis n’a pas pu être envoyé.')
+  })
+})
+
+// jourd-15#1 : la phrase de l'article d'un exonéré sans numéro de TVA se réécrit en entier, sa condition gardée.
+describe('la facture figée exonérée sans article ni numéro de TVA, chez le client', () => {
+  it('se réécrit en entier, tutoyée, l’avoir sous la condition du numéro', () => {
+    const vers = REECRITURES_CLIENT.find((r) => r.de === REFUS_CII_FIGE_ARTICLE_EXONERE_SANS_NUMERO)?.vers
+    expect(vers).toBeDefined()
+    expect(pourLEspace('client', REFUS_CII_FIGE_ARTICLE_EXONERE_SANS_NUMERO)).toBe(vers)
+    expect(vers).toMatch(/que si ton activité a un numéro de TVA/)
+    expect(vers).not.toMatch(/onglet|dossier/)
   })
 })

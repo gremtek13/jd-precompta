@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { EtatDas2, MillesimeDas2, PieceDas2 } from '../../lib/etatDas2'
+import type { EtatDas2, MillesimeDas2, PieceDas2, SommeSansPieceDas2 } from '../../lib/etatDas2'
 
 // L'ÉCRAN DE L'ÉTAT PRÉPARATOIRE DE LA DAS2 : la section ne lit rien, elle rend l'état que Clôture lui passe. Le drapeau
 // `ETAT_DAS2_OFFERT` est joué par un accesseur, levé puis baissé ; l'export est intercepté pour juger qu'il porte l'état
@@ -168,5 +168,31 @@ describe('EtatDas2Card', () => {
     expect(document.body.textContent).toContain('rien à déclarer d’après les pièces validées')
     expect(document.body.textContent).not.toContain('amende')
     expect(screen.queryByRole('button', { name: /Exporter/ })).toBeNull()
+  })
+})
+
+// jourd-7#1 et jourd-8#3 : un débit du relevé ventilé en deux parts (ou une écriture libre à deux lignes sous ces postes) donne
+// deux sommes sans pièce de même origine, même identifiant et même date ; chacune a sa ligne, sans clé en double.
+describe('EtatDas2Card — deux sommes sans pièce d’un même mouvement ventilé', () => {
+  it('deux lignes, aucun avertissement de clé en double, y compris après un nouveau rendu', () => {
+    const erreurs = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const horsDesPieces: SommeSansPieceDas2[] = [
+        { origine: 'releve', id: 'm1', date: '2025-03-10', nature: 'retrocessions', centimes: 150_000 },
+        { origine: 'releve', id: 'm1', date: '2025-03-10', nature: 'honoraires', centimes: 50_000 },
+        { origine: 'ecriture_libre', id: 'e1', reference: 'OD-1', extourne: false, date: '2025-04-01', nature: 'retrocessions', centimes: 100_000 },
+        { origine: 'ecriture_libre', id: 'e1', reference: 'OD-1', extourne: false, date: '2025-04-01', nature: 'retrocessions', centimes: 100_000 },
+      ]
+      const etat = { ...ETAT, horsDesPieces }
+      const { rerender } = render(<EtatDas2Card dossierId="d1" etat={etat} aValider={null} />)
+      const liste = () => screen.getByText(/^Classées sans pièce/).parentElement!.querySelectorAll('li')
+      expect(liste().length).toBe(4)
+      rerender(<EtatDas2Card dossierId="d1" etat={{ ...etat, horsDesPieces: [...horsDesPieces] }} aValider={null} />)
+      expect(liste().length).toBe(4)
+      const enDouble = erreurs.mock.calls.filter((c) => c.some((a) => typeof a === 'string' && /same key/.test(a)))
+      expect(enDouble).toEqual([])
+    } finally {
+      erreurs.mockRestore()
+    }
   })
 })

@@ -161,8 +161,10 @@ function SommesSansPiece({ sommes }: { sommes: readonly SommeSansPieceDas2[] }) 
     <div style={{ marginTop: 8 }}>
       <strong>Classées sans pièce, sur le relevé ou par une écriture libre — bénéficiaire à identifier, comptées à part ({sommes.length})</strong>
       <ul style={{ margin: '4px 0 0', paddingLeft: 20 }}>
-        {sommes.map((x) => (
-          <li key={`${x.origine}:${x.id}:${x.date}`}>
+        {/* jourd-7#1 : un mouvement ventilé, ou une écriture libre à deux lignes sous ces postes, rend plusieurs sommes de même
+            origine, même identifiant et même date ; le rang dans la liste, triée par `sommesSansPiece`, les distingue. */}
+        {sommes.map((x, i) => (
+          <li key={`${x.origine}:${x.id}:${x.date}:${i}`}>
             {origineDeLaSommeSansPiece(x)} — {x.nature === 'retrocessions' ? 'Rétrocessions' : 'Honoraires'} — <span
               style={{ whiteSpace: 'nowrap' }}>{formatMoney(x.centimes / 100)}</span>
           </li>

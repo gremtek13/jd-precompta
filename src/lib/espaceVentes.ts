@@ -137,6 +137,16 @@ export const REECRITURES_CLIENT: readonly { de: string; vers: string }[] = [
     vers: 'Ton activité est exonérée sans article d’exonération : cette facture a figé à sa validation l’absence d’article. Une '
       + 'fois que ton cabinet l’a précisé, elle se corrige par un avoir, puis une nouvelle facture.',
   },
+  // jourd-15#1 : la même cause, le dossier sans numéro de TVA (la règle G1.47 refuse aussi) : l'avoir sous la condition du numéro.
+  {
+    de: 'Le dossier est exonéré sans article d’exonération : cette facture a figé à sa validation l’absence d’article, et '
+      + 'l’onglet TVA n’y change plus rien. Une fois l’article choisi dans l’onglet TVA du dossier, elle ne se corrige par un '
+      + 'avoir, puis une nouvelle facture, que si le dossier a un numéro de TVA (règle G1.47) : sans lui, la nouvelle facture se '
+      + 'heurterait au même refus.',
+    vers: 'Ton activité est exonérée sans article d’exonération : cette facture a figé à sa validation l’absence d’article. Une '
+      + 'fois que ton cabinet l’a précisé, elle ne se corrige par un avoir, puis une nouvelle facture, que si ton activité a un '
+      + 'numéro de TVA (règle G1.47) : sans lui, la nouvelle facture se heurterait au même refus.',
+  },
   {
     de: 'Le dossier est exonéré sans article d’exonération : cet avoir a figé à sa validation l’absence d’article, et l’onglet '
       + 'TVA n’y change plus rien : rien ne le fera partir par la plateforme.',

@@ -282,3 +282,20 @@ describe('FilCommentaires — un envoi sous une coupure', () => {
     expect(document.activeElement).toBe(saisie)
   })
 })
+
+// jourd-22#1 : le fil ne porte aucun repère de focus permanent, ni sur son champ ni sur un échec resté affiché : un écran qui
+// l'englobe (la fiche d'une pièce) rend le focus de ses propres gestes à son message, sinon à son titre, jamais au fil.
+describe('FilCommentaires — aucun repère de focus permanent', () => {
+  it('ni au repos, ni après un échec resté affiché', async () => {
+    faux.ajout = { ok: false, message: 'La précision n’a pas été ajoutée.' }
+    render(
+      <FilCommentaires dossierId="dossier-de-test" cible={{ type: 'piece', id: 'p1' }} commentaires={DEUX} estCabinet
+        onSuppression={() => {}} onAjout={() => {}} />,
+    )
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Le four' } })
+    expect(document.body.querySelector('[data-focus-apres-geste]')).toBeNull()
+    await act(async () => { screen.getByRole('button', { name: 'Ajouter' }).click() })
+    expect(screen.getByText('La précision n’a pas été ajoutée.')).toBeTruthy()
+    expect(document.body.querySelector('[data-focus-apres-geste]')).toBeNull()
+  })
+})

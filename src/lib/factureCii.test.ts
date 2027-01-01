@@ -47,6 +47,7 @@ import {
   refusDuDestinataire,
   refusDuCii,
   REFUS_CII_FIGES,
+  REFUS_CII_FIGE_ARTICLE_EXONERE_SANS_NUMERO,
   numeroTvaFrancais,
   refusEmission,
   REFUS_DE_LA_CASE_DEJA_PAYEE,
@@ -1107,5 +1108,33 @@ describe('Filet du 01/01/2027 — le générateur CII (filet-facture-cii#1 à #4
     expect(x.match(/<ram:BilledQuantity unitCode="C62">-?[\d.]+</g))
       .toEqual(['<ram:BilledQuantity unitCode="C62">1<', '<ram:BilledQuantity unitCode="C62">1<'])
     expect(montantsDuDocument({ type: 'facture' }, [ligne({ prix_unitaire_ht: 0 })], null).lignes[0]).toMatchObject({ quantite: 1, prix: 0 })
+  })
+})
+
+// jourd-15#1 : une facture figée d'un dossier exonéré, sans article ni numéro de TVA, reçoit deux refus ; celui de l'article ne
+// conseille plus sans condition l'avoir et la nouvelle facture que le refus G1.47, à côté, dit inutiles sans numéro.
+describe('une facture figée exonérée sans article ni numéro de TVA : l’avoir ne se conseille que sous la condition du numéro', () => {
+  const zero = [ligne({ taux_tva: 0 })]
+  const figee = facture(zero, {
+    type_client: 'organisme_public', tiers_siren: SIREN_PUBLIC, tiers_siret: '10000020700017', mentions_figees: true,
+    statut_tva: 'exonere', article_exoneration: null, numero_tva_attribue: false, numero_tva_imprime: null,
+  })
+  const d = donneesDeLaFacture(figee, zero, { statut_tva: 'exonere', article_exoneration: null, numero_tva_attribue: false }, null,
+    SANS_ACOMPTE_CII, AUJOURD_HUI)
+
+  it('les deux causes restent, et aucune phrase ne conseille l’avoir sans la condition du numéro', () => {
+    const refus = refusDuCii(d)
+    expect(refus).toContain(REFUS_CII_FIGES.g147.facture)
+    expect(refus).toContain(REFUS_CII_FIGE_ARTICLE_EXONERE_SANS_NUMERO)
+    expect(refus).not.toContain(REFUS_CII_FIGES.article_exonere.facture)
+    expect(REFUS_CII_FIGE_ARTICLE_EXONERE_SANS_NUMERO.startsWith(`${REFUS_CII_FIGES.article_exonere.cause} : `)).toBe(true)
+    for (const r of refus.filter((x) => /un avoir/.test(x))) expect(r, r).toMatch(/s’il en a un|que si le dossier a un numéro de TVA/i)
+  })
+
+  it('le dossier qui a son numéro : la phrase de l’article garde son remède d’hier', () => {
+    const avecNumero = donneesDeLaFacture(
+      facture(zero, { ...figee, numero_tva_attribue: true, numero_tva_imprime: TVA_VENDEUR }), zero,
+      { statut_tva: 'exonere', article_exoneration: null, numero_tva_attribue: true }, null, SANS_ACOMPTE_CII, AUJOURD_HUI)
+    expect(refusDuCii(avecNumero)).toEqual([REFUS_CII_FIGES.article_exonere.facture])
   })
 })

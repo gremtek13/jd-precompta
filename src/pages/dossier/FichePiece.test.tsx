@@ -1821,3 +1821,39 @@ describe('FichePiece — le texte lu au remplacement du fichier (PIECE-TEXTE-Q1)
     }
   })
 })
+
+// jourd-22#1 : le fil des précisions portait son repère de focus (`data-focus-apres-geste`) en permanence ; le focus perdu après un
+// geste de la fiche (« Enregistrer sans valider ») allait au champ qui écrit au client, plus bas, au lieu du titre.
+describe('FichePiece — le focus rendu après un geste de la fiche ne part pas dans le fil', () => {
+  it('une pièce changée depuis sa lecture : le focus perdu revient au titre de la fiche, pas au champ des précisions', async () => {
+    faux.updates = []
+    faux.noteLue = { data: null, error: null }
+    render(
+      <FichePiece santeDuDossier={TIERS_DES_PIECES_COMME_HIER}
+        dossierId="d1"
+        horsDeFrance={HORS_DE_FRANCE}
+        categories={CATEGORIES}
+        sousDossiers={[]}
+        tiersCategories={[]}
+        tiersCategoriesCabinet={[]}
+        tiersConnus={[]}
+        piece={pieceDeTest({ statut: 'a_valider' })}
+        commentaires={[]}
+        onClose={() => {}}
+        onSaved={() => {}}
+        onCommentaireAjoute={() => {}}
+        onCommentaireSupprime={() => {}}
+      />,
+    )
+    await act(async () => {})
+    expect(document.querySelector('.fil-commentaires-saisie')).toBeTruthy()
+    Object.assign(faux.base.get('piece-1')!, { tiers: 'Autre fournisseur' })
+    const bouton = screen.getByRole('button', { name: 'Enregistrer sans valider' })
+    bouton.focus()
+    // jsdom ne retire pas le focus d'un bouton désactivé : la perte se joue dans le même `act` que le clic.
+    await act(async () => { bouton.click(); bouton.blur() })
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+    expect(screen.getByText(PIECE_CHANGEE_DEPUIS)).toBeTruthy()
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 2, name: 'Justificatif' }))
+  })
+})

@@ -714,3 +714,18 @@ describe('les exemples ont passé le schéma CDAR D22B de l’UN/CEFACT', () => 
     }
   })
 })
+
+// jourd-17#1 : depuis que `decimal` suit la grandeur du nombre, il écrit comme `centimesExacts` tout montant au centime ; seule une
+// valeur qui n'est pas au centime sur son écriture les sépare. `decimal` l'arrondit, le message la refuse, comme la base : le cas
+// qui rougit si le montant, ou une part, revenait à `decimal`.
+describe('le message lit le montant sur son écriture, jamais par `decimal`', () => {
+  const refus = (o: Partial<DonneesCdar>) => refusMessageEncaissee(donneesCdar(o))
+  it('0,1 + 0,2 : `decimal` l’arrondit, le message le refuse, pour l’encaissement comme pour sa part', () => {
+    expect(decimal(0.1 + 0.2, 2)).toBe('0.3')
+    expect(refus({ encaissement: encaissementCdar({ montant: 0.1 + 0.2 }), parts: [partCdar(20, 0.3)] })).toContain(PAS_AU_CENTIME)
+    expect(refus({ encaissement: encaissementCdar({ montant: 0.3 }), parts: [partCdar(20, 0.1 + 0.2)] }))
+      .toContain('La part à 20 % ne s’écrit pas au centime.')
+    // Le témoin : au centime sur son écriture, le même montant passe.
+    expect(refus({ encaissement: encaissementCdar({ montant: 0.3 }), parts: [partCdar(20, 0.3)] })).toEqual([])
+  })
+})

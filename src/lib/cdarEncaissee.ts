@@ -317,9 +317,8 @@ export function refusMessageEncaissee(d: DonneesCdar): string[] {
   }
 
   // Le montant, son signe et son motif (P1.15, P1.17). Il se lit sur son écriture (`centimesExacts`), jamais par
-  // `decimal` : multiplié par cent en virgule flottante, un montant au centime s'en écarte, à partir de 2²⁷ ≈ 134
-  // millions d'euros, de plus que sa tolérance fixe, et `decimal` en refusait à tort un sur dix (mesuré par décade
-  // jusqu'à dix mille milliards).
+  // `decimal` : celui-ci arrondit une valeur qui n'est pas au centime sur son écriture (0,1 + 0,2 en « 0.3 »), que la
+  // base refuse ; le message la refuse de même (jourd-17#1).
   const montant = centimesExacts(e.montant)
   const contrePassation = e.annule_id != null
   if (montant == null) refus.push('Le montant de l’encaissement ne s’écrit pas au centime.')
