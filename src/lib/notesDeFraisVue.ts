@@ -295,18 +295,22 @@ export function choixDuJustificatifAuNomDe(pourUnSalarie: boolean): { valeur: ''
 export const FACTURE_A_TON_ACTIVITE = 'Une facture à ton activité peut aussi arriver par ta plateforme de facturation électronique : '
   + 'ton cabinet ne la comptera qu’une fois.'
 
-/** Ce que la note dit de son justificatif, au client ; nul quand elle n'en dit rien, et pour des kilomètres. */
-export function justificatifAuNomDeDitAuClient(n: Pick<NoteDeFrais, 'nature' | 'beneficiaire_salarie' | 'justificatif_au_nom_de'>): string | null {
-  if (n.nature === 'kilometres' || n.justificatif_au_nom_de == null) return null
+/** Ce que la note dit de son justificatif, au client ; nul quand elle n'en dit rien, pour des kilomètres, et pour une note sans
+ *  justificatif — une note refusée a libéré le sien en gardant sa qualification, un brouillon peut la porter sans pièce. */
+export function justificatifAuNomDeDitAuClient(
+  n: Pick<NoteDeFrais, 'nature' | 'beneficiaire_salarie' | 'justificatif_au_nom_de' | 'piece_id'>,
+): string | null {
+  if (n.nature === 'kilometres' || n.piece_id === null || n.justificatif_au_nom_de == null) return null
   if (n.justificatif_au_nom_de === 'entreprise') return 'Ce justificatif est une facture à ton activité.'
   return n.beneficiaire_salarie !== null
     ? 'Ce justificatif est un ticket, ou une facture au nom du salarié.'
     : 'Ce justificatif est un ticket, ou une facture à toi comme particulier.'
 }
 
-/** Ce que la note dit de son justificatif, au cabinet — « n'en dit rien » aussi ; nul pour des kilomètres. */
-export function justificatifAuNomDeDitAuCabinet(n: Pick<NoteDeFrais, 'nature' | 'justificatif_au_nom_de'>): string | null {
-  if (n.nature === 'kilometres') return null
+/** Ce que la note dit de son justificatif, au cabinet — « n'en dit rien » aussi ; nul pour des kilomètres et pour une note sans
+ *  justificatif (refusée, ou soumise sans pièce). */
+export function justificatifAuNomDeDitAuCabinet(n: Pick<NoteDeFrais, 'nature' | 'justificatif_au_nom_de' | 'piece_id'>): string | null {
+  if (n.nature === 'kilometres' || n.piece_id === null) return null
   if (n.justificatif_au_nom_de === 'entreprise') return 'Le client dit ce justificatif une facture au nom de l’entreprise.'
   if (n.justificatif_au_nom_de === 'beneficiaire') {
     return 'Le client dit ce justificatif un ticket, ou une facture au nom du bénéficiaire de la note.'
