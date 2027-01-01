@@ -16,7 +16,7 @@ import {
 } from '../../lib/notesDeFraisVue'
 import { lireLesNotesDeFraisDuDossier, type NotesDeFraisDuDossierLues } from '../../lib/notesDeFraisLecture'
 import {
-  achatsDesAccesLus, pourQuiEstLaNote, rangementDuJustificatif, suiteDuRemboursement,
+  achatsDesAccesLus, phraseDesKilometres, pourQuiEstLaNote, rangementDuJustificatif, suiteDuRemboursement,
 } from '../../lib/notesDeFraisEnComptabilite'
 import type { ModeComptable } from '../../lib/types'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
@@ -153,7 +153,8 @@ export default function NotesDeFraisDuClient({ dossierId, mode }: { dossierId: s
                   const kilometres = detailDesKilometres(n)
                   const signal = signalDeLaNote(n, lesNotes, 'cabinet', BAREME_DU_DERNIER_MILLESIME_PREVU)
                   const rangement = rangementDuJustificatif(n, justificatif, achats, mode)
-                  const suite = suiteDuRemboursement(pourQuiEstLaNote(n, achats), mode)
+                  const suite = suiteDuRemboursement(n, pourQuiEstLaNote(n, achats), mode)
+                  const horsDesComptes = phraseDesKilometres(n)
                   const auNomDe = JUSTIFICATIF_AU_NOM_DE_PREVU ? justificatifAuNomDeDitAuCabinet(n) : null
                   const attention = JUSTIFICATIF_AU_NOM_DE_PREVU ? attentionDuJustificatifAuNomDe(n) : null
                   return (
@@ -169,6 +170,9 @@ export default function NotesDeFraisDuClient({ dossierId, mode }: { dossierId: s
                         {n.montant_tva > 0 && <> dont <span>{formatMoney(n.montant_tva)}</span> de TVA déclarée</>}
                       </p>
                       {kilometres !== null && <p style={{ margin: '4px 0' }}>{kilometres}</p>}
+                      {horsDesComptes !== null && (
+                        <p className="muted" role="note" aria-label="Ce que compte la note" style={{ margin: '4px 0' }}>{horsDesComptes}</p>
+                      )}
                       {n.piece_id !== null && (
                         <p style={{ margin: '4px 0' }}>
                           Justificatif : {justificatif !== null
@@ -219,7 +223,8 @@ export default function NotesDeFraisDuClient({ dossierId, mode }: { dossierId: s
             )}
             <p className="muted" style={{ marginBottom: 0 }}>
               Une note approuvée ou remboursée n’écrit rien en comptabilité : le remboursement est déclaré, et la pièce qui la
-              justifie se valide comme les autres, au type que la note dit.
+              justifie se valide comme les autres, au type que la note dit. Une note de kilomètres n’a pas de pièce : rien ne la
+              compte d’elle-même.
             </p>
           </>
         )

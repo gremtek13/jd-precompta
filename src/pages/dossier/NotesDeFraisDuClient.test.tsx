@@ -6,7 +6,7 @@ import { LIBELLE_MOTIF_REFUS_NOTE_DE_FRAIS } from '../../lib/droitsAcces'
 import type { NoteDeFrais } from '../../lib/notesDeFraisVue'
 import type { NotesDeFraisDuDossierLues } from '../../lib/notesDeFraisLecture'
 import {
-  PHRASE_MODELE_INCONNU, PHRASE_NOTE_D_UN_SALARIE_TRESORERIE, PHRASE_NOTE_DE_L_EXPLOITANT_TRESORERIE, PHRASE_POUR_QUI_INCONNU,
+  PHRASE_DES_KILOMETRES, PHRASE_MODELE_INCONNU, PHRASE_NOTE_D_UN_SALARIE_TRESORERIE, PHRASE_NOTE_DE_L_EXPLOITANT_TRESORERIE, PHRASE_POUR_QUI_INCONNU,
   PHRASE_PROPOSE_EXPLOITANT,
 } from '../../lib/notesDeFraisEnComptabilite'
 
@@ -277,6 +277,24 @@ describe('le millésime du barème d’une note de kilomètres (KM2027-Q1)', () 
     km({ id: 'k2', date_depense: '2027-01-06', motif: 'Tournée fictive', montant_ttc: 2700, distance_km: 5000, millesime_du_bareme: 2026 }),
     km({ id: 'k3', date_depense: '2026-11-04', motif: 'Visite fictive 2026', millesime_du_bareme: null }),
   ]
+
+  // notes-de-frais#1 (relecture du 01/01/2027) : rien ne compte une note de kilomètres, et l'écran ne dit plus le contraire.
+  it('une note de kilomètres approuvée : la section et la confirmation du remboursement disent qu’elle n’atteint aucune pièce', async () => {
+    faux.lecture = lecture([km({ id: 'k4', etat: 'approuvee', approuvee_le: '2026-11-04T10:00:00Z', motif: 'Visite fictive' })])
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    render(<NotesDeFraisDuClient dossierId="d1" mode="tresorerie" />)
+    const k = await carte('Kilomètres du 02/11/2026')
+    expect(within(k).getByText(PHRASE_DES_KILOMETRES)).toBeTruthy()
+    fireEvent.click(within(k).getByRole('button', { name: 'Déclarer remboursée' }))
+    fireEvent.change(within(k).getByLabelText('Remboursée le'), { target: { value: '2026-11-05' } })
+    fireEvent.change(within(k).getByLabelText('Moyen du remboursement'), { target: { value: 'virement' } })
+    fireEvent.click(within(k).getByRole('button', { name: 'Déclarer le remboursement' }))
+    const texte = confirmer.mock.calls[0]?.[0] ?? ''
+    expect(texte).toContain(PHRASE_DES_KILOMETRES)
+    expect(texte).not.toMatch(/a compté|se rapprochera/)
+    expect(screen.getByText(/Une note de kilomètres n’a pas de pièce/)).toBeTruthy()
+    expect(faux.appels).toEqual([])
+  })
 
   it('la note dit le barème qu’elle garde ; baissé, le cumul de 2027 ne se juge pas (aucun barème de 2027) ; levé, sous celui de 2026', async () => {
     faux.lecture = lecture(lesNotes())
