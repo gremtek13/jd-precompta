@@ -79,7 +79,7 @@ const NUMEROTATION: NumerotationFec = {
   aNouveaux: [], champsBnc: 'non_calcules', horsFec: [],
   lignes: [ligneFec(1, 'p1', REF), ligneFec(2, 'p2', '20260306-eeeeeeee')],
 }
-const PIECES = [{ id: 'p1', storage_path: 'd1/1787-Facture Mme Dupont.pdf' }, { id: 'p2', storage_path: 'd1/1788-Telephone.pdf' }]
+const PIECES = [{ id: 'p1', storage_path: 'd1/1787-Facture Mme Dupont.pdf', lisible_path: null }, { id: 'p2', storage_path: 'd1/1788-Telephone.pdf', lisible_path: null }]
 const PDF = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37])
 const garde = (o: Partial<ReglagesDExport> = {}): ReglagesDExport => ({
   id: 'r1', dossier_id: 'd1', logiciel: 'acd', longueur_des_comptes: 10, forme_des_tiers: 'sans_auxiliaires',
