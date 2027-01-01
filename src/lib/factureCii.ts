@@ -481,11 +481,14 @@ export function montantsDuDocument(facture: Pick<FactureCii, 'type'>, lignes: Li
 // Un nombre décimal écrit sans exposant, avec au plus `decimales` chiffres après le point ; null s'il en porte plus, ou
 // s'il ne s'écrit pas exactement — infini, ou au-delà de 2^53 unités de sa dernière décimale, où un nombre à virgule
 // flottante ne dit plus ses derniers chiffres : `Number.isSafeInteger` écarte les deux. Les quantités admettent quatre
-// décimales (G1.15), les prix six (G1.16).
+// décimales (G1.15), les prix six (G1.16). L'écart toléré suit la grandeur de `x * f` (quelques unités de la dernière
+// position du flottant, 2^-50 de sa valeur) : fixe à 1e-6, il refusait un prix à deux décimales dès 16 384 €, où l'erreur
+// du flottant sur `x * 10^6` le dépasse (edge-plateforme-agreee-2001#1, relecture adverse du 01/01/2027) ; une décimale de
+// trop reste refusée, son écart valant au moins 0,1 sur `x * f`.
 export function decimal(x: number, decimales: number): string | null {
   const f = 10 ** decimales
   const entier = Math.round(x * f)
-  if (!Number.isSafeInteger(entier) || Math.abs(x * f - entier) > 1e-6) return null
+  if (!Number.isSafeInteger(entier) || Math.abs(x * f - entier) > Math.max(1e-6, Math.abs(x * f) * 2 ** -50)) return null
   const a = Math.abs(entier)
   const fraction = String(a % f).padStart(decimales, '0').replace(/0+$/, '')
   return `${entier < 0 ? '-' : ''}${Math.floor(a / f)}${fraction ? `.${fraction}` : ''}`

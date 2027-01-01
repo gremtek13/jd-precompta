@@ -646,6 +646,27 @@ describe('les nombres', () => {
     expect(decimal(2 ** 53 - 1, 0)).toBe('9007199254740991')
   })
 
+  // edge-plateforme-agreee-2001#1 (relecture adverse du 01/01/2027) : l'écart toléré fixe (1e-6) était plus petit que l'erreur du
+  // flottant sur `x * 10^6` dès 16 384 € ; un prix à deux décimales ne se transmettait pas.
+  it('un prix à deux décimales de 16 384 € et au-delà s’écrit ; une septième décimale reste refusée', () => {
+    expect(decimal(16384.01, 6)).toBe('16384.01')
+    expect(decimal(16666.67, 6)).toBe('16666.67')
+    expect(decimal(33000.5, 6)).toBe('33000.5')
+    expect(decimal(17000.123456, 6)).toBe('17000.123456')
+    expect(decimal(0.1 + 0.2, 6)).toBe('0.3')
+    expect(decimal(16384.0000001, 6)).toBeNull()
+    expect(decimal(1234567.0000001, 6)).toBeNull()
+    const refuses: number[] = []
+    for (let c = 1638400; c <= 1718000; c += 1) if (decimal(c / 100, 6) !== `${Math.floor(c / 100)}${c % 100 === 0 ? '' : `.${String(c % 100).padStart(2, '0').replace(/0$/, '')}`}`) refuses.push(c)
+    for (const c of [3276801, 3435899, 6553601, 99999999]) if (decimal(c / 100, 6) == null) refuses.push(c)
+    expect(refuses).toEqual([])
+  })
+
+  it('refusEmission : une ligne à 16 384,01 € ne porte pas le refus des six décimales', () => {
+    const refus = refusEmission(donnees({ lignes: [ligne({ prix_unitaire_ht: 16384.01 })] }))
+    expect(refus.some((r) => r.includes('six décimales au plus'))).toBe(false)
+  })
+
   it('les montants du document : dans le sens de son type, regroupés par taux du plus fort au plus faible', () => {
     const m = montantsDuDocument(
       { type: 'avoir' },
