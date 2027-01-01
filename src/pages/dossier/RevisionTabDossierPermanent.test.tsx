@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import RevisionTab from './RevisionTab'
 import PanneauDroit, { EmplacementPanneauDroit, FournisseurPanneauDroit } from '../../components/PanneauDroit'
@@ -862,6 +862,38 @@ describe('RevisionTab, dossier permanent — retirer', () => {
     expect(within(ligneDe('Bail commercial')).getByText('Cette entrée a été remplacée depuis : relire avant de la retirer.')).toBeDefined()
     expect(faux.lectures.dossier_permanent).toBe(lecturesAvant + 1)
     expect(bouton(section(), 'Retirer Bail commercial').disabled).toBe(false)
+  })
+
+  it('un refus « remplacée depuis » reste dit sous l’entrée quand la relecture rend une version de plus (dossier-permanent#1)', async () => {
+    dossier2025([unBail()])
+    // Un autre compte a consigné V2 entre-temps : la base refuse le retrait de V1, et la relecture rend V1 puis V2.
+    faux.reponseRpc = () => {
+      faux.tables.dossier_permanent = [
+        unBail(),
+        entree({ id: idDEntree(2), nature: 'bail', titre: 'Bail commercial', texte: 'Quatre ans.', remplace_id: idDEntree(1),
+          piece_id: PIECE_BAIL, empreinte: HASH_DE_LA_CITATION, cree_le: '2026-02-05T10:00:00+00:00' }),
+      ]
+      return Promise.resolve({ data: null, error: { message: 'Cette entrée a été remplacée depuis : relire avant de la retirer.' } })
+    }
+    rendre()
+    await attendreLaSection()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    await act(async () => { fireEvent.click(bouton(section(), 'Retirer Bail commercial')) })
+    await waitFor(() => expect(texte(ligneDe('Bail commercial'))).toContain('Quatre ans.'))
+    expect(within(ligneDe('Bail commercial')).getByText('Cette entrée a été remplacée depuis : relire avant de la retirer.')).toBeDefined()
+  })
+
+  it('un refus « déjà retirée » se dit encore quand la relecture ne montre plus l’entrée parmi les courantes (dossier-permanent#1)', async () => {
+    dossier2025([unBail()])
+    faux.reponseRpc = () => {
+      faux.tables.dossier_permanent = [{ ...unBail(), retire_le: '2026-03-01T10:00:00+00:00', retire_par: AUTEUR }]
+      return Promise.resolve({ data: null, error: { message: 'Cette entrée est déjà retirée.' } })
+    }
+    rendre()
+    await attendreLaSection()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    await act(async () => { fireEvent.click(bouton(section(), 'Retirer Bail commercial')) })
+    expect(await within(section()).findByText(/Cette entrée est déjà retirée\./)).toBeDefined()
   })
 
   it('un refus sans phrase de la base se dit par un message de repli', async () => {
