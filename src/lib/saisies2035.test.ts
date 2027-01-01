@@ -217,3 +217,16 @@ describe('le module, au plus près de la base', () => {
     expect(incoherencesDesCases(valeurs).map((i) => i.porteuse.code)).toEqual(SAISIES_2035_EXPORTEES ? ['CL'] : [])
   })
 })
+
+// Filet du 01/01/2027 (filet-2035-e-sd#4) : une note annexe corrigée seule, au même montant, est un changement qui part.
+describe('Filet du 01/01/2027 — la note annexe changée seule', () => {
+  it('CC lue à 1 200,00 € « Loyer », saisie à 1 200,00 € « Loyer et téléphone » : un changement, et il part avec sa note', () => {
+    const changements = changementsDesSaisies([s('CC', 120000, 'Loyer')],
+      new Map<CodeSaisie2035, ValeurSaisie>([['CC', { centimes: 120000, noteAnnexe: 'Loyer et téléphone' }]]))
+    expect(changements).toEqual([{
+      code: 'CC', avant: { centimes: 120000, noteAnnexe: 'Loyer' }, apres: { centimes: 120000, noteAnnexe: 'Loyer et téléphone' },
+    }])
+    expect(parametresDeLEnregistrement('d1', 2025, changements).p_saisies)
+      .toEqual({ CC: { centimes: 120000, note_annexe: 'Loyer et téléphone' } })
+  })
+})

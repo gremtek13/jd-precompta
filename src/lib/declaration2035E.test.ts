@@ -322,3 +322,21 @@ describe('de bout en bout depuis les pièces', () => {
     expect(a.loyersNonDeduits).toBe(9_600)
   })
 })
+
+// Filet du 01/01/2027 (filet-2035-e-sd#2) : chaque ligne de l'annexe que la boucle juge négative, une à une. (La borne haute des
+// loyers déduits, filet-2035-e-sd#1, est déjà tenue : « signale une ligne de frais de déplacement… » attend ['EO'] seul, sans
+// loyer ni EM, et « >= » y ajouterait EM.)
+describe('Filet du 01/01/2027 — les lignes négatives de l’annexe, une à une', () => {
+  it('EJ, EL, EP, EG puis EF négatives : chacune se dit, seule', () => {
+    const codes = (f: Record<string, number>) => annexe(f).incoherences.map((i) => i.code)
+    expect(codes({ AD: 160_000, BA: -120 })).toEqual(['EJ'])
+    expect(annexe({ AD: 160_000, BA: -120 }).incoherences[0].raison).toBe('La ligne EJ est négative (-120 €) : elle ne se dépose pas ainsi.')
+    expect(codes({ AD: 160_000, BH: -50 })).toEqual(['EL'])
+    expect(codes({ AD: 160_000, BM: -10 })).toEqual(['EP'])
+    expect(codes({ AD: 160_000, AF: -5 })).toEqual(['EG'])
+    // EF = AD − BW = 10 000 − 20 000 ; les locations, BG − BW, valent zéro : pas d'EM.
+    const f = annexe({ AD: 10_000, BG: 20_000, BW: 20_000 })
+    expect(f.lignes.get('EF')).toBe(-10_000)
+    expect(f.incoherences.map((i) => i.code)).toEqual(['EF'])
+  })
+})

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   avisDuTableauDesImmobilisations, calculer2035SD, debutDeLaProfession, mentionDeLaSortie, modeLineaire, sortiesDuTableau,
-  tableauDesImmobilisations, totauxDesLignes,
+  periodeDeLaDeclaration, tableauDesImmobilisations, totauxDesLignes,
 } from './declaration2035SD'
 import type { Entree2035SD } from './declaration2035SD'
 import { amortissementCumuleCentimes, dotationDeLExercice, rang360 } from './amortissements'
@@ -280,5 +280,13 @@ describe('debutDeLaProfession', () => {
     expect(debutDeLaProfession('2026-01-01', 2025)).toBeNull()
     expect(debutDeLaProfession(null, 2025)).toBeNull()
     expect(debutDeLaProfession('01/09/2019', 2025)).toBeNull()
+  })
+})
+
+// Filet du 01/01/2027 (filet-2035-e-sd#3) : les deux bornes de la période d'une activité commencée dans l'année.
+describe('Filet du 01/01/2027 — periodeDeLaDeclaration à ses bornes', () => {
+  it('un début le 31 décembre fait une période d’un jour ; un début le 2 janvier, du 2 janvier au 31 décembre', () => {
+    expect(periodeDeLaDeclaration('2025-12-31', 2025)).toEqual({ du: '2025-12-31', au: '2025-12-31' })
+    expect(periodeDeLaDeclaration('2025-01-02', 2025)).toEqual({ du: '2025-01-02', au: '2025-12-31' })
   })
 })

@@ -427,3 +427,22 @@ describe('sur le formulaire officiel livré dans le dépôt', () => {
     })
   })
 })
+
+// Filet du 01/01/2027 (filet-gabarits-2035#4) : une case négative (les avoirs d'un poste passent ses dépenses) s'imprime avec son
+// signe ; le total qui la compte s'imprime aussi, et une case tue laisserait le formulaire incohérent sans rien dire.
+describe('Filet du 01/01/2027 — une case négative s’imprime', () => {
+  const ancrages = ancragesDesCases([{
+    fragments: [fragment({ texte: 'BH', y: 339 }), fragment({ texte: 'BA', y: 500 })],
+    filets: [filet(473, { y0: 300, y1: 600 }), filet(555, { y0: 300, y1: 600 })],
+  }])
+
+  it('BH à −350 s’écrit « -350 », aligné à droite à 551 (555 − 4), à côté de BA à 1 000, sans code perdu', () => {
+    const { inscriptions, codesSansAncrage } = planDeRemplissage(
+      ancrages, new Map([['BH', -350], ['BA', 1000]]), { nom: null, activite: null, siret: null }, [],
+    )
+    expect(codesSansAncrage).toEqual([])
+    expect(inscriptions.map((i) => i.texte)).toEqual(['1 000', '-350'])
+    const bh = inscriptions.find((i) => i.texte === '-350')!
+    expect(bh).toMatchObject({ alignement: 'droite', y: 339, x: 551 })
+  })
+})

@@ -361,3 +361,58 @@ describe('nomDuDeclarant2035SD', () => {
     expect(nomDuDeclarant2035SD(undefined, null)).toBeNull()
   })
 })
+
+// Filet du 01/01/2027 (filet-gabarits-2035#1 à #3) : le déficit de la ligne 1, chaque colonne du tableau I par sa position, et
+// l'adresse du déclarant sous le premier de ses deux libellés.
+describe('Filet du 01/01/2027 — la ligne 1, les colonnes du tableau I, l’adresse du déclarant', () => {
+  it('un déficit de 3 200 € s’écrit dans la case « Déficit » (463,3 à 580,5), aligné à droite à 576,5, et rien dans « Bénéfice »', () => {
+    const plan = planDeRemplissage2035SD(pages, declaration({ benefice: 0, deficit: 3200 }), ENTETE, [])
+    expect(plan.libellesSansAncrage).toEqual([])
+    const y = celluleADroite(pages[0], (t) => t === 'Déficit')!.y
+    const enLigne1 = plan.inscriptions.filter((i) => i.page === 1 && i.y === y)
+    const deficit = enLigne1.filter((i) => dans(i, 463.3, 580.5))
+    expect(deficit).toHaveLength(1)
+    expect(deficit[0]).toMatchObject({ texte: '3 200', alignement: 'droite' })
+    // RETRAIT de 4 points sous le bord droit de la case : 580,5 − 4.
+    expect(deficit[0].x).toBeCloseTo(576.5, 5)
+    expect(enLigne1.some((i) => dans(i, 337, 399.1))).toBe(false)
+  })
+
+  it('tableau I : chaque montant dans sa colonne, sur la ligne du bien et sur le total (25 000, 24 000, 10 000, 5 000)', () => {
+    const l = ligne({ prixTtc: 25000, tvaDeduite: 1000, base: 24000, anterieurs: 10000, annee: 5000 })
+    const plan = planDeRemplissage2035SD(pages, declaration({}, [l]), ENTETE, [])
+    expect(plan.libellesSansAncrage).toEqual([])
+    const g = geometrieDuTableau(pages[2])!
+    const page3 = (texte: string) => plan.inscriptions.filter((i) => i.page === 3 && i.texte === texte && (i.y === g.premiereLigne || i.y === g.total))
+    const enColonne = (texte: string, gauche: number, droite: number, x: number) => {
+      const is = page3(texte)
+      expect(is.map((i) => i.y).sort((a, b) => b - a)).toEqual([g.premiereLigne, g.total])
+      for (const i of is) {
+        expect(dans(i, gauche, droite)).toBe(true)
+        // Trois points sous le bord droit de la colonne.
+        expect(i.x).toBeCloseTo(x, 5)
+      }
+    }
+    enColonne('25 000', 160.8, 217.7, 214.7)
+    enColonne('1 000', 217.7, 274.7, 271.7)
+    enColonne('24 000', 274.7, 331.7, 328.7)
+    enColonne('10 000', 388.7, 468.5, 465.5)
+    // La colonne 7 ne porte que la dotation de l'année, jamais les antérieurs par-dessus.
+    const colonne7 = plan.inscriptions.filter((i) => i.page === 3 && (i.y === g.premiereLigne || i.y === g.total) && dans(i, 468.5, 546.2))
+    expect(colonne7.map((i) => i.texte)).toEqual(['5 000', '5 000'])
+    const colonne3 = plan.inscriptions.filter((i) => i.page === 3 && (i.y === g.premiereLigne || i.y === g.total) && dans(i, 160.8, 217.7))
+    expect(colonne3.map((i) => i.texte)).toEqual(['25 000', '25 000'])
+  })
+
+  it('l’adresse du déclarant s’écrit sous le PREMIER des deux libellés « Adresse du déclarant » de la page 1, l’autre reste vide', () => {
+    const libelles = pages[0].fragments.filter((f) => f.texte.trim() === 'Adresse du déclarant')
+    expect(libelles).toHaveLength(2)
+    const [haut, bas] = [...libelles].sort((u, v) => v.y - u.y)
+    expect(haut.y).toBeGreaterThan(bas.y)
+    const plan = planDeRemplissage2035SD(pages, declaration(), ENTETE, [])
+    const i = plan.inscriptions.find((x) => x.page === 1 && x.texte === '3 rue des Lilas, 75011 Paris')!
+    expect(i.y).toBe(haut.y)
+    expect(i.x).toBeGreaterThanOrEqual(haut.x + haut.largeur)
+    expect(plan.inscriptions.some((x) => x.page === 1 && x.y === bas.y)).toBe(false)
+  })
+})

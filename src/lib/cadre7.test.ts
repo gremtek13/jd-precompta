@@ -4,6 +4,7 @@ import { calculerDeclaration2035, POSTE_INDEMNITES_KM } from './declaration2035'
 import { forfaitKilometriqueDesPostes } from './declaration2035E'
 import { arrondirPourFormulaire, valeursDesCases } from './cases2035'
 import { AUCUNE_SAISIE_2035 } from './saisies2035'
+import { arrondiFiscalDesCentimes } from './arrondiFiscal'
 import { instantane2035, lireInstantane2035 } from './validationExercice'
 import { cotisationsComptees } from './cotisationRapprochee'
 import { paiementsDesPieces } from './rattachement'
@@ -199,5 +200,40 @@ describe('avisAuDelaDesLignes', () => {
     expect(avisAuDelaDesLignes([v('a'), v('b'), v('c', 0)], 2025)).toBeNull()
     expect(avisAuDelaDesLignes([v('a'), v('b'), v('c')], 2024)).toBeNull()
     expect(avisAuDelaDesLignes([v('a'), v('b'), v('c')], 2025)).toMatch(/^3 véhicules au barème sur 2025 : déconseillé\./)
+  })
+})
+
+// Filet du 01/01/2027 (filet-bareme#1 et #2) : des restes en centimes d'au moins 50, qu'une troncature ou un demi-euro arrondi
+// vers le bas ferait tomber d'un euro, et une ligne d'amortissements nulle qui doit rester vide.
+describe('Filet du 01/01/2027 — l’arrondi à l’euro du cadre 7 et la colonne des amortissements', () => {
+  it('total A : 4 001 km en 6 CV (2025) font 2 660,665 €, soit 266 067 centimes, imprimés 2 661 sur la ligne et au total', () => {
+    const v = vehicule({ km_professionnel: 4001 })
+    // 4 001 × 0,665 = 2 660,665 € ; au centime, 266 067 ; à l'euro, 2 661 (le reste de 67 centimes monte).
+    expect(attenduDe(declaration([v]))).toBe(266067)
+    const { cadre, ecart } = cadre7DeLExercice([v], 2025, 266067, false)
+    expect(ecart).toBeNull()
+    expect(cadre!.totalA).toBe(2661)
+    expect(cadre!.lignes[0].indemnite).toBe(2661)
+    // La règle du dépôt (lib/arrondiFiscal.ts) rend le même euro.
+    expect(arrondiFiscalDesCentimes(266067)).toBe(2661)
+  })
+
+  it('total B : 1 234,56 € à réintégrer s’impriment 1 235, et 1 234,50 € aussi (le demi-euro compte pour 1)', () => {
+    for (const montant of [1234.56, 1234.5]) {
+      const w = vehicule({ inscrit_immobilisations: true, amortissements_a_reintegrer: montant })
+      const { cadre } = cadre7DeLExercice([w], 2025, attenduDe(declaration([w])), true)
+      expect(cadre!.totalB).toBe(1235)
+      expect(cadre!.lignes[0].amortissements).toBe(1235)
+      expect(arrondiFiscalDesCentimes(Math.round(montant * 100))).toBe(1235)
+    }
+  })
+
+  it('un véhicule inscrit à 0 € ou à 0,40 € : sa cellule d’amortissements reste vide, comme le total B', () => {
+    for (const montant of [0, 0.4]) {
+      const nul = vehicule({ inscrit_immobilisations: true, amortissements_a_reintegrer: montant })
+      const { cadre } = cadre7DeLExercice([nul], 2025, attenduDe(declaration([nul])), true)
+      expect(cadre!.lignes[0].amortissements).toBeNull()
+      expect(cadre!.totalB).toBeNull()
+    }
   })
 })
