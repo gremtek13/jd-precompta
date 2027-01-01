@@ -79,6 +79,8 @@ export default function AlerteHausseDuChiffreDAffaires({ dossier, className }: {
       <section className={classes(' avis-rib-discret')} aria-label={NOM_DE_L_ALERTE}>
         <span className="check-dot check-neutre" aria-hidden="true" />
         <p className="avis-rib-phrase muted" title={lecture.etat === 'illisible' ? lecture.motif : undefined}>{dit.phrase}</p>
+        {/* Le refus du geste, ou sa coupure (issue inconnue), survit à une relecture ratée (alerte-ca#1). */}
+        {message && <p className="error-text">{message}</p>}
       </section>
     )
   }

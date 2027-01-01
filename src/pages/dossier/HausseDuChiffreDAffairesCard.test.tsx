@@ -18,6 +18,8 @@ const faux = vi.hoisted(() => ({
   ecritures: [] as { dossierId: string; sens: string; lu: number | null; seuil: number | null }[],
   porteEcriture: null as Promise<void> | null,
   refus: null as string | null,
+  /** La lecture que l'écriture laisse derrière elle, à la place de la ligne écrite (une relecture qui échoue). */
+  apresEcriture: null as LectureDuReglage | null,
 }))
 
 vi.mock('../../lib/hausseDuChiffreDAffaires', async (original) => {
@@ -33,7 +35,9 @@ vi.mock('../../lib/hausseDuChiffreDAffairesLecture', () => ({
   reglerLeSeuil: async (dossierId: string, sens: 'hausse' | 'baisse', lu: number | null, seuil: number | null) => {
     faux.ecritures.push({ dossierId, sens, lu, seuil })
     await faux.porteEcriture
+    if (faux.apresEcriture) faux.lectures[dossierId] = faux.apresEcriture
     if (faux.refus) return { ok: false, erreur: faux.refus }
+    if (faux.apresEcriture) return { ok: true, seuil }
     const avant = faux.lectures[dossierId]
     const ligne = avant?.etat === 'lu' ? avant.seuil : null
     faux.lectures[dossierId] = lu$(dossierId, sens === 'hausse' ? seuil : ligne?.seuil_de_hausse ?? null,
@@ -69,6 +73,7 @@ beforeEach(() => {
   faux.ecritures = []
   faux.porteEcriture = null
   faux.refus = null
+  faux.apresEcriture = null
 })
 
 describe('la carte des seuils', () => {
@@ -158,6 +163,27 @@ describe('la carte des seuils', () => {
     await waitFor(() => expect([...document.querySelectorAll('.error-text')].map((p) => p.textContent))
       .toContain(`${faux.refus} ${phraseDuSeuilChange('hausse', 20)}`))
     expect(formulaire('hausse').champ.value).toBe('20')
+  })
+
+  // alerte-ca#1 (relecture du 01/01/2027) : la relecture qui suit le geste revient illisible ; la carte passe sur sa phrase de
+  // lecture ratée, et ce que le geste a fait — ou son refus — se taisait.
+  it('un seuil enregistré, la relecture illisible : l’enregistrement se dit ; un refus aussi', async () => {
+    faux.lectures.d1 = lu$('d1', 15)
+    faux.apresEcriture = { dossierId: 'd1', etat: 'illisible', motif: 'coupée' }
+    const vue = render(<HausseDuChiffreDAffairesCard dossierId="d1" />)
+    fireEvent.change(await screen.findByDisplayValue('15'), { target: { value: '30' } })
+    await act(async () => { fireEvent.click(formulaire('hausse').bouton) })
+    expect(await screen.findByText(REGLAGE_ILLISIBLE)).toBeTruthy()
+    await waitFor(() => expect([...document.querySelectorAll('p')].map((p) => p.textContent))
+      .toContain(`Seuil de hausse enregistré : 30${String.fromCharCode(160)}% ✓`))
+    vue.unmount()
+    faux.lectures.d1 = lu$('d1', 15)
+    faux.refus = 'La connexion a été coupée : le seuil a peut-être été enregistré.'
+    render(<HausseDuChiffreDAffairesCard dossierId="d1" />)
+    fireEvent.change(await screen.findByDisplayValue('15'), { target: { value: '30' } })
+    await act(async () => { fireEvent.click(formulaire('hausse').bouton) })
+    expect(await screen.findByText(REGLAGE_ILLISIBLE)).toBeTruthy()
+    expect(screen.getByText(faux.refus)).toBeTruthy()
   })
 })
 

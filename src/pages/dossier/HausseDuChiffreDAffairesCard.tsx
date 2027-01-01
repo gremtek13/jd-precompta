@@ -108,7 +108,12 @@ export default function HausseDuChiffreDAffairesCard({ dossierId }: { dossierId:
       <p className="muted" style={{ marginTop: 0 }}>{EXPLICATION_DE_LA_CARTE}</p>
       <p className="muted">{SOURCE_DU_CHIFFRE}</p>
       {!lecture ? <p className="muted">Chargement…</p> : lecture.etat === 'illisible' ? (
-        <p className="error-text" title={lecture.motif}>{REGLAGE_ILLISIBLE}</p>
+        <>
+          <p className="error-text" title={lecture.motif}>{REGLAGE_ILLISIBLE}</p>
+          {/* Ce que le geste a fait, ou son refus, survit à une relecture ratée (alerte-ca#1). */}
+          {erreur && <p className="error-text">{erreur}</p>}
+          {fait && <p className="muted">{fait}</p>}
+        </>
       ) : (
         <>
           {/* L'auteur de chaque seuil (CA2-Q1), la migration en base ; sinon le dernier réglage de la ligne, comme hier. */}
