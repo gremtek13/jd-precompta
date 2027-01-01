@@ -23,6 +23,7 @@ import { A_NOUVEAU_NON_VALIDE } from '../test/ecritures'
 import { ANNEE, CAT, D, type AnneeTiree } from '../test/anneeBncTiree'
 import { MODELE, NATURE, PLAN, c, composer, contexte, type Composition } from '../test/ecrituresDeLAnneeTiree'
 import { citationsSansLecture } from './relevesRetenusParLeRemede'
+import { BAREMES_A_CONFIRMER } from './baremeKilometrique'
 
 // LES POINTS DE LA VUE D'ENSEMBLE ET LES PRÉALABLES DE LA VALIDATION, JOUÉS SUR UNE ANNÉE TIRÉE (relecture adverse du 12/12/2026,
 // la suite de src/lib/ecrituresDeLAnneeTiree.test.ts). L'année fictive d'un BNC de santé exonéré en trésorerie (src/test/
@@ -388,9 +389,13 @@ function attentionsDeLAnneePropre(k: Composition): { points: [string, number][];
   // Une échéance payée dans l'exercice (son prélèvement, ou du compte personnel) sans CSG-CRDS saisie.
   const payeeDans = (x: CotisationDeclaree) => (x.paiement_personnel_le ?? k.lignes.find((l) => l.cotisation_id === x.id)?.date ?? '').startsWith(`${ANNEE}-`)
   const csg = k.cotisations.filter((x) => payeeDans(x) && x.montant_csg_crds === null).length
+  // Le barème kilométrique de l'exercice repris de l'année d'avant et pas encore publié, dès qu'une ligne du cadre 7 de l'exercice
+  // porte des kilomètres (lib/forfaitKilometrique.ts, avisDuBaremeDesVehicules ; relecture adverse du 01/01/2027, an-bareme-km#1) :
+  // un avertissement sans nombre, qui se tait le jour où l'entrée du millésime sort de `BAREMES_A_CONFIRMER`.
+  const bareme = BAREMES_A_CONFIRMER.has(ANNEE) && k.a.vehicules.some((v) => v.annee === ANNEE && v.km_professionnel > 0)
   return {
     points: [...(durees > 0 ? [['durees-ecartees-de-leur-nature', durees]] : []), ...(inhabituels > 0 ? [['montants-inhabituels', inhabituels]] : [])] as [string, number][],
-    prealables: csg > 0 ? [['csg-non-saisie', `a:${csg}`]] : [],
+    prealables: [...(bareme ? [['bareme-kilometrique-a-confirmer', 'a:null']] : []), ...(csg > 0 ? [['csg-non-saisie', `a:${csg}`]] : [])] as [string, string][],
   }
 }
 
