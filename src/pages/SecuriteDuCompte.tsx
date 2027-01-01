@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
-  MOTS, constatDApresLaRelecture, etatDuCompte, gesteCoupeDit, nomPropose, refusDuCode, refusDuNom, registreDe, secretEnGroupes,
+  MOTS, constatDApresLaRelecture, etatDuCompte, gesteCoupeDit, inscriptionDisparueDit, nomPropose, refusDuCode, refusDuNom, registreDe, secretEnGroupes,
   type EspaceDuCompte, type Facteur,
 } from '../lib/doubleAuthentification'
 import {
@@ -119,6 +119,12 @@ export default function SecuriteDuCompte({ espace }: { espace: EspaceDuCompte })
           setErreur(gesteCoupeDit('confirmation', constat, inscription.nom, registre))
         }
       }
+      // Un refus RENDU (securite-du-compte#1) : si la liste relue ne porte plus le facteur — retiré d'un autre onglet, ou effacé
+      // par le service —, l'inscription se ferme, sinon son code QR resterait avec deux boutons qui échouent à l'identique.
+      if (!issue.ok && !issue.coupee && constatDApresLaRelecture('confirmation', relus, inscription) === 'absent') {
+        setInscription(null)
+        setErreur(inscriptionDisparueDit(inscription.nom, registre))
+      }
     } finally {
       verrouSecurite.current = false
       setEnCours(false)
@@ -141,6 +147,11 @@ export default function SecuriteDuCompte({ espace }: { espace: EspaceDuCompte })
         const constat = constatDApresLaRelecture('retrait', relus, inscription)
         if (constat === 'fait') setInscription(null)
         else setErreur(gesteCoupeDit('retrait', constat, inscription.nom, registre))
+      }
+      // Refusé, mais le facteur n'est plus dans la liste relue (securite-du-compte#1) : l'abandon voulu est acquis.
+      if (!issue.ok && !issue.coupee && constatDApresLaRelecture('retrait', relus, inscription) === 'fait') {
+        setInscription(null)
+        setErreur(null)
       }
     } finally {
       verrouSecurite.current = false

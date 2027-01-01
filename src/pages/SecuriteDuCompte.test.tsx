@@ -23,6 +23,8 @@ const faux = vi.hoisted(() => ({
   uri: '',
 }))
 const COUPURE = { name: 'AuthRetryableFetchError', status: 0, message: 'Failed to fetch' }
+// Un facteur que le service ne connaît plus (retiré d'un autre onglet, ou effacé par lui) : GoTrue rend ce code.
+const FACTEUR_INTROUVABLE = { code: 'mfa_factor_not_found', status: 404, message: 'Factor not found' }
 
 vi.mock('../lib/supabase', () => ({
   supabase: {
@@ -48,6 +50,7 @@ vi.mock('../lib/supabase', () => ({
         },
         challenge: async (p: { factorId: string }) => {
           faux.appels.push(`challenge ${p.factorId}`)
+          if (!faux.facteurs.some((f) => f.id === p.factorId)) return { data: null, error: FACTEUR_INTROUVABLE }
           return { data: { id: 'c1' }, error: null }
         },
         verify: async (p: { factorId: string; code: string }) => {
@@ -68,6 +71,7 @@ vi.mock('../lib/supabase', () => ({
         },
         unenroll: async (p: { factorId: string }) => {
           faux.appels.push(`unenroll ${p.factorId}`)
+          if (!faux.facteurs.some((f) => f.id === p.factorId)) return { data: null, error: FACTEUR_INTROUVABLE }
           if (faux.coupe?.geste !== 'unenroll' || faux.coupe.abouti) faux.facteurs = faux.facteurs.filter((f) => f.id !== p.factorId)
           if (faux.coupe?.geste === 'unenroll') return { data: null, error: COUPURE }
           return { data: { id: p.factorId }, error: null }
@@ -137,6 +141,33 @@ describe('Sécurité du compte', () => {
     expect(screen.queryByText(/Invalid TOTP/)).toBeNull()
     expect((screen.getByLabelText('Code à six chiffres') as HTMLInputElement).value).toBe('')
     expect(screen.queryByText('Appareil confirmé : la prochaine connexion demandera son code.')).toBeNull()
+  })
+
+  // securite-du-compte#1 (relecture du 01/01/2027) : le facteur de l'inscription disparaît du service avant la confirmation (un
+  // second onglet l'a retiré, ou le service l'a effacé) ; le refus rendu ne fermait rien, et le code QR restait avec deux boutons
+  // qui échouaient à l'identique. La liste relue tranche, comme pour une réponse perdue.
+  it('un code confirmé sur une inscription disparue ferme le code QR, et dit d’ajouter l’appareil de nouveau', async () => {
+    render(<SecuriteDuCompte espace="cabinet" />)
+    fireEvent.click(await screen.findByRole('button', { name: /Ajouter l’appareil/ }))
+    await screen.findByAltText('Code QR de l’appareil « Téléphone »')
+    faux.facteurs = []
+    fireEvent.change(screen.getByLabelText('Code à six chiffres'), { target: { value: '123456' } })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Confirmer « Téléphone »' })) })
+    expect(await screen.findByLabelText('Nom de l’appareil')).toBeTruthy()
+    expect(screen.queryByAltText('Code QR de l’appareil « Téléphone »')).toBeNull()
+    expect((await screen.findByRole('alert')).textContent).toBe('L’appareil « Téléphone » n’est plus inscrit : ajoutez-le de nouveau.')
+  })
+
+  it('abandonner une inscription déjà retirée ailleurs ferme le code QR, sans erreur', async () => {
+    render(<SecuriteDuCompte espace="client" />)
+    fireEvent.click(await screen.findByRole('button', { name: /Ajouter l’appareil/ }))
+    await screen.findByAltText('Code QR de l’appareil « Téléphone »')
+    faux.facteurs = []
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Abandonner' })) })
+    expect(faux.appels.filter((a) => a.startsWith('unenroll'))).toEqual(['unenroll f-neuf'])
+    expect(await screen.findByLabelText('Nom de l’appareil')).toBeTruthy()
+    expect(screen.queryByAltText('Code QR de l’appareil « Téléphone »')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   // RELECTURE ADVERSE DU 12/12/2026 (les premiers écrans) : chaque geste, deux clics dans le même `act`.
