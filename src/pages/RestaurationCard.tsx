@@ -11,7 +11,7 @@ import { lireSauvegarde } from '../lib/sauvegardeFichier'
 import { phrasesDuBilanDesLogos, resumeDesLogos } from '../lib/sauvegardeLogos'
 import { messageErreur } from '../lib/messageErreur'
 import { accorder, accorderLeGroupe, forme } from '../lib/pluriel'
-import { phrasesDesAnciennesNotes, sansAnciennesNotes } from '../lib/sauvegarde'
+import { comptesDitsPourLaRestauration, phrasesDesAnciennesNotes, sansAnciennesNotes } from '../lib/sauvegarde'
 import { AVIS_A_LA_RESTAURATION, affectationsNonPortees } from '../lib/affectationsHorsDeLaSauvegarde'
 
 // La restauration d'une sauvegarde, réservée au super-admin.
@@ -232,12 +232,7 @@ export default function RestaurationCard() {
             pas.
           </p>
 
-          {m.comptes.obligatoires.length > 0 && (
-            <p className="muted">
-              {accorderLeGroupe(m.comptes.obligatoires.length, 'compte[s] utilisateur[s] [doit|doivent] exister : sans [lui|eux],')} la
-              restauration s'arrêtera sur les accès clients, les affectations d'équipe ou les packs.
-            </p>
-          )}
+          {comptesDitsPourLaRestauration(m.comptes) && <p className="muted">{comptesDitsPourLaRestauration(m.comptes)}</p>}
 
           {logos && <p className="muted nom-fichier">{logos}</p>}
 
