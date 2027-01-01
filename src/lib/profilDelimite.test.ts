@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
+import { createHash } from 'node:crypto'
 import { ANNEE_DU_FEC_FICTIF, composerLeFecFictif, type FecFictif } from '../test/fecFictif'
 import { exerciceCivil, moisDeLExercice, nomDuFichierDeLaPeriode, restreindreALaPeriode, jugerLaPeriode } from './exportParPeriode'
 import {
@@ -343,5 +344,56 @@ describe('Filet du 01/01/2027 — les journaux réunis sous un même code du log
     expect(e.lignes).toBe(2)
     expect(e.journaux.map((j) => j.nous)).toEqual(['BQ'])
     expect(e.reunis).toEqual([])
+  })
+})
+
+describe('Filet du 01/01/2027 — la numérotation compte toujours les à-nouveaux (filet-exports-profils#1, EXPPER-Q4 (A))', () => {
+  // Le FEC fictif (vingt-deux colonnes) porte 123 écritures ; la première, AN00001, est celle des à-nouveaux (deux lignes).
+  // L'exercice entier, à-nouveaux compris, numérote AN00001 → 1, BQ00001 → 2, BQ00002 → 3, VE00001 → 4, BQ00003 → 5 ; janvier
+  // porte dix écritures (1 à 10, BQ00005 → 10), février les dix suivantes (BQ00006 → 11 à BQ00011 → 20). Écarter les à-nouveaux
+  // ne change le numéro d'aucune autre écriture : avant la correction, le texte délimité repartait de 1 (BQ00001 → 1), et
+  // février sans eux commençait à 10, le numéro de la dernière écriture de janvier exporté avec eux.
+  const numerosDu = (e: Extract<ExportDelimite, { ok: true }>, n: number) => [...e.numeros].slice(0, n)
+
+  it('l’exercice entier sans les à-nouveaux : les mêmes numéros qu’avec eux, les mêmes qu’ACD', () => {
+    const tout = reussi(mettreEnFormeDelimite(fictif.vingtDeux, regles(), null, null))
+    const sansAN = reussi(mettreEnFormeDelimite(fictif.vingtDeux, regles({ sansANouveaux: true }), null, null))
+    expect(numerosDu(tout, 5)).toEqual([['AN00001', 1], ['BQ00001', 2], ['BQ00002', 3], ['VE00001', 4], ['BQ00003', 5]])
+    expect(numerosDu(sansAN, 4)).toEqual([['BQ00001', 2], ['BQ00002', 3], ['VE00001', 4], ['BQ00003', 5]])
+    expect(tout.ecritures).toBe(123)
+    expect(sansAN.ecritures).toBe(122)
+    // Tout le fichier : les numéros d'avec les à-nouveaux, la seule AN00001 en moins.
+    expect([...sansAN.numeros]).toEqual([...tout.numeros].filter(([n]) => n !== 'AN00001'))
+    // Et la colonne écrite : la première ligne qui part porte 2.
+    const corps = lire(sansAN.texte, ';', '\r\n').slice(1)
+    expect(corps[0].slice(0, 2)).toEqual(['BQ1', '2'])
+    // ACD, pour les mêmes écritures.
+    const acd = mettreEnFormePourAcd(fictif.vingtDeux, { ...REGLAGES_PROPOSES_ACD, sansANouveaux: true })
+    if (!acd.ok) throw new Error(acd.refus.join(' '))
+    expect([...sansAN.numeros]).toEqual([...acd.numeros])
+    const numerosAcd = acd.texte.replace(/\r\n$/, '').split('\r\n').slice(1).map((l) => l.split('\t')[2])
+    expect(corps.map((l) => l[1])).toEqual(numerosAcd)
+  })
+
+  it('une période : janvier avec les à-nouveaux (1 à 10) et février sans eux (11 à 20) ne partagent aucun numéro', () => {
+    const janvier = reussi(mettreEnFormeDelimite(fictif.vingtDeux, regles(), { du: '2025-01-01', au: '2025-01-31' }, null))
+    const fevrier = reussi(mettreEnFormeDelimite(fictif.vingtDeux, regles({ sansANouveaux: true }), { du: '2025-02-01', au: '2025-02-28' }, null))
+    const de = (e: Extract<ExportDelimite, { ok: true }>) => [...e.numeros.values()]
+    expect(de(janvier)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+    expect(janvier.numeros.get('BQ00005')).toBe(10)
+    expect(de(fevrier)).toEqual([11, 12, 13, 14, 15, 16, 17, 18, 19, 20])
+    expect(fevrier.numeros.get('BQ00006')).toBe(11)
+    expect(de(janvier).filter((n) => de(fevrier).includes(n))).toEqual([])
+    // Janvier sans les à-nouveaux garde aussi ses numéros : 2 à 10.
+    const janvierSans = reussi(mettreEnFormeDelimite(fictif.vingtDeux, regles({ sansANouveaux: true }), { du: '2025-01-01', au: '2025-01-31' }, null))
+    expect(de(janvierSans)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10])
+  })
+
+  it('l’exercice entier, à-nouveaux compris, reste à l’octet ce qu’il était (empreinte relevée avant la correction)', () => {
+    for (const fec of [fictif.vingtDeux, fictif.dixHuit]) {
+      const e = reussi(mettreEnFormeDelimite(fec, regles(), null, null))
+      expect(createHash('sha256').update(e.octets).digest('hex')).toBe('da35dc1559500a8ca96be597fc40e1e6ab4bb35e14e0da8815a0d42405c0af50')
+      expect([e.ecritures, e.lignes]).toEqual([123, 259])
+    }
   })
 })

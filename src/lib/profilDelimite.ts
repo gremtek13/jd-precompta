@@ -399,7 +399,10 @@ export function mettreEnFormeDelimite(
     }
   }
 
-  // Les lignes qui partent, numérotées d'un entier continu sur l'exercice (la règle d'ACD, lib/profilsDExport.ts).
+  // Les lignes qui partent, numérotées d'un entier continu sur l'exercice (la règle d'ACD, lib/profilsDExport.ts). LA NUMÉROTATION
+  // COMPTE TOUJOURS LES À-NOUVEAUX (EXPPER-Q4 (A)) : le numéro se donne AVANT d'écarter la ligne, comme ACD — sans eux, la suite
+  // repartait de 1 (BQ00001 → 1 au lieu de 2), et février exporté sans eux commençait au numéro de la dernière écriture de janvier
+  // exporté avec eux (filet-exports-profils#1). Rien n'en change quand les à-nouveaux partent : les deux suites sont la même.
   const partent = lignesQuiPartent(reglages.sansANouveaux)
   const lues: LigneLue[] = []
   const numeros = new Map<string, number>()
@@ -409,9 +412,9 @@ export function mettreEnFormeDelimite(
     const valeurs = brute.split('\t')
     if (valeurs.length !== entete.length) return { ok: false, refus: ['Une ligne du FEC relu n’a pas le nombre de colonnes de son en-tête : rien ne part.'] }
     const champs: Record<string, string> = Object.fromEntries(entete.map((nom, i) => [nom, valeurs[i]]))
-    if (!partent(champs.JournalCode)) continue
     const ecritureFec = champs.EcritureNum
     if (!numeros.has(ecritureFec)) numeros.set(ecritureFec, numeros.size + 1)
+    if (!partent(champs.JournalCode)) continue
     const debit = centimesDuFec(champs.Debit)
     const credit = centimesDuFec(champs.Credit)
     if (debit === null || credit === null) { illisibles.push(`Écriture ${ecritureFec} : un montant ne se lit pas.`); continue }

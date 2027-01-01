@@ -482,6 +482,11 @@ export function mettreEnFormePourTra(
   const horsEncodage: string[] = []
   const comptes = new Map<string, string>()
   const numeros = new Map<string, number>()
+  // LA NUMÉROTATION COMPTE TOUJOURS LES À-NOUVEAUX (EXPPER-Q4 (A), la règle d'ACD, lib/profilsDExport.ts) : le numéro de pièce
+  // continu d'une écriture est celui qu'elle a dans l'exercice, journal des à-nouveaux compris, qu'on l'écarte ou non — sans eux,
+  // la suite repartait de 1 (filet-exports-profils#1). `numeros` ne garde que les écritures qui partent.
+  const numerosDeLExercice = new Map<string, number>()
+  for (const c of lignes) if (!numerosDeLExercice.has(c[i.EcritureNum])) numerosDeLExercice.set(c[i.EcritureNum], numerosDeLExercice.size + 1)
   // Chaque valeur écrite dans la zone de la pièce, coupée OU intacte → la référence du FEC qui l'a donnée : une référence
   // intacte égale à la coupe d'une autre les confondrait tout autant (relecture adverse du 28/11/2026).
   const piecesEcrites = new Map<string, string>()
@@ -530,7 +535,7 @@ export function mettreEnFormePourTra(
     const numeroDeLigne = ecritures.length + 1
     const ou = `Ligne ${numeroDeLigne} des écritures (écriture ${numeroDuFec})`
     const premiereDeLEcriture = !numeros.has(numeroDuFec)
-    if (premiereDeLEcriture) numeros.set(numeroDuFec, numeros.size + 1)
+    if (premiereDeLEcriture) numeros.set(numeroDuFec, numerosDeLExercice.get(numeroDuFec)!)
     const numero = numeros.get(numeroDuFec)!
     const numeroDePiece = reglages.numeroDePiece === 'continu' ? String(numero).padStart(ZONES_DE_L_ECRITURE.numeroPiece[1], '0') : ''
     if (numeroDePiece.length > ZONES_DE_L_ECRITURE.numeroPiece[1]) refus.push(`${ou} : le numéro d’écriture ${numero} passe huit chiffres.`)

@@ -113,15 +113,15 @@ beforeEach(() => {
   }
 })
 
-function monter() {
+function monter(contenu = FEC) {
   render(
     <ExportVersUnLogiciel utilisateur={null} exercice={{ debut: '2026-01-01', fin: '2026-12-31' }} exerciceValide={false} dossierId="d1" nomDuFec="123456789FEC20261231.txt"
-      pieces={PIECES} indisponible={null} fec={() => ({ contenu: FEC, numerotation: NUMEROTATION })} />,
+      pieces={PIECES} indisponible={null} fec={() => ({ contenu, numerotation: NUMEROTATION })} />,
   )
   fireEvent.click(screen.getByRole('button', { name: /Exporter vers un logiciel comptable/ }))
 }
-async function monterSurLeTexteDelimite() {
-  monter()
+async function monterSurLeTexteDelimite(contenu = FEC) {
+  monter(contenu)
   const logiciel = await screen.findByRole('combobox', { name: 'Logiciel' })
   await act(async () => { fireEvent.change(logiciel, { target: { value: 'delimite' } }) })
   await waitFor(() => expect(screen.queryByText(/Lecture des codes que le dossier garde/)).toBeNull())
@@ -295,5 +295,20 @@ describe('le texte délimité, à l’écran', () => {
     expect(screen.getByText(/de 2 à 2/)).toBeDefined()
     fireEvent.change(screen.getByRole('combobox', { name: 'Écritures exportées' }), { target: { value: 'mois:2026-02' } })
     expect(screen.getByRole('alert').textContent).toMatch(/Rien ne peut partir/)
+  })
+
+  it('une période sans les à-nouveaux : la phrase dit le numéro que l’écriture a dans l’exercice, à-nouveaux compris (filet-exports-profils#1)', async () => {
+    // Les à-nouveaux du 1er janvier sont l'écriture 1 de l'exercice ; AC00001 la 2, AC00002 (mars) la 3. Écartés, ils comptent
+    // encore : avant la correction, mars sans eux portait 2, le numéro de janvier exporté avec eux.
+    const an = (compte: string, debit: string, credit: string) =>
+      ['AN', 'A nouveaux', 'AN00001', '20260101', compte, 'Compte', '', '', 'AN', '20260101', 'A nouveaux', debit, credit, '', '', '20260101', '', ''].join('\t')
+    const [entete, ...corps] = FEC.split('\r\n')
+    await monterSurLeTexteDelimite([entete, an('512000', '500,00', '0,00'), an('101000', '0,00', '500,00'), ...corps].join('\r\n'))
+    choisirLePrereglage('myunisoft')
+    completer()
+    fireEvent.click(screen.getByRole('checkbox', { name: /Sans le journal des à-nouveaux/ }))
+    fireEvent.change(screen.getByRole('combobox', { name: 'Écritures exportées' }), { target: { value: 'mois:2026-03' } })
+    expect(await screen.findByText(/Pour .*mars 2026 : 1 écriture, 2 lignes/)).toBeDefined()
+    expect(screen.getByText(/à-nouveaux compris \(de 3 à 3\)/)).toBeDefined()
   })
 })

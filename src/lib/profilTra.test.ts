@@ -253,8 +253,18 @@ describe('les réglages, sans défaut', () => {
     const r = mettreEnFormePourTra(avecAn, reglages({ numeroDePiece: 'continu', sansANouveaux: true, journaux: { AC: journal() } }), SANS)
     if (!r.ok) throw new Error(r.refus.join(' '))
     const ecritures = enregistrements(r.texte).slice(2)
-    expect(ecritures.map((m) => ecr(m, 'numeroPiece'))).toEqual(['00000001', '00000001', '00000002', '00000002'])
+    // La numérotation compte toujours les à-nouveaux (EXPPER-Q4 (A), filet-exports-profils#1) : AN00001 porte 1, écarté ou non ;
+    // AC00001 porte 2, AC00002 porte 3 — avant la correction, 1 et 2.
+    expect(ecritures.map((m) => ecr(m, 'numeroPiece'))).toEqual(['00000002', '00000002', '00000003', '00000003'])
+    expect([...r.numeros]).toEqual([['AC00001', 2], ['AC00002', 3]])
+    expect(r.ecritures).toBe(2)
     expect(r.journaux.map((j) => j.nous)).toEqual(['AC'])
+    // Avec eux, les mêmes numéros pour les mêmes écritures.
+    const tout = mettreEnFormePourTra(avecAn, reglages({ numeroDePiece: 'continu', journaux: { AC: journal(), AN: JOURNAUX.AN } }), SANS)
+    if (!tout.ok) throw new Error(tout.refus.join(' '))
+    expect(enregistrements(tout.texte).slice(3).map((m) => ecr(m, 'numeroPiece')))
+      .toEqual(['00000001', '00000001', '00000002', '00000002', '00000003', '00000003'])
+    expect([...tout.numeros]).toEqual([['AN00001', 1], ['AC00001', 2], ['AC00002', 3]])
   })
 })
 
