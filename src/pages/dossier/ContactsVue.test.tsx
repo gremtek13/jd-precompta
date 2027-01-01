@@ -116,6 +116,7 @@ vi.mock('../../lib/supabase', async () => {
             }
             : { ...existant, retire_le: null, retire_par: null, modifie_par: 'u-moi', modifie_le: instant }
         faux.contacts = faux.contacts.map((c) => (c.id === id ? ecrit : c))
+        if (refus) return { data: null, error: { message: refus } }
         return { data: ecrit, error: null }
       },
       from: (table: string) => {
@@ -1493,6 +1494,33 @@ describe('Clients — une création dont la réponse se perd', () => {
     expect(screen.queryByRole('button', { name: /Nouveau client/ })).toBeNull()
     expect(nomsNeufs()).toHaveLength(1)
     expect(faux.rpcs.filter((r) => r.nom === 'enregistrer_contact')).toHaveLength(1)
+  })
+
+  // sql-12#1 (relecture adverse du 01/01/2027) : un effacement écrit, puis coupé. La confirmation restait ouverte sur le client d'avant,
+  // et le second clic recevait « Ce contact est déjà effacé. ».
+  it.each(['cabinet', 'client'] as const)('sql-12#1, %s : un effacement écrit puis coupé — la confirmation se ferme, un seul appel', async (espace) => {
+    await monter(espace)
+    fireEvent.click(within(await ligneDe('Société Essai')).getByRole('button', { name: 'Effacer' }))
+    faux.refus.effacer_contact = COUPURE
+    faux.ecritAvantDeRefuser = true
+    fireEvent.click(bouton('Effacer le client'))
+    expect(await screen.findByText('Client « Société Essai » effacé.')).toBeTruthy()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(faux.rpcs.filter((r) => r.nom === 'effacer_contact')).toHaveLength(1)
+  })
+
+  it('sql-12#1 : un effacement coupé sans avoir écrit — la confirmation reste, le second clic part une fois', async () => {
+    await monter('cabinet')
+    fireEvent.click(within(await ligneDe('Société Essai')).getByRole('button', { name: 'Effacer' }))
+    faux.refus.effacer_contact = COUPURE
+    fireEvent.click(bouton('Effacer le client'))
+    expect((await screen.findByRole('alert')).textContent).toMatch(/peut-être enregistré/)
+    expect(screen.getByRole('alertdialog')).toBeTruthy()
+    delete faux.refus.effacer_contact
+    fireEvent.click(bouton('Effacer le client'))
+    expect(await screen.findByText('Client « Société Essai » effacé.')).toBeTruthy()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(faux.rpcs.filter((r) => r.nom === 'effacer_contact')).toHaveLength(2)
   })
 
   // contacts#2 (relecture adverse du 01/01/2027) : une modification écrite, puis coupée. La fenêtre restait sur la fiche lue AVANT, et

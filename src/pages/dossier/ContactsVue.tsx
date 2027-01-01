@@ -304,8 +304,25 @@ export default function ContactsVue(props: Props) {
     const efface = await sousVerrou('Le client n’a pas pu être effacé.', async () => {
       await effacerContact(dossierId, contact.id)
       return `Client « ${nomDansUnRefus(contact.nom)} » effacé.`
-    })
+    }, (relue) => effacementCoupe(relue, contact))
     if (efface) setAEffacer(null)
+  }
+
+  // UN EFFACEMENT DONT LA RÉPONSE SE PERD (sql-12#1, relecture adverse du 01/01/2027) : la base a pu l'écrire. La confirmation restait
+  // ouverte sur le client d'avant, son bouton offert, et le second clic recevait « Ce contact est déjà effacé. ». La liste relue en
+  // entier tranche : le client y est effacé, la confirmation se ferme et le dit ; il ne l'est pas, elle reste et le geste se refait.
+  // Relue en partie, elle se ferme (aucun geste sur une liste partielle), et la phrase « peut-être enregistré » reste dite.
+  function effacementCoupe(relue: LectureDesContacts | null, contact: ContactNomme) {
+    if (relue == null || !relue.complete) {
+      setAEffacer(null)
+      return
+    }
+    const relu = relue.lignes.find((c) => c.id === contact.id) ?? null
+    if (relu == null || relu.efface_le != null) {
+      setAEffacer(null)
+      setErreur(null)
+      setMessage(`Client « ${nomDansUnRefus(contact.nom)} » effacé.`)
+    }
   }
 
   async function importer(envoyees: ContactEnvoye[]) {
