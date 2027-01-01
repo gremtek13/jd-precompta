@@ -135,9 +135,11 @@ import FactureAssuranceMaladie from '../../components/FactureAssuranceMaladie'
 import DuContrePaye from '../../components/DuContrePaye'
 import { AssociationDansLaSection } from '../../components/AssociationsAssuranceMaladie'
 import { useLesPaiementsAssuranceMaladie } from '../../lib/lecturePaiementsAssuranceMaladie'
-import { ASSOCIATIONS_ASSURANCE_MALADIE_PREVUES, type GroupeAAssocier } from '../../lib/rapprochementAssuranceMaladie'
 import {
-  assuranceMaladieDeLaFiche, associesPourLesVentes, rapprochementDeLOnglet, type AssuranceMaladieDeLaFiche,
+  ASSOCIATIONS_ASSURANCE_MALADIE_PREVUES, PAIRES_PAR_ASSOCIATION_MAX, tranchesDuLot, type GroupeAAssocier,
+} from '../../lib/rapprochementAssuranceMaladie'
+import {
+  arretDuLot, assuranceMaladieDeLaFiche, associesPourLesVentes, rapprochementDeLOnglet, type AssuranceMaladieDeLaFiche,
 } from '../../lib/associationsAssuranceMaladieVue'
 import { importsDeLaLecture, sectionAssuranceMaladie } from '../../lib/sectionAssuranceMaladie'
 import { useRegleDuTiersDesPieces } from '../../lib/regleDuTiersDesPiecesLecture'
@@ -1088,13 +1090,41 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
     })
   }
 
+  // Le lot part en tranches que la base accepte (au plus 1 000 paires par appel, `tranchesDuLot` ; scen-noemie-annee#1), l'une
+  // après l'autre, sous le même verrou : chacune tout ou rien. La première refusée ou coupée arrête les suivantes, et la phrase
+  // dit combien de crédits étaient associés avant elle, sur combien (« N sur M »), puis la relecture montre ce qu'il en est.
   function associerAssuranceMaladie(groupes: readonly GroupeAAssocier[]) {
-    const paires = groupes.flatMap((g) => g.paiementIds.map((paiementId) => ({ paiementId, ligneId: g.mouvementId })))
     const n = groupes.length
-    void ecrireAssuranceMaladie('associer_paiements_assurance_maladie', {
-      p_dossier_id: dossierId, p_paiements: paires.map((p) => p.paiementId), p_lignes: paires.map((p) => p.ligneId),
-    }, 'L’association n’a pas pu se faire.', n > 1 ? `${n} crédits associés à leur paiement de l’assurance maladie.` : 'Crédit associé à son paiement de l’assurance maladie.',
-      n > 1 ? 'les associations sont peut-être faites, toutes ou aucune' : 'l’association est peut-être faite')
+    const tranches = tranchesDuLot(groupes, PAIRES_PAR_ASSOCIATION_MAX)
+    if (tranches.length === 0 || ecritureEnCours.current) return
+    setErreurAssuranceMaladie(null)
+    setMessageAssuranceMaladie(null)
+    void sousVerrou(setAssociationAssuranceMaladieOccupee, async () => {
+      let faits = 0
+      for (const tranche of tranches) {
+        const paires = tranche.flatMap((g) => g.paiementIds.map((paiementId) => ({ paiementId, ligneId: g.mouvementId })))
+        const peutEtre = tranche.length > 1 ? 'les associations sont peut-être faites, toutes ou aucune' : 'l’association est peut-être faite'
+        const arret = arretDuLot(faits, n)
+        const dire = (e: unknown) => setErreurAssuranceMaladie(
+          [gesteDuCabinetCoupe(e, peutEtre) ?? messageErreur(e, 'L’association n’a pas pu se faire.'), arret].filter(Boolean).join(' '))
+        try {
+          const { error } = await supabase.rpc('associer_paiements_assurance_maladie', {
+            p_dossier_id: dossierId, p_paiements: paires.map((p) => p.paiementId), p_lignes: paires.map((p) => p.ligneId),
+          })
+          if (error) { dire(error); break }
+        } catch (e) {
+          dire(e)
+          break
+        }
+        faits += tranche.length
+      }
+      if (faits === n) {
+        setMessageAssuranceMaladie(n > 1 ? `${n} crédits associés à leur paiement de l’assurance maladie.` : 'Crédit associé à son paiement de l’assurance maladie.')
+      }
+      // Les associations relues, puis le relevé (`sousVerrou`, sur ce `true`), après un succès comme après un arrêt.
+      await paiementsAssuranceMaladie.relire()
+      return true
+    })
   }
 
   function defaireAssuranceMaladie(mouvementId: string) {

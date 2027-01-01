@@ -4,8 +4,8 @@ import {
   confirmationDuLot, confirmationDuRetraitDAssociation, type AssuranceMaladieDeLaFiche,
 } from '../lib/associationsAssuranceMaladieVue'
 import {
-  controleDit, horsDit, justificationDuCandidat, refusDeLAssociation, refusDuRetraitDAssociation, type Candidat,
-  type GroupeAAssocier, type Rapprochement, type RapprochementCalcule,
+  PAIRES_PAR_ASSOCIATION_MAX, controleDit, horsDit, justificationDuCandidat, refusDeLAssociation, refusDuLot,
+  refusDuRetraitDAssociation, type Candidat, type GroupeAAssocier, type Rapprochement, type RapprochementCalcule,
 } from '../lib/rapprochementAssuranceMaladie'
 
 // L'ASSOCIATION DES PAIEMENTS DE L'ASSURANCE MALADIE AUX CRÉDITS DU RELEVÉ, À L'ÉCRAN (conception 53, lot NOE5b). Le cabinet
@@ -149,7 +149,9 @@ export function AssociationDansLaSection({ rapprochement: r, occupe, erreur, mes
     return <>{titre}<p className="muted" role="status">{r.raison}</p></>
   }
   const n = r.concordances.length
-  const refus = n > 0 ? refusDeLAssociation(r, r.concordances) : null
+  // Jugé tranche par tranche, comme le lot part (scen-noemie-annee#1) : une année importée d'un coup dépasse les 1 000 paires
+  // qu'un appel accepte, et le lot entier se disait « mal formé » sans qu'aucun geste ne s'offre.
+  const refus = n > 0 ? refusDuLot(r, r.concordances, PAIRES_PAR_ASSOCIATION_MAX) : null
   const confirmation = aConfirmer && n > 0 && refus === null ? confirmationDuLot(r) : null
   return (
     <>

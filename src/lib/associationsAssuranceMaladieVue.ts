@@ -15,10 +15,12 @@ import type { LectureComplete } from './lectureComplete'
 import type { VentesDuReleve } from './mouvementsDesVentes'
 import { montantDit } from './paiementsAssuranceMaladieVue'
 import {
-  REFUS_DU_RETRAIT_D_UN_IMPORT_ASSOCIE, centimesDuMouvement, groupeDit, nommeLAssuranceMaladie, rapprocherLesPaiements,
+  PAIRES_PAR_ASSOCIATION_MAX, REFUS_DU_RETRAIT_D_UN_IMPORT_ASSOCIE, centimesDuMouvement, groupeDit, nommeLAssuranceMaladie,
+  rapprocherLesPaiements, tranchesDuLot,
   type AssociationAssuranceMaladie, type Candidat, type EtatDUnMouvement, type MouvementDuRapprochement,
   type PaiementDuRapprochement, type Rapprochement, type RapprochementCalcule,
 } from './rapprochementAssuranceMaladie'
+import { accorderLeGroupe, formeDuGroupe, nombreEcrit } from './pluriel'
 import type { LigneBancaire } from './types'
 
 /** Tant que les paiements de l'assurance maladie et leurs associations ne sont pas revenus. */
@@ -152,15 +154,29 @@ export function ligneDuLot(r: RapprochementCalcule, c: Candidat): string {
   return `${m ? mouvementDit(m) : 'Mouvement'} ← ${paiements === null ? 'un paiement qui n’est plus lu' : groupeDit(paiements)}`
 }
 
-/** La confirmation du lot : combien, puis chacun. */
+/** La confirmation du lot : combien, puis chacun. Au-delà de ce que la base accepte par appel, le lot part en tranches, l'une
+ * après l'autre, chacune tout ou rien (scen-noemie-annee#1) : la phrase le dit, et qu'une coupure arrête les suivantes. */
 export function confirmationDuLot(r: RapprochementCalcule): { resume: string; lignes: string[] } {
   const n = r.concordances.length
+  const tranches = tranchesDuLot(r.concordances, PAIRES_PAR_ASSOCIATION_MAX).length
+  const depart = n === 1 ? 'Il part seul, au clic'
+    : tranches > 1 ? `Ils partent en ${tranches} lots de ${nombreEcrit(PAIRES_PAR_ASSOCIATION_MAX)} paiements au plus, l’un après l’autre, `
+      + 'chacun tout ou rien ; un lot refusé ou coupé arrête les suivants'
+      : 'Ils partent ensemble, tout ou rien'
   return {
     resume: `Associer ${n} crédit${n > 1 ? 's' : ''} du relevé ${n > 1 ? 'chacun à son' : 'à son'} paiement de l’assurance maladie : `
       + 'même montant au centime, crédité dans les cinq jours de la journée comptable, la référence du virement la portant, et '
-      + `un seul candidat dans les deux sens. Aucun classement ne change. ${n > 1 ? 'Ils partent ensemble, tout ou rien' : 'Il part seul, au clic'} :`,
+      + `un seul candidat dans les deux sens. Aucun classement ne change. ${depart} :`,
     lignes: r.concordances.map((c) => ligneDuLot(r, c)),
   }
+}
+
+/** Ce que dit l'écran quand le lot s'arrête à la tranche `k` (comptée de zéro) : les crédits associés avant elle, sur le total.
+ * Nul quand l'arrêt tombe sur la première : le message d'un seul appel suffit alors. */
+export function arretDuLot(faits: number, total: number): string | null {
+  return faits === 0 ? null
+    : `${accorderLeGroupe(faits, 'crédit[s]')} sur ${nombreEcrit(total)} ${formeDuGroupe(faits, '[était associé|étaient associés]')} avant cet arrêt ; `
+      + 'les suivants ne sont pas partis.'
 }
 
 /** Le bouton du lot, avec son compte. */

@@ -453,6 +453,39 @@ export function refusDeLAssociation(r: RapprochementCalcule, groupes: readonly G
   return null
 }
 
+/** Le lot découpé en tranches que la base accepte (scen-noemie-annee#1, relecture du 01/01/2027) : la fonction d'association
+ * refuse plus de PAIRES_PAR_ASSOCIATION_MAX paires par appel (20261120110100, « de 1 à 1 000 »), et une année de paiements
+ * importée d'un coup en porte davantage. Les groupes dans l'ordre reçu (les concordances le sont par date), une tranche fermée
+ * dès que le groupe suivant la ferait déborder ; un groupe n'est jamais coupé (ses paiements font le montant de SON mouvement).
+ * Chaque tranche est un appel, tout ou rien ; c'est l'écran qui les enchaîne. La borne en paramètre, sans défaut : les appelants
+ * passent PAIRES_PAR_ASSOCIATION_MAX (un test d'écran la réduit pour jouer plusieurs tranches sur un petit relevé). */
+export function tranchesDuLot(groupes: readonly GroupeAAssocier[], pairesAuPlus: number): GroupeAAssocier[][] {
+  const tranches: GroupeAAssocier[][] = []
+  let courante: GroupeAAssocier[] = []
+  let paires = 0
+  for (const g of groupes) {
+    if (courante.length > 0 && paires + g.paiementIds.length > pairesAuPlus) {
+      tranches.push(courante)
+      courante = []
+      paires = 0
+    }
+    courante.push(g)
+    paires += g.paiementIds.length
+  }
+  if (courante.length > 0) tranches.push(courante)
+  return tranches
+}
+
+/** Le premier refus que la base opposerait au lot envoyé tranche par tranche, ou nul. */
+export function refusDuLot(r: RapprochementCalcule, groupes: readonly GroupeAAssocier[], pairesAuPlus: number): string | null {
+  if (groupes.length === 0) return refusDeLAssociation(r, groupes)
+  for (const tranche of tranchesDuLot(groupes, pairesAuPlus)) {
+    const refus = refusDeLAssociation(r, tranche)
+    if (refus) return refus
+  }
+  return null
+}
+
 /** Le refus du retrait d'une association, dit avant le clic, ou nul. */
 export function refusDuRetraitDAssociation(r: RapprochementCalcule, mouvementId: string): string | null {
   const m = r.mouvementsParId.get(mouvementId)

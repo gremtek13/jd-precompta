@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest'
 import {
   ASSOCIATIONS_ASSURANCE_MALADIE_PREVUES, MUET, REFUS_DE_L_ASSOCIATION, REFUS_DU_RETRAIT_D_ASSOCIATION,
   REFUS_DU_RETRAIT_D_UN_IMPORT_ASSOCIE, centimesDuMouvement, controleDit, horsDit, journeesDesReferences,
-  justificationDuCandidat, nommeLAssuranceMaladie, rapprocherLesPaiements, refusDeLAssociation, refusDeLaSomme,
-  refusDuRetraitDAssociation,
+  PAIRES_PAR_ASSOCIATION_MAX, justificationDuCandidat, nommeLAssuranceMaladie, rapprocherLesPaiements, refusDeLAssociation,
+  refusDeLaSomme, refusDuLot, refusDuRetraitDAssociation, tranchesDuLot,
   type AssociationDuRapprochement, type EntreeDuRapprochement, type MouvementDuRapprochement, type PaiementDuRapprochement,
   type RapprochementCalcule,
 } from './rapprochementAssuranceMaladie'
@@ -266,6 +266,54 @@ describe('les refus de la base, dits avant le clic, dans son ordre', () => {
     }
     expect(sql).toContain("'Les paiements associés au mouvement du % ne font pas son montant au centime.'")
     expect(ASSOCIATIONS_ASSURANCE_MALADIE_PREVUES).toBe(true)
+  })
+})
+
+// scen-noemie-annee#1 (relecture du 01/01/2027) : une année importée d'un coup passait les 1 000 paires que la base accepte par
+// appel, et le lot entier se refusait sous « mal formée » — aucun geste de lot, une phrase fausse. Il se découpe en tranches.
+describe('le lot d’une année : découpé en tranches que la base accepte', () => {
+  const MOIS_2025 = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+  const jour2025 = (n: number) => {
+    let reste = n
+    for (let m = 0; m < 12; m += 1) {
+      if (reste < MOIS_2025[m]) return `2025-${String(m + 1).padStart(2, '0')}-${String(reste + 1).padStart(2, '0')}`
+      reste -= MOIS_2025[m]
+    }
+    throw new Error('hors de 2025')
+  }
+  const mouvements: MouvementDuRapprochement[] = []
+  const paiements: PaiementDuRapprochement[] = []
+  // 1 100 crédits, chacun payé par deux parts : 2 200 paires, chaque crédit une concordance (une référence, un seul candidat).
+  for (let k = 0; k < 1100; k += 1) {
+    const iso = jour2025(k % 360)
+    const credit = jour2025((k % 360) + 2)
+    const centimes = 100_000 + k * 7
+    paiements.push(paiement({ id: `o${k}`, date_journee_comptable: iso, montant_centimes: centimes - 1000, caisse: k }))
+    paiements.push(paiement({ id: `c${k}`, date_journee_comptable: iso, montant_centimes: 1000, caisse: k, part: 'complementaire' }))
+    mouvements.push(mouvement({ id: `m${String(k).padStart(4, '0')}`, date: credit, montant: centimes / 100, libelle: REF(iso.slice(2).replace(/-/g, '')) }))
+  }
+  const r = calcule(entree(mouvements, paiements, [], { jour: '2026-01-10' }))
+
+  it('le lot entier se refusait « mal formé » ; tranche par tranche, il ne se refuse pas', () => {
+    expect(r.concordances.length).toBe(1100)
+    expect(refusDeLAssociation(r, r.concordances)).toBe(REFUS_DE_L_ASSOCIATION.forme)
+    expect(refusDuLot(r, r.concordances, PAIRES_PAR_ASSOCIATION_MAX)).toBeNull()
+  })
+
+  it('chaque tranche tient sous la borne, aucun groupe n’est coupé, l’ordre est gardé', () => {
+    const tranches = tranchesDuLot(r.concordances, PAIRES_PAR_ASSOCIATION_MAX)
+    expect(tranches.map((t) => t.reduce((s, g) => s + g.paiementIds.length, 0))).toEqual([1000, 1000, 200])
+    expect(tranches.flat().map((g) => g.mouvementId)).toEqual(r.concordances.map((c) => c.mouvementId))
+    expect(tranchesDuLot([], PAIRES_PAR_ASSOCIATION_MAX)).toEqual([])
+    // Un groupe plus grand que la borne reste entier, seul dans sa tranche (la base dira son refus).
+    expect(tranchesDuLot([{ mouvementId: 'a', paiementIds: ['1', '2'] }, { mouvementId: 'b', paiementIds: ['3'] }], 1).map((t) => t.length)).toEqual([1, 1])
+    expect(PAIRES_PAR_ASSOCIATION_MAX).toBe(1000)
+  })
+
+  it('un refus d’une tranche se dit, un lot vide se refuse comme hier', () => {
+    expect(refusDuLot(r, [], PAIRES_PAR_ASSOCIATION_MAX)).toBe(REFUS_DE_L_ASSOCIATION.forme)
+    const avecUnInconnu = [...r.concordances, { mouvementId: 'inconnu', paiementIds: ['x'] }]
+    expect(refusDuLot(r, avecUnInconnu, PAIRES_PAR_ASSOCIATION_MAX)).toBe(REFUS_DE_L_ASSOCIATION.mouvementInconnu)
   })
 })
 
