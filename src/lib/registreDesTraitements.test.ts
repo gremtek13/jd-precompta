@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { clesPrimairesDuSchema, fichiersDuSchema } from '../test/schema'
+import { clesPrimairesDuSchema, definitionsSql, fichiersDuSchema } from '../test/schema'
 
 // LE REGISTRE DES TRAITEMENTS NOMME CHAQUE TABLE DE LA BASE (28/11/2026, avant le premier dossier réel).
 //
@@ -116,12 +116,15 @@ describe('le §4 bis ne dit pas « aucun accès client » d’une famille qu’u
   // La ligne des honoraires disait « aucun accès client » alors que `lettres_de_mission_du_client`, accordée à
   // `authenticated` et gardée par `client_du_dossier(…, 'documents')`, rend au client ses lettres proposées depuis le
   // 03/12/2026. La fonction est lue dans l'export, jamais supposée.
-  const lettres = fichiersDuSchema().find((f) => /create function public\.lettres_de_mission_du_client\b/.test(f.texte))
+  // La DERNIÈRE définition, celle que la base exécute (`definitionsSql` ne distingue pas les capitales), et le fichier
+  // qui la porte, pour son `grant`.
+  const derniere = definitionsSql('lettres_de_mission_du_client', fichiersDuSchema()).at(-1)
+  const fichier = fichiersDuSchema().find((f) => f.chemin === derniere?.chemin)
 
   it('l’export ouvre les lettres de mission au client « Documents », et la ligne des honoraires le dit', () => {
-    expect(lettres, 'lettres_de_mission_du_client absente de l’export').toBeDefined()
-    expect(lettres!.texte).toMatch(/client_du_dossier\(p_dossier_id, 'documents'\)/)
-    expect(lettres!.texte).toMatch(/grant execute on function public\.lettres_de_mission_du_client\([^)]*\) to authenticated/)
+    expect(derniere, 'lettres_de_mission_du_client absente de l’export').toBeDefined()
+    expect(derniere!.definition).toMatch(/client_du_dossier\(p_dossier_id, 'documents'\)/)
+    expect(fichier!.texte).toMatch(/grant execute on function public\.lettres_de_mission_du_client\([^)]*\) to authenticated/i)
     const ligne = REGISTRE.split('\n').find((l) => l.startsWith('| **Les honoraires du cabinet**'))
     expect(ligne).toBeDefined()
     expect(ligne).not.toMatch(/aucun accès client/)
