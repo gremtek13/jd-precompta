@@ -158,3 +158,34 @@ describe('comptesSurPlusieursPostes — les écritures libres (REL2035-Q3)', () 
     expect(comptesSurPlusieursPostes({ ...conflit, ecrituresLibres: null })).toEqual([])
   })
 })
+
+describe('Filet du 01/01/2027 — un compte, un seul poste (filet-attentions-exercice#1 à #3)', () => {
+  it('un mouvement ventilé sur deux comptes : chaque ligne ne prend que le poste de la part de son compte (#1)', () => {
+    expect(comptesSurPlusieursPostes(sources({
+      categories: [...CATEGORIES, { id: 'achats-606100', compte_comptable: '606100', poste_2035: 'Achats' }],
+      mouvements: [{ id: 'm1', categorie_id: null, ventilee: true, cotisation_id: null, emprunt_id: null }],
+      ventilations: [{ ligne_bancaire_id: 'm1', categorie_id: 'fournitures' }, { ligne_bancaire_id: 'm1', categorie_id: 'achats-606100' }],
+      ecritures: [ligne({ compte: '606400', ligne_bancaire_id: 'm1' }), ligne({ compte: '606100', ligne_bancaire_id: 'm1' })],
+    }))).toEqual([])
+  })
+  it('une échéance payée depuis le compte personnel apporte son poste, face à une catégorie au même compte (#2)', () => {
+    expect(comptesSurPlusieursPostes(sources({
+      categories: CATEGORIES,
+      mouvements: [{ id: 'm1', categorie_id: 'urssaf', ventilee: false, cotisation_id: null, emprunt_id: null }],
+      ecritures: [ligne({ compte: '646100', ligne_bancaire_id: 'm1' }), ligne({ compte: '646100', cotisation_id: 'c1' })],
+    }))).toEqual([{ annee: 2025, compte: '646100', lignesDuFormulaire: ['Autres impôts', 'Charges sociales personnelles'] }])
+  })
+  it('la dotation du registre et les indemnités kilométriques apportent leur poste (#3)', () => {
+    expect(comptesSurPlusieursPostes(sources({
+      categories: [{ id: 'div', compte_comptable: '681100', poste_2035: 'Divers' }],
+      pieces: [{ id: 'p1', categorie_id: 'div' }],
+      ecritures: [ligne({ compte: '681100', immobilisation_id: 'b1' }), ligne({ compte: '681100', piece_id: 'p1' })],
+    }))).toEqual([{ annee: 2025, compte: '681100', lignesDuFormulaire: ['Autres frais divers de gestion', 'Dotation aux amortissements'] }])
+    // Le total A du barème kilométrique va à la ligne 23, « Frais de véhicules ».
+    expect(comptesSurPlusieursPostes(sources({
+      categories: [{ id: 'div-ik', compte_comptable: '625110', poste_2035: 'Divers' }],
+      pieces: [{ id: 'p1', categorie_id: 'div-ik' }],
+      ecritures: [ligne({ compte: '625110', vehicule_id: 'v1' }), ligne({ compte: '625110', piece_id: 'p1' })],
+    }))).toEqual([{ annee: 2025, compte: '625110', lignesDuFormulaire: ['Autres frais divers de gestion', 'Frais de véhicules'] }])
+  })
+})

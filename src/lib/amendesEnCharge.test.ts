@@ -126,3 +126,22 @@ describe('les mots du point', () => {
     expect(detailDesAmendesEnCharge(cherche({ lignes }))).toMatch(/; et 2 de plus\.$/)
   })
 })
+
+describe('Filet du 01/01/2027 — les charges marquées (filet-attentions-charges#2, #4)', () => {
+  it('une pièce se nomme quand seul le libellé brut du mouvement qui la paie porte la marque (filet-attentions-charges#2)', () => {
+    // Le mouvement n'est pas affecté (categorie_id nul) : seule la pièce, de 135 €, est nommée.
+    expect(cherche({
+      pieces: [piece({ id: 'q', tiers: 'Trésor public', nom_fichier: 'doc.pdf', montant_ttc: 135 })],
+      lignes: [mouvement({ id: 'm', libelle: 'PRLV DIVERS', libelle_brut: 'PRLV ANTAI 0042', piece_id: 'q', categorie_id: null })],
+    })).toEqual([{ sorte: 'piece', id: 'q', date: '2026-04-02', montant: 135, categorie: 'Frais de véhicules' }])
+  })
+  it('à date égale, l’identifiant départage, quel que soit l’ordre d’entrée (filet-attentions-charges#4)', () => {
+    expect(cherche({
+      lignes: [mouvement({ id: 'b', date: '2026-04-02' })],
+      pieces: [piece({ id: 'a', date_piece: '2026-04-02' })],
+    }).map((a) => a.id)).toEqual(['a', 'b'])
+    expect(cherche({
+      lignes: [mouvement({ id: 'n2', date: '2026-04-02' }), mouvement({ id: 'n1', date: '2026-04-02' })],
+    }).map((a) => a.id)).toEqual(['n1', 'n2'])
+  })
+})

@@ -2577,3 +2577,67 @@ describe('pointsDeLaChecklist — les libellés d’avant la règle du tiers en 
     }))?.nb).toBe(1)
   })
 })
+
+describe('Filet du 01/01/2027 — trois points de la Vue d’ensemble (filet-attentions-charges#3, filet-checklist#3, #4)', () => {
+  const pieceFilet = (o: Partial<Piece>): Piece => ({
+    id: 'p', dossier_id: 'd1', uploaded_by: null, source: 'upload', storage_path: 'd1/p.pdf', nom_fichier: 'p.pdf', storage_hash: null,
+    date_piece: '2026-03-10', tiers: 'FOURNISSEUR FICTIF', montant_ht: null, montant_tva: null, montant_ttc: 86.4, devise: 'EUR', montant_devise: null,
+    taux_change: null, conversion_source: null, categorie_id: null, sous_dossier_id: null, type_piece: 'achat', statut: 'validee',
+    confiance: null, superpdp_invoice_id: null, flux_hote: null, flux_id: null, lisible_path: null, identite_numero: null,
+    identite_siren_vendeur: null, identite_date: null, identite_nature: null, facture_id: null, part_personnelle_centimes: null, vente_hors_des_factures: false,
+    created_at: '2026-03-20T09:00:00Z', updated_at: '2026-03-20T09:00:00Z', ...o,
+  })
+  const point = (d: Partial<DonneesDeLaChecklist>, id: string, c: Partial<ContexteDeLaChecklist> = {}) =>
+    pointsDeLaChecklist(donnees(d), { ...CONTEXTE, ...c }).tousLesPointsATraiter.find((p) => p.id === id)
+
+  it('le petit outillage inscrit au registre ne se dit plus (filet-attentions-charges#3)', () => {
+    const PETIT: Categorie = {
+      id: 'c-po', dossier_id: null, code: 'po', libelle: 'Petit matériel', ordre: 1, compte_comptable: '606300', poste_2035: 'Petit outillage',
+    }
+    const MATERIEL: NatureImmobilisation = {
+      id: 'n-mat', dossier_id: null, libelle: 'Matériel médical', duree_annees_defaut: 5, ordre: 1, compte_immobilisation: '215400',
+    }
+    const achat = pieceFilet({ id: 'p-po', montant_ht: 1200, montant_tva: 240, montant_ttc: 1440, categorie_id: 'c-po' })
+    const bien: Immobilisation = {
+      id: 'b-po', dossier_id: 'd1', piece_id: 'p-po', nature_id: 'n-mat', libelle: 'Appareil fictif', valeur: 1200,
+      date_acquisition: '2026-03-10', date_mise_en_service: null, duree_annees: 5, created_at: '2026-03-11T09:00:00Z',
+    }
+    const avant = point({ piecesValidees: [achat], categories: [PETIT], natures: [MATERIEL] }, 'petit-outillage-au-dela-du-seuil')
+    expect(avant).toMatchObject({ nb: 1, cible: 'immobilisations' })
+    expect(avant?.detail).toContain('la pièce du 10/03/2026')
+    expect(avant?.detail).toContain('catégorie « Petit matériel »')
+    expect(point({ piecesValidees: [achat], categories: [PETIT], natures: [MATERIEL], immobilisations: [bien] }, 'petit-outillage-au-dela-du-seuil')?.nb)
+      .toBe(0)
+  })
+
+  it('un doublon probable à cheval sur la frontière se dit tant que l’une des deux pièces reste ouverte (filet-checklist#3)', () => {
+    const figee = pieceFilet({ id: 'pdf', statut: 'validee', date_piece: '2025-12-29', tiers: 'MEDICAL PLUS' })
+    const ouverte = pieceFilet({ id: 'photo', statut: 'a_valider', date_piece: '2026-01-02', tiers: 'MEDICAL PLUS' })
+    const validee2025 = { frontiere: '2025-12-31', anneesValidees: [2025] }
+    expect(point({ piecesValidees: [figee], piecesAValider: [ouverte] }, 'doublons-probables', validee2025)?.nb).toBe(1)
+    // Les deux figées : rien ne s'y corrige.
+    const figeeAussi = { ...ouverte, date_piece: '2025-12-30' }
+    expect(point({ piecesValidees: [figee], piecesAValider: [figeeAussi] }, 'doublons-probables', validee2025)?.nb).toBe(0)
+  })
+
+  it('la facture d’achat du véhicule de société est attendue tant qu’aucun véhicule n’est au registre (filet-checklist#4)', () => {
+    const vehicule = (d: Partial<DonneesDeLaChecklist>) =>
+      pointsDeLaChecklist(donnees(d), CONTEXTE).documentsAttendus.find((x) => x.id === 'vehicule')
+    const societe = informations({ vehicule_type: 'societe' })
+    expect(vehicule({ info: societe })).toMatchObject({
+      ok: false, detail: 'Aucune immobilisation de type véhicule enregistrée', cible: 'immobilisations',
+      label: "Facture d'achat du véhicule de société",
+    })
+    const VOITURE: NatureImmobilisation = {
+      id: 'n-voit', dossier_id: null, libelle: 'Voiture de tourisme', duree_annees_defaut: 5, ordre: 1, compte_immobilisation: '218200',
+    }
+    const bien: Immobilisation = {
+      id: 'b-voit', dossier_id: 'd1', piece_id: null, nature_id: 'n-voit', libelle: 'Voiture fictive', valeur: 20000,
+      date_acquisition: '2026-02-01', date_mise_en_service: null, duree_annees: 5, created_at: '2026-02-02T09:00:00Z',
+    }
+    const trouve = vehicule({ info: societe, immobilisations: [bien], natures: [VOITURE] })
+    expect(trouve?.ok).toBe(true)
+    expect(trouve?.detail).toBeUndefined()
+    expect(vehicule({ info: informations({ vehicule_type: 'personnel_ik' }) })).toBeUndefined()
+  })
+})

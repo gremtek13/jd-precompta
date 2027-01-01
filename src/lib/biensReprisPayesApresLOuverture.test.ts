@@ -78,3 +78,13 @@ describe('le remède de la date d’acquisition d’un bien repris sorti', () =>
       + "registre : retirer d'abord sa sortie, corriger la date, puis la ressaisir)")
   })
 })
+
+describe('Filet du 01/01/2027 — les bornes de l’exercice jugé (filet-attentions-exercice#4)', () => {
+  it('un mouvement d’après l’ouverture mais d’un exercice antérieur à celui qui se juge ne se dit pas', () => {
+    // Ouverture au 01/01/2026 ; le paiement du 10/03/2026 appartient à 2026, pas à 2027.
+    expect(juger([mouvement({ date: '2026-03-10' })], { annee: 2027 })).toEqual([])
+  })
+  it('le paiement du jour même de l’ouverture se dit', () => {
+    expect(juger([mouvement({ date: '2026-01-01' })])).toEqual(['l1'])
+  })
+})

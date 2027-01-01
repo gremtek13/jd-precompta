@@ -144,3 +144,18 @@ describe('les mots du point', () => {
     ])).toBe('banque')
   })
 })
+
+describe('Filet du 01/01/2027 — les indemnités en gains divers (filet-attentions-charges#2, #4)', () => {
+  it('une pièce se nomme quand seul le libellé brut du mouvement qui la paie porte la marque (filet-attentions-charges#2)', () => {
+    const trouvees = cherche({
+      lignes: [mouvement({ id: 'mp', categorie_id: null, piece_id: 'p', libelle: 'VIR', libelle_brut: 'VIR CPAM 78 IJ' })],
+      pieces: [piece({ tiers: 'Caisse', nom_fichier: 'scan.pdf' })],
+    })
+    expect(trouvees.map((t) => `${t.sorte}:${t.id}`)).toEqual(['piece:p'])
+  })
+  it('à date égale, l’identifiant départage, quel que soit l’ordre d’entrée (filet-attentions-charges#4)', () => {
+    // La pièce par défaut est datée du 02/04/2026, comme le mouvement.
+    expect(cherche({ lignes: [mouvement({ id: 'b', date: '2026-04-02' })], pieces: [piece({ id: 'a' })] }).map((t) => t.id))
+      .toEqual(['a', 'b'])
+  })
+})

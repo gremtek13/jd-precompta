@@ -136,3 +136,21 @@ describe('echeancesDeLEmployeurSelonLeStatut', () => {
     expect(echeances.map((e) => e.id)).toEqual(['ts-2502-2027'])
   })
 })
+
+describe('Filet du 01/01/2027 — la taxe sur les salaires à examiner (filet-das2#2, #3)', () => {
+  it('une pièce de salaire payée dans l’année sans montant lu suffit à rendre « à examiner » (filet-das2#2)', () => {
+    const sans = piece({ id: 'sans', categorie_id: 'salaires', montant_ttc: null })
+    expect(juge({ pieces: [sans], paiements: new Map([payee('sans', '2026-03-31', -1_500)]) })).toEqual({
+      etat: 'a_examiner', annee: 2026, salairesNetsCentimes: 0, chargesSocialesCentimes: 0, elements: 0, sansMontant: 1,
+    })
+    // Payée l’année d’avant : rien n’est versé en 2026.
+    expect(juge({ pieces: [sans], paiements: new Map([payee('sans', '2025-12-31', -1_500)]) }))
+      .toEqual({ etat: 'aucun_salaire', annee: 2026 })
+  })
+  it('des charges sociales (BC) seules, versées dans l’année, rendent « à examiner » (filet-das2#3)', () => {
+    // 600 € TTC sous « Charges sociales sur salaires », payés en entier le 20/04/2026 : 60 000 centimes, un élément.
+    expect(juge({ pieces: [piece({})], paiements: new Map([payee('p', '2026-04-20', -600)]) })).toEqual({
+      etat: 'a_examiner', annee: 2026, salairesNetsCentimes: 0, chargesSocialesCentimes: 60_000, elements: 1, sansMontant: 0,
+    })
+  })
+})

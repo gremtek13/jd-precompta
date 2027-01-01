@@ -479,3 +479,30 @@ describe('les pièces à valider, dites à part (DAS2-Q5 (B))', () => {
     expect(phraseDesPiecesAValiderDas2(0)).toBeNull()
   })
 })
+
+describe('Filet du 01/01/2027 — l’état de la DAS2 (filet-das2#1, #4)', () => {
+  it('deux SIREN différents sous une même clé : aucun SIREN lu n’est rappelé (filet-das2#1)', () => {
+    // « Claire Martin » et « Claire Dubois » tombent sous la clé « claire » : 1 500 + 1 500 = 3 000 € au-dessus du seuil de 2 400 €.
+    const a = piece({ tiers: 'Claire Martin', montant_ttc: 1500, identite_siren_vendeur: '123456789' })
+    const b = piece({ tiers: 'Claire Dubois', montant_ttc: 1500, identite_siren_vendeur: '987654321' })
+    const etat = calcule(calculerEtatDas2(entrees([a, b], [paye(a, '2025-03-03'), paye(b, '2025-03-04')])))
+    expect(etat.aDeclarer).toHaveLength(1)
+    expect(etat.aDeclarer[0].totalCentimes).toBe(300_000)
+    expect(etat.aDeclarer[0].plusieursNoms).toBe(true)
+    expect(etat.aDeclarer[0].sirenLu).toBeNull()
+    // Une pièce sans SIREN lu ne retire pas le SIREN de l’autre : 2 500 + 500 = 3 000 €.
+    const c = piece({ tiers: 'Claire Martin', montant_ttc: 2500, identite_siren_vendeur: '123456789' })
+    const d = piece({ tiers: 'Claire Martin', montant_ttc: 500, identite_siren_vendeur: null })
+    const seul = calcule(calculerEtatDas2(entrees([c, d], [paye(c, '2025-03-03'), paye(d, '2025-03-04')])))
+    expect(seul.aDeclarer[0].sirenLu).toBe('123456789')
+  })
+  it('une pièce sans montant payée une autre année ne se dit pas payée dans l’année (filet-das2#4)', () => {
+    const p = piece({ montant_ttc: null })
+    const avant = calcule(calculerEtatDas2(entrees([p], [paye(p, '2024-11-03', -100)], 2025)))
+    expect(avant.sansMontant).toEqual([])
+    expect(avant.totalCentimes).toBe(0)
+    const q = piece({ montant_ttc: null })
+    const dedans = calcule(calculerEtatDas2(entrees([q], [paye(q, '2025-03-03', -100)], 2025)))
+    expect(dedans.sansMontant.map((x) => x.id)).toEqual([q.id])
+  })
+})

@@ -3,7 +3,7 @@ import type { MouvementBancaire } from './affectationBanque'
 import type { PieceDeLAmende } from './amendesEnCharge'
 import {
   assurancesVieEnCharge, cibleDesAssurancesVie, detailDesAssurancesVieEnCharge, LIBELLE_ASSURANCES_VIE_EN_CHARGE,
-  porteLaMarqueDUneAssuranceVie,
+  porteLaMarqueDUneAssuranceVie, porteLaMarqueDUneAssuranceVieAConfirmer, assurancesVieAConfirmer,
 } from './assurancesVieEnCharge'
 import { accorderLeGroupe } from './pluriel'
 import type { Categorie, VentilationBancaire } from './types'
@@ -133,5 +133,20 @@ describe('les mots du point', () => {
   it('le détail nomme les cinq premiers et compte le reste', () => {
     const lignes = Array.from({ length: 7 }, (_, i) => mouvement({ id: `m${i}`, date: `2026-03-1${i}` }))
     expect(detailDesAssurancesVieEnCharge(cherche({ lignes }))).toMatch(/; et 2 de plus\.$/)
+  })
+})
+
+describe('Filet du 01/01/2027 — l’assurance-vie à confirmer (filet-attentions-charges#1)', () => {
+  it('un mot écarté seul, sans la marque d’une assurance-vie, n’est pas « à confirmer »', () => {
+    for (const t of ['PRLV CARPIMKO RETRAITE', 'FRAIS CREDIT AGRICOLE', 'ECHEANCE PRET 0042', 'PRLV MADELIN PREVOYANCE']) {
+      expect(porteLaMarqueDUneAssuranceVieAConfirmer(t), t).toBe(false)
+    }
+    expect(porteLaMarqueDUneAssuranceVieAConfirmer('PRLV ASS VIE PRET 0042')).toBe(true)
+  })
+  it('ne nomme que le versement qui porte les deux marques', () => {
+    expect(assurancesVieAConfirmer({
+      mode: 'tresorerie', ventilations: [], categories: CATEGORIES, pieces: [], assujettiTva: false, frontiere: null,
+      lignes: [mouvement({ id: 'r', libelle: 'PRLV CARPIMKO RETRAITE', montant: -310 }), mouvement({ id: 'z', libelle: 'PRLV ASS VIE PRET 0042', montant: -40 })],
+    })).toEqual([{ sorte: 'mouvement', id: 'z', date: '2026-03-10', montant: 40, categorie: 'Assurances' }])
   })
 })
