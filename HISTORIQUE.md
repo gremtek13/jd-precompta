@@ -63751,3 +63751,147 @@ section d'origine ; un renvoi de CLAUDE.md ou un « voir CLAUDE.md » du code qu
   autre source » d'hier et pose, si l'autre colonne est déjà là, une contrainte par PAIRE au même nom des deux côtés
   (`ecritures_brouillon_inventaire_hors_des_stocks`…), sa garde de tête acceptant les colonnes neuves des autres.
 ````
+
+#### Facturation électronique — le texte d'avant (lignes 1802 à 1942 du CLAUDE.md d'avant)
+
+````text
+- **La racine du mandataire (G1.45)** : deux séries par dossier, choisie selon QUI valide (MEG1-Q5), en base depuis le
+  10/11/2026 (A9a) : le cabinet numérote en M<année>-, ses avoirs en MA<année>-, le client dans sa série ; deux séries
+  ne produisent jamais un même numéro (`modeles_se_recouvrent`).
+- **Pièges EN 16931 / Super PDP** : TVA sur chaque ligne, unité `C62`, n° de TVA du vendeur, `is_valid=false` sur des
+  avertissements, SIRET = l'entreprise authentifiée → « Pièges EN16931/Super PDP ». **Le statut de TVA du dossier**
+  décide de la mention et du motif → « LE STATUT DE TVA DU DOSSIER ». En franchise ou exonéré, le numéro de TVA tient à
+  une case (`numero_tva_attribue`) ; sans elle, ses factures sans TVA ne partent pas (G1.47).
+- **Une réduction de prix se nomme comme telle** (FAC-037, FAC-060) : une ligne de montant négatif d'une facture que sa désignation ne
+  nomme pas remise, rabais, ristourne, escompte ou réduction, ou à un taux qu'aucune ligne positive ne porte, se dit sous les lignes,
+  jamais refusée (`lib/remisesDeLaFacture.ts`) → « FAC-037 ET FAC-060 ».
+- **La remise d'une ligne** (MANQ2-Q3 (A), conception 68) : un montant et son motif, le net portant la TVA (EN 16931, BG-27), figés à la validation ; RL1 en
+  module (`lib/remiseParLigne.ts`) et la 42 (`remises_des_lignes`), en production depuis le 10/12/2026 (311, collée, RL-migration (A)), `REMISES_DES_LIGNES_PREVUES` et `REMISES_DES_LIGNES_EN_BASE` levés ; RL-Q1 à Q7 tranchées (A) ; RL2 à RL5 branchés (le formulaire, l'avoir au prorata,
+  l'aperçu et le PDF, les lectures par `lectureAvecSaRemise` et `montantsNetsDuDocument`, le CII : BG-27, BT-131 net, bloc `remiseParLigne` copié, `REMISES_DES_LIGNES_EN_BASE` des trois fonctions, `send-email` comprise : relance et e-mail au net, RL5 bis) ; les trois fonctions redéployées le 10/12/2026 au commit `33967d06` (`send-email` v20, `superpdp-emit` v22, `plateforme-agreee` v20) ; reste RL7 → « 08/12/2026 — RL1 », « 09/12/2026 — RL2, RL3 ET RL5 », « 09/12/2026 — RL4 », « RL5 BIS ».
+- **La facture déjà payée à son émission** (MANQ2-Q1 (A), conception 69) : une case de qui valide, figée avec la facture, jamais sur un avoir ni sur une finale qui reprend un acompte ; le cadre B2, S2 ou M2 (BT-23, G1.02) ; ni encaissement ni statut écrit (le registre seul) ; la 44 (`facture_deja_payee`) en production depuis le 14/12/2026 (317, collée),
+  `FACTURE_DEJA_PAYEE_PREVUE` et `FACTURE_DEJA_PAYEE_EN_BASE` des deux fonctions qui transmettent baissés ; MANQ2Q1-Q1 à Q5 tranchées le 12/12/2026 et écrites derrière les drapeaux (BT-113 au TTC et BT-115 à 0 après un essai sur le bac à sable de Super PDP, Q1 (B) ; l'attention `factures-deja-payees-sans-encaissement`, `lib/dejaPayeesSansEncaissement.ts`, Q5 (A)), Q6 et Q7 ouvertes → « 10/12/2026 — MANQ2-Q1 : LA FACTURE DÉJÀ PAYÉE, CONÇUE ET PRÉPARÉE (44) ».
+- **Le générateur CII** refuse avant le clic → « LA FACTURE ÉLECTRONIQUE S'ÉCRIT EN CII ». Depuis A7c (06/11/2026),
+  une facture figée lui donne ses seules valeurs figées — TVA, unité et référence des lignes, bon de commande, RIB
+  (BG-16 sous le moyen préféré, le code 1 sans moyen), conditions de paiement de `conditionsFigees`, celles du papier, le nom du vendeur (BT-27) par
+  `nomDeLEmetteur`, copié à côté du générateur (FACT-Q5) —
+  et une facture d'avant s'écrit à l'octet près comme hier → « LA FACTURE ÉLECTRONIQUE LIT CE QUE LA FACTURE A FIGÉ
+  (A7C, LIGNE 28.55) ». **Une facture validée est
+  figée en base** ; la numérotation par `enregistrer_facture` seule → « UNE FACTURE VALIDÉE SE FIGE EN BASE ». Une facture au TTC
+  négatif se retient avant le clic (`refusDuTotalNegatif`, FACT2-Q3 (A)) ; en base, avec la date d'avant la plus récente validée du
+  dossier, toutes séries, au client « Ventes » seul (FACT2-Q4 (A)) : `signe_et_chronologie_a_la_validation`, en production depuis le 03/12/2026 (279), son écran sous
+  `SIGNE_ET_CHRONOLOGIE_PREVUE` levé (`lib/signeEtChronologieALaValidation.ts`) → « FACT3 : LE TOTAL ET LA CHRONOLOGIE ». Une facture à une entreprise ou à un organisme public ne se valide pas sans date d'échéance, règle d'ÉCRAN pour tout auteur (C. com., art. L441-9 ;
+  `refusSansEcheance`), et une échéance à plus de soixante jours d'un assujetti se dit, jamais refusée (art. L441-10, I ; `lib/echeanceDeLaFacture.ts`, FAC-061) → « FAC-061 ». Une facture datée après son opération, et un brouillon dont l'opération est réalisée, le disent, jamais refusés (CGI, art. 289, I-3 ; `lib/delaiDeFacturation.ts`, FAC-014) → « FAC-014 ET FAC-007 ». Depuis
+  le 02/11/2026, la garde refuse une date à venir ou d'avant la plus récente de sa série (dites avant le clic depuis le
+  06/11/2026, au jour de Paris, celui de la date proposée et de l'aperçu de transmission), des mentions sans la
+  mention de TVA au caractère près, et, au seul accès « Ventes », un statut de TVA à préciser ou un exonéré sans
+  article ; le HT d'une ligne se compte sur ses décimaux exacts des deux côtés (`calculerLigne`,
+  `centimes_ligne_facture`), confrontés par une batterie → « LA FACTURE : LA MIGRATION EN PRODUCTION (FACTURE-Q1) »,
+  « LA FACTURE : LES DEUX REFUS DE DATE DITS AVANT LE CLIC (LIGNE 51.5) » ; une facture à une entreprise ou à un
+  organisme public sans l'adresse du client, puis une ligne à 0 % d'un redevable sans article hors d'un régime d'e7a, se
+  refusent, par un déclencheur qui suit la garde, en production depuis le 08/11/2026, et le formulaire le dit avant le
+  clic (JJ-Q4 et A7C-Q1, `ADRESSE_DU_CLIENT_EXIGEE` levé) → « JJ-Q4 : UNE FACTURE À UNE ENTREPRISE SANS ADRESSE NE SE
+  VALIDE PAS, ET LA LIGNE À 0 % D'UN REDEVABLE (A7C-Q1) », « JJ-Q4 ET A7C-Q1 EN PRODUCTION ». À sa
+  validation, elle fige son statut et son numéro de TVA, l'identité légale, les paramètres, le RIB confirmé, le logo et
+  le mandataire, et ses lignes leur provenance (A7a, en base depuis le 29/10/2026) ; l'aperçu d'une facture figée
+  n'imprime que ses colonnes, le logo vérifié à son empreinte figée, une facture d'avant comme hier (A7b), et celle que
+  le cabinet valide, la mention de son mandat, que la confirmation nomme (P4) → « LA FACTURE FIGE SES MENTIONS, EN
+  BASE », « LA FACTURE FIGE SES MENTIONS, À L'ÉCRAN — ESPACE CLIENT, A7B (LIGNE 51.5) », « LE MANDAT DE FACTURATION
+  IMPRIMÉ ET NOMMÉ À LA CONFIRMATION (P4, LIGNE 51.5) ».
+- **Le dépôt** : une seule transmission ACTIVE par facture, RÉSERVÉE avant l'envoi ; une issue inconnue n'est jamais
+  réessayée, elle s'abandonne après un quart d'heure (`DELAI_AVANT_ABANDON_MS`) → « LA FACTURE ÉLECTRONIQUE SE DÉPOSE » ;
+  celle d'un dossier non géré se dit introuvable, sans verrou (ODA-Q1 (A), en production depuis le 01/12/2026, 277, par
+  l'outil) → « ODA-Q1 EN PRODUCTION (277) ». Une facture rejetée
+  ou refusée ne repart pas : un avoir interne, non transmis ; chez Super PDP, 213 et 501 rejettent, 202 et la suite
+  acceptent, un rejet l'emporte → « LES ÉCRANS DE LA FACTURE ÉLECTRONIQUE ».
+- **Les encaissements** : un REGISTRE, jamais déduit d'un rapprochement, par `enregistrer_encaissement` seule (plafonds
+  sous verrou, montants NETS, le TTC par taux refait en base) ; déclaré, il se CONTRE-PASSE (motif obligatoire, datée du
+  décaissement) ; jamais déclaré, celui d'une facture source aussi, en citant le débit qui l'a défait, et la paire ne se
+  déclare pas (`paireNonDeclaree` → « L'IMPAYÉ D'UN ENCAISSEMENT JAMAIS DÉCLARÉ ») ; aucune écriture directe hors de la
+  restauration (`encaissementsEcritures.test.ts`) → « LES ENCAISSEMENTS D'UNE FACTURE ÉMISE ». **Sa fenêtre** juge par
+  les fonctions de la vente, identiques à celles d'hier pour une facture qui n'est pas source ; le client ne lit pas les
+  exercices validés (`ANNEES_ILLISIBLES`, jamais une liste vide) → « LA FENÊTRE DES ENCAISSEMENTS JUGE UNE FACTURE
+  SOURCE ». **Sa déclaration** : sur la plateforme qui a accepté la facture, une seule ACTIVE → « LA DÉCLARATION HORS
+  APPLICATION ». **Son message** (`lib/cdarEncaissee.ts`, CDAR D22B) : MDT-74 `false` ; un montant par `centimesExacts`,
+  jamais `decimal` ; ce que l'annexe ne dit pas est un paramètre sans défaut → « LE MESSAGE DU STATUT « ENCAISSÉE » ».
+- **Le cycle de vie des factures émises** : relevé sur un clic, lu sans jamais deviner (`lib/cdarRecu.ts`), rattaché par
+  l'identité de G1.42 (SIREN figé à la validation) — ce qui ne se rattache pas se dit et ne se garde pas ; un 210 ou un
+  213 vaut refus ; le 601 se dit, son effet appartient à d6 → « LE CYCLE DE VIE DES FACTURES ÉMISES ». Libellés de la
+  DGFiP (`superpdpStatuts.test.ts`).
+- **L'e-reporting** : les achats hors de France pour tout assujetti, à partir des factures du 1er septembre 2027, la
+  fréquence PROPOSÉE, aucune transmission à blanc → « L'E-REPORTING : L'OBLIGATION DITE JUSTE ». La fiche d'un achat
+  hors de France est SAISIE, versionnée (ni la France, ni Monaco, ni l'outre-mer) → « LA FICHE D'UN ACHAT HORS DE
+  FRANCE, EN BASE ». Le contenu se calcule (`lib/ereporting.ts`), jamais « rien à déclarer » sur une lecture partielle
+  → « LE CONTENU DES DÉCLARATIONS D'E-REPORTING ». Le régime est une donnée confirmée et datée ; une période se juge
+  sous celui de son premier jour, refusée à cheval sur deux → « LE RÉGIME D'E-REPORTING CONFIRMÉ ET LA PIÈCE ÉCARTÉE, EN
+  BASE ». La déclaration hors application garde le contenu figé et son empreinte ; une rectificative remplace la période
+  ENTIÈRE ; une pièce source d'une déclaration active ne se supprime plus → « LA DÉCLARATION D'E-REPORTING HORS
+  APPLICATION, EN BASE ». Le fichier FRR se tire du contenu FIGÉ, ses choix incertains en paramètres sans défaut
+  (`ChoixFrr`) → « LE FICHIER D'UNE DÉCLARATION D'E-REPORTING ».
+- **Réception par la plateforme du client** : le point de reprise ne recule jamais → « LA RÉCEPTION PAR LA PLATEFORME DU
+  CLIENT ». **La pièce jumelle** : une facture émise ne compte nulle part, sa vente entre par la pièce qui revient,
+  marquée, jamais refusée ; le lien se DÉDUIT, jamais d'un montant, d'une date ni d'un nom → « UNE VENTE PEUT ENTRER
+  DEUX FOIS ». Le pont juge par RÉGIME (`RegimeDuPont`, la bascule et les sources en paramètres obligatoires) : une
+  facture source compte sa vente elle-même, et seule une pièce validée qui n'est pas son exemplaire la double ; dans un
+  dossier basculé, la pièce qu'il rattache sans désignation est « à désigner » → « LE PONT, SES MARQUES ET LA CHECKLIST
+  DEVANT LA JUMELLE INVERSÉE ». **L'exemplaire d'une facture** (`pieces.facture_id`) : la jumelle ou le PDF, DÉSIGNÉ par le cabinet seul
+  (`designer_exemplaire_facture`, `defaire_exemplaire_facture`), sur une facture VALIDÉE du même dossier et une pièce de
+  VENTE, figé avec la pièce ; la garde refuse toute autre écriture, sauf la restauration ; la quatrième preuve du pont,
+  dite la première, sans faire taire les autres ; l'exemplaire d'une facture SOURCE ne compte plus (VF3b), celui d'une
+  autre compte comme hier ; à l'écran, la fiche d'une pièce de vente seule, côté cabinet, sur des factures lues en
+  entier, et chaque confirmation dit ce que le geste change à ce qui se compte ; depuis VF6c, la section « Ce que cette
+  pièce est » : une pièce validée d'un dossier basculé ne se défait plus, elle se remplace d'un seul geste (VF6-Q1) →
+  « L'EXEMPLAIRE D'UNE FACTURE, EN BASE », « L'EXEMPLAIRE D'UNE FACTURE, À L'ÉCRAN ». **La source de la
+  vente** : le réglage d'un dossier, irréversible dès sa première facture source ; la source fixée à la validation, puis
+  figée ; un mouvement qui justifie un encaissement d'une facture source est RÉSERVÉ (G2) et ne se classe que par ses
+  encaissements, par le cabinet seul (G1) ; les colonnes des écritures, que seule la fonction de VF4b remplit ;
+  `encaissementsFactures.ts` et `sourceDeLaVente.ts` redisent leurs refus → « LA SOURCE DE LA VENTE, EN BASE ». Les
+  moteurs la lisent par `lib/ventesFacturees.ts`, une SECONDE forme (la CA3 n'y lit pas les événements de la 2035), en
+  paramètre obligatoire : la TVA d'un paiement partiel au cumul, l'exigibilité selon le régime figé sur la facture →
+  « LES VENTES FACTURÉES, EN MODULE ». La 2035 la lit depuis VF3b1, la CA3 depuis VF3b2, la situation et l'estimation
+  depuis VF3b3 ; depuis VF4c3, la concordance la rapproche des écritures de son encaissement, sur le compte que la
+  composition écrit (`compteDuProduit`), et une période qui en porte ne s'enregistre que quand leurs écritures sont à
+  jour (`refusDesVentesFacturees`), jamais sur une exigibilité écartée ; les frais d'un mouvement d'encaissements y
+  entrent tels que la composition les écrit, sous le poste de « Frais bancaires » (VF4C3-Q1), dans la 2035 comme dans la
+  situation intermédiaire (ligne 28.65). L'estimation la reçoit en total hors taxe par mois, ou « non comptées », un
+  état que l'appelant choisit et que son écran dit (« Ma simulation », jusqu'à VF8e) → « LA 2035 LIT LES VENTES
+  FACTURÉES », « LA CA3 LIT LES VENTES FACTURÉES », « LA SITUATION, L'ESTIMATION ET LA SIMULATION LISENT LES VENTES
+  FACTURÉES », « LA 2035 ET LA CA3 LISENT LES ÉCRITURES D'UNE VENTE FACTURÉE », « LA 2035 COMPTE LES FRAIS D'UN
+  MOUVEMENT D'ENCAISSEMENTS », « LA SITUATION INTERMÉDIAIRE COMPTE LES FRAIS D'UN MOUVEMENT D'ENCAISSEMENTS ». Ses
+  écritures se composent dans `lib/ecrituresVentesFacturees.ts`, pur, en centimes, la TVA du module jamais recalculée,
+  chaque écriture liée à sa source → « LES ÉCRITURES D'UNE VENTE FACTURÉE, EN MODULE ». Elles ne s'écrivent que par
+  `ecrire_vente_facturee`, qui
+  les recompose en entiers et les compare en multiensemble, et ne se retirent que par `retirer_ecriture_vente_facturee`
+  (la garde G5) ; le compte d'une compensation sans mouvement est une colonne de l'encaissement, choisie par le cabinet
+  seul (`choisir_compte_contrepartie`), que le client « Ventes » lit ; un mouvement libéré qui porte encore des lignes
+  d'un encaissement se classe, ces lignes intactes : les fonctions du relevé n'en touchent que les lignes propres →
+  « LES ÉCRITURES D'UNE VENTE FACTURÉE, EN BASE », « LES FONCTIONS DU RELEVÉ NE TOUCHENT QUE LES LIGNES PROPRES AU
+  MOUVEMENT ». Elles se passent depuis la section « Ventes facturées » de l'onglet Écritures, côté cabinet, pour un
+  dossier basculé : l'état de chaque source (à écrire, à jour, à réécrire, à retirer, validée, ne s'écrit pas) se
+  calcule dans `lib/ecrituresVentesFactureesEcran.ts`, sur des lectures faites en entier dans la même relecture que le
+  brouillon ; ces lignes ne sont pas des ruptures de la piste d'audit, dans l'onglet comme dans la Checklist
+  (`ligneDUneVenteFacturee`) → « L'ONGLET ÉCRITURES ÉCRIT LES VENTES FACTURÉES ». Le FEC, la piste d'audit et le
+  lettrage les lisent depuis VF4c2 : chaque ligne retrouve son écriture composée par sa SOURCE et sa DATE, jamais par un
+  montant ni un libellé, et seulement si les lignes de la source à cette date SONT cette écriture
+  (`rattachementDesVentes`, `lib/ventesFactureesDesExports.ts`), dont elle prend le journal, la pièce et l'auxiliaire du
+  411 ; une ligne qui ne se rattache plus reste hors du FEC, et le badge le dit ; un dossier basculé dont les ventes ne
+  sont pas lues en entier n'exporte rien ; la piste d'audit cite la facture et l'empreinte de son exemplaire ou du CII
+  transmis, le registre, le relevé ; le 411 se lettre par facture ; la validation les numérote (VF7c), son FEC celui
+  d'avant → « LE FEC, LA PISTE D'AUDIT ET LE LETTRAGE LISENT LES VENTES FACTURÉES ». **Connexion bancaire** : 90
+  jours sans nouvel accord → « LA CONNEXION BANCAIRE RÉCUPÈRE ».
+- **Les ventes du client** : les essais exigent un client d'essai SANS « Ventes » → « LES VENTES DU CLIENT, EN BASE ».
+  **Les devis** : leurs refus, que `devis.ts` redit, se confrontent au texte exporté (`devis.test.ts`) et se rejouent
+  par `devis.sql`. **Articles, contacts, paramètres** : une ligne, un client de facture gardent leur COPIE ; rien ne se supprime (un contact
+  s'efface) → « LES ARTICLES, EN BASE », « LES CONTACTS, EN BASE », « LES PARAMÈTRES DE FACTURATION, EN BASE ». Un prix
+  unitaire ne s'arrondit pas en silence (six décimales) → « UN ARTICLE DANS LA FACTURE ». Un contact : ni téléphone ni
+  date de naissance ; la règle des soins ne range ni un non-assujetti sans SIREN ni un client établi hors de France ;
+  l'import est tout ou rien, chaque ligne par `enregistrer_contact` elle-même → « L'IMPORT D'UN FICHIER DE CLIENTS, EN
+  BASE ».
+- **L'adresse de réception** est DÉCLARÉE et versionnée ; `etat_facture_electronique` ne rend JAMAIS une adresse de
+  service, un identifiant ni un secret → « L'ADRESSE DE RÉCEPTION ET L'ÉTAT DE LA FACTURE ÉLECTRONIQUE, EN BASE ». **Le
+  dernier changement du RIB** : jamais le RIB ni l'heure ; le dernier dans l'ordre de la CHAÎNE, jamais des instants ;
+  `dossiers_au_rib_a_confirmer` l'APPELLE pour chaque dossier → « LE DERNIER CHANGEMENT DU RIB, EN BASE ».
+- **Le logo des factures** : seau PRIVÉ `ventes`, PNG ou JPEG (pas de SVG, qui porte du script) ; aucune mise à jour ;
+  un logo qu'aucune version ne désigne reste jusqu'à la suppression du dossier ; les suppressions se jouent sur une
+  réplique → « LE LOGO DES FACTURES ET SON SEAU, EN BASE ». La restauration juge chaque fichier AVANT d'écrire, le
+  redépose APRÈS les lignes sans écraser, et ne s'arrête jamais → « LE LOGO DES FACTURES DANS LA SAUVEGARDE ».
+````
