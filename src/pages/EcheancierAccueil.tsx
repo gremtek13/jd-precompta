@@ -8,7 +8,7 @@ import { droitsMasques } from '../lib/modulesDuCabinet'
 import { ECHEANCIER_ILLISIBLE, ECHEANCIER_MONTANTS_INVERIFIABLES, ECHEANCIER_SANS_MONTANTS, ECHEANCIER_VIDE, composerEcheancier } from '../lib/echeancierClient'
 import { useEcheancierDuClient } from '../lib/echeancierClientLecture'
 import { SANS_IMPOT_SUR_LES_SOCIETES } from '../lib/echeancesFiscales'
-import { aujourdHuiAParis } from '../lib/format'
+import { useJourDeParis } from '../lib/jourDeParis'
 
 // LA CARTE « MES PROCHAINES ÉCHÉANCES » DE L'ACCUEIL DU CLIENT (ligne 51.5, étape C1) : les premières échéances de « Mon
 // échéancier », d'après la MÊME lecture (lib/echeancierClientLecture.ts), lue À PART des autres lectures de l'accueil — sa panne
@@ -23,12 +23,14 @@ export default function EcheancierAccueil({ dossierId }: { dossierId: string }) 
   // La case « Banque » masquée par son module (conception 56, OPT3) : le drapeau baissé, celle d'hier.
   const avecMontants = droitsMasques(droitsSur(droitsParDossier ?? {}, dossierId), ouverts).banque === true
   const lecture = useEcheancierDuClient(dossierId, avecMontants)
+  // Le jour de Paris, relu à minuit et au retour sur l'onglet (echeancier#1), comme la page.
+  const aujourdHui = useJourDeParis()
   // Les montants que la lecture a DEMANDÉS — la case relue à la base (lib/echeancierClientLecture.ts) —, jamais la case du
   // contexte, lue à la connexion.
   const montantsLus = lecture !== null && lecture.etat !== 'illisible' && lecture.montants
   const echeancier = lecture && lecture.etat !== 'illisible'
     ? composerEcheancier({
-      aujourdHui: aujourdHuiAParis(), dossier: lecture.dossier, cotisations: lecture.cotisations, avecMontants: montantsLus,
+      aujourdHui, dossier: lecture.dossier, cotisations: lecture.cotisations, avecMontants: montantsLus,
       // Le régime d'imposition ne se lit pas encore en base (LIA4) : aucun dossier n'a d'IS au calendrier (LIA8).
       impot: SANS_IMPOT_SUR_LES_SOCIETES,
     })

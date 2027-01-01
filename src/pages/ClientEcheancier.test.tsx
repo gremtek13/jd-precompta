@@ -258,6 +258,25 @@ describe('« Mon échéancier »', () => {
     expect(screen.queryByText(/Cotisations sociales/)).toBeNull()
   })
 
+  // echeancier#2 : le dossier non lu, les cotisations lues en entier — c'est la 2035 qui manque, pas les cotisations.
+  it('le dossier non lu, les cotisations lues : le bandeau nomme la 2035, pas les cotisations', async () => {
+    faux.erreurs = { dossiers: { message: 'refus fictif' } }
+    page()
+    const bandeau = await screen.findByText(/il peut manquer des échéances/)
+    expect(bandeau.textContent).toContain('ta déclaration de revenus (2035)')
+    expect(bandeau.textContent).not.toContain('cotisations')
+  })
+
+  // echeancier#1 : l'écran lisait le jour au rendu seul ; resté ouvert après minuit, l'échéance de la veille restait « à venir ».
+  it('relit le jour de Paris à minuit, sans autre évènement : l’échéance de la veille n’est plus listée', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'], shouldAdvanceTime: true })
+    vi.setSystemTime(new Date('2026-11-20T22:58:00Z'))
+    page()
+    expect(await screen.findByText('20 novembre 2026')).toBeTruthy()
+    act(() => { vi.advanceTimersByTime(3 * 60 * 1000) })
+    await waitFor(() => expect(screen.queryByText('20 novembre 2026')).toBeNull())
+  })
+
   it('illisible : l’écran le dit, et rien d’autre', async () => {
     faux.erreurs = { cotisations_declarees: { message: 'refus fictif' }, dossiers: { message: 'refus fictif' } }
     page()
@@ -285,6 +304,15 @@ describe('la carte de l’accueil', () => {
     avecBanque()
     carte()
     await waitFor(() => expect(document.querySelector('[data-echeance="cotisation-c-novembre"] .echeance-montant')?.textContent).toBe(formatMoney(1234.5)))
+  })
+
+  it('relit le jour de Paris à minuit, comme la page', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'], shouldAdvanceTime: true })
+    vi.setSystemTime(new Date('2026-11-20T22:58:00Z'))
+    carte()
+    expect(await screen.findByText('20 novembre 2026')).toBeTruthy()
+    act(() => { vi.advanceTimersByTime(3 * 60 * 1000) })
+    await waitFor(() => expect(screen.queryByText('20 novembre 2026')).toBeNull())
   })
 
   it('lue en partie, elle le dit ; illisible, elle le dit sans liste', async () => {

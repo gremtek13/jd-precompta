@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  AVIS_CVAE_MASQUEE, AVIS_TVA_A_PRECISER, ECHEANCIER_CONDITIONS, ECHEANCIER_ILLISIBLE, ECHEANCIER_INTRODUCTION, ECHEANCIER_LECTURE_PARTIELLE,
+  AVIS_CVAE_MASQUEE, AVIS_TVA_A_PRECISER, ECHEANCIER_CONDITIONS, ECHEANCIER_ILLISIBLE, ECHEANCIER_INTRODUCTION, phraseDeLaLecturePartielle,
   ECHEANCIER_SANS_MONTANTS, ECHEANCIER_VIDE, REMBOURSEMENT_ATTENDU, composerEcheancier, cotisationSansMontantAPayer, dateEnLettres,
   finDeLaFenetre, montantDit, motsDuClientPour, type CotisationDeLEcheancier, type DossierDeLEcheancier,
 } from './echeancierClient'
@@ -87,7 +87,8 @@ describe('le fiscal, aux mots du client', () => {
     const redevable: DossierDeLEcheancier = { statut_tva: 'redevable', tva_periodicite: 'trimestrielle', mode_comptable: 'tresorerie' }
     const textes = [
       AVIS_CVAE_MASQUEE, AVIS_TVA_A_PRECISER, ECHEANCIER_CONDITIONS, ECHEANCIER_ILLISIBLE, ECHEANCIER_INTRODUCTION,
-      ECHEANCIER_LECTURE_PARTIELLE, ECHEANCIER_SANS_MONTANTS, ECHEANCIER_VIDE,
+      ECHEANCIER_SANS_MONTANTS, ECHEANCIER_VIDE,
+      ...[true, false].flatMap((dossierLu) => [true, false].map((cotisationsCompletes) => phraseDeLaLecturePartielle({ dossierLu, cotisationsCompletes }))),
     ]
     for (const aujourdHui of ['2026-11-06', '2027-03-01', '2027-08-20']) {
       // En engagement aussi : la CVAE, retirée en trésorerie (CVAE-Q1 (A)), y garde ses mots.
@@ -191,6 +192,14 @@ describe('la 2035 selon le modèle comptable (la règle de la Checklist)', () =>
     expect(tresorerie.some((e) => e.id === 'liasse-2027')).toBe(true)
     const sansLiasse = composer({ aujourdHui: '2026-12-20', dossier: ENGAGEMENT }).echeances
     expect(tresorerie.filter((e) => !e.id.startsWith('liasse-'))).toEqual(sansLiasse.filter((e) => !e.id.startsWith('cvae-')))
+  })
+
+  // echeancier#2 : le bandeau ne nommait que « ta TVA ou tes cotisations », quand c'est la 2035 qui manquait, cotisations lues.
+  it('la phrase de la lecture partielle nomme ce qui peut manquer, et rien d’autre', () => {
+    const phrase = (dossierLu: boolean, cotisationsCompletes: boolean) => phraseDeLaLecturePartielle({ dossierLu, cotisationsCompletes })
+    expect(phrase(false, true)).toBe('Recharge la page : il peut manquer des échéances ci-dessous, celles de ta TVA ou ta déclaration de revenus (2035).')
+    expect(phrase(false, false)).toBe('Recharge la page : il peut manquer des échéances ci-dessous, celles de ta TVA, ta déclaration de revenus (2035) ou tes cotisations.')
+    expect(phrase(true, false)).toBe('Recharge la page : il peut manquer des échéances ci-dessous, celles de tes cotisations.')
   })
 
   it('un dossier non lu n’affirme pas la 2035, le reste du calendrier est inchangé', () => {
