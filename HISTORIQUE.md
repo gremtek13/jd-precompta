@@ -62853,6 +62853,9 @@ tranchées quand la règle se dit sans eux, les listes de redéploiements et les
 leur ordre de collage, les drapeaux baissés, ce qui reste à redéployer, les questions ouvertes) est regroupé en tête de
 « Fonctionnalités actuellement en cours ». Le texte d'avant de chaque section condensée suit TEL QUEL, sous le titre de sa
 section d'origine ; un renvoi de CLAUDE.md ou un « voir CLAUDE.md » du code qui ne trouve plus son passage là le trouve ici.
+Après la condensation, CLAUDE.md pèse 187 866 caractères : la cible de 180 000 n'a pas été atteinte, le reste étant des règles
+denses (leurs modules, leurs gardes, leurs refus), qu'un resserrement de plus aurait fait perdre. Une règle replacée hors de sa
+section d'origine (les règles de la base tirées des mises en production, sous leur domaine) garde son texte d'avant ici.
 
 #### Fonctionnalités actuellement en cours — le texte d'avant (lignes 599 à 1259 du CLAUDE.md d'avant)
 
