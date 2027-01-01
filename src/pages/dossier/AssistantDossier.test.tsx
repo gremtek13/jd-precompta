@@ -660,4 +660,22 @@ describe('Assistant — relecture adverse du câblage : le fil de la question en
     await within(volet()).findByText('Question du dossier A')
     expect((within(volet()).getByRole('button', { name: 'Envoyer' }) as HTMLButtonElement).disabled).toBe(false)
   })
+
+  // assistant-ecran#1 : par Entrée, la question partait pendant la lecture, facturée et écrite, puis le retour de la lecture
+  // l'effaçait de l'écran — et sa réponse avec elle.
+  it('avant que l’historique soit lu, « Nouvelle conversation » puis Entrée n’envoie rien', async () => {
+    let lacher = () => {}
+    faux.retenues.dA = new Promise<void>((resolve) => { lacher = resolve })
+    render(<Page dossierId="dA" dossierNom="Dossier A" />)
+    await act(async () => { fireEvent.click(boutonEntete()) })
+    await act(async () => { fireEvent.click(within(volet()).getByRole('button', { name: /Conversations/ })) })
+    await act(async () => { fireEvent.click(within(volet()).getByRole('button', { name: /Nouvelle conversation/ })) })
+    const zone = within(volet()).getByRole('textbox', { name: 'Question' }) as HTMLTextAreaElement
+    fireEvent.change(zone, { target: { value: 'Et la TVA ?' } })
+    await act(async () => { fireEvent.keyDown(zone, { key: 'Enter' }) })
+    expect(faux.appels).toHaveLength(0)
+    expect(faux.inserts).toHaveLength(0)
+    await act(async () => { lacher() })
+    expect((within(volet()).getByRole('textbox', { name: 'Question' }) as HTMLTextAreaElement).value).toBe('Et la TVA ?')
+  })
 })
