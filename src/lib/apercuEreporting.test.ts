@@ -131,6 +131,43 @@ describe('prochainesPeriodes', () => {
     expect(phrasesDeLEreporting(a, 'client')[0]).toBe('Ventes, septembre et octobre 2027 : en attente de ton cabinet, qui doit confirmer ton régime.')
   })
 
+  // ereporting-moteur#2 (relecture du 01/01/2027) : la prochaine période se tirait de la fréquence du régime du jour ; après un
+  // passage de la franchise (par bimestre) à un redevable au mois, l'encart disait « octobre », puis « novembre : prête », et le
+  // bimestre septembre-octobre, dû le 25/11, ne paraissait nulle part. Chaque période suit le régime de son premier jour.
+  it('un changement de régime : la prochaine période est celle de l’ancien régime tant que son échéance n’est pas passée', () => {
+    const e = lu({
+      statut_du_dossier: { statut_tva: 'redevable', article_exoneration: null, tva_periodicite: 'trimestrielle', tva_sur_debits: false },
+      regimes: [
+        regime('2027-01-01'),
+        regime('2027-11-01', { statut_tva: 'redevable', tva_periodicite: 'trimestrielle', frequence_transactions: 'mois', frequence_paiements: 'mois' }),
+      ],
+    })
+    for (const jour of ['2027-11-05', '2027-11-12']) {
+      const a = prochainesPeriodes(e, DOSSIER, jour)
+      if (a.etat !== 'periodes') throw new Error('attendu : des périodes')
+      expect(a.periodes.map((p) => [p.objet, p.periode.debut, p.periode.fin, p.periode.echeance, p.phase])).toEqual([
+        ['ventes', '2027-09-01', '2027-10-31', '2027-11-25', 'en_attente_du_cabinet'],
+        ['achats', '2027-09-01', '2027-10-31', '2027-11-25', 'en_attente_du_cabinet'],
+        ['paiements', '2027-09-01', '2027-10-31', '2027-11-25', 'en_attente_du_cabinet'],
+      ])
+    }
+    // Le bimestre déclaré : il se retrouve (ses bornes), et c'est la période du nouveau régime qui vient ensuite.
+    const declare = lu({ ...{
+      statut_du_dossier: { statut_tva: 'redevable', article_exoneration: null, tva_periodicite: 'trimestrielle', tva_sur_debits: false },
+      regimes: [
+        regime('2027-01-01'),
+        regime('2027-11-01', { statut_tva: 'redevable', tva_periodicite: 'trimestrielle', frequence_transactions: 'mois', frequence_paiements: 'mois' }),
+      ],
+    }, declarations: [{ objet: 'ventes', debut: '2027-09-01', fin: '2027-10-31', declaree_le: '2027-11-03T09:00:00+00:00' }] })
+    const a = prochainesPeriodes(declare, DOSSIER, '2027-11-05')
+    if (a.etat !== 'periodes') throw new Error('attendu : des périodes')
+    expect(a.periodes[0]).toMatchObject({ objet: 'ventes', phase: 'declaree', periode: { debut: '2027-09-01', fin: '2027-10-31' } })
+    // Passée l'échéance du bimestre, novembre (le nouveau régime) vient, prête.
+    const apres = prochainesPeriodes(e, DOSSIER, '2027-11-26')
+    if (apres.etat !== 'periodes') throw new Error('attendu : des périodes')
+    expect(apres.periodes.map((p) => [p.objet, p.periode.libelle, p.phase])[0]).toEqual(['ventes', 'novembre 2027', 'prete'])
+  })
+
   it('les mots du client ne nomment aucun onglet', () => {
     for (const jour of ['2026-11-06', '2027-11-12']) {
       for (const p of phrasesDeLEreporting(prochainesPeriodes(lu(), DOSSIER, jour), 'client')) expect(p).not.toMatch(/onglet/i)
