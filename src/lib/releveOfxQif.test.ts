@@ -367,3 +367,60 @@ describe('une opération datée à venir, en OFX et en QIF (IMPORT-FUTUR-Q1)', (
     expect(r.ecartees).toEqual([{ raison: 'date à venir', nombre: 1 }])
   })
 })
+
+// Filet du 01/01/2027 : ce que la lecture d'un OFX ou d'un QIF rend, là où aucun test ne regardait.
+describe('Filet du 01/01/2027 — la lecture d’un OFX ou d’un QIF', () => {
+  const qif = (corps: string) => `!Type:Bank\r\n${corps}`
+
+  // filet-ofx-qif#1 : l'agrégat AVAILBAL (solde disponible) suit LEDGERBAL dans STMTRS (OFX 2.2, § 11.4.2.2) et porte lui aussi
+  // un BALAMT et un DTASOF ; le solde que le contrôle confronte reste le solde COMPTABLE.
+  it('garde le solde comptable (LEDGERBAL), jamais le solde disponible (AVAILBAL) qui le suit, en SGML', () => {
+    const l = lu(lireReleveOfxQif(ofxSgml([stmtrsSgml(OPERATIONS)
+      .replace('</STMTRS>', '<AVAILBAL>\r\n<BALAMT>1180.00\r\n<DTASOF>20261201\r\n</AVAILBAL>\r\n</STMTRS>')])))
+    expect(l.soldeAnnonce).toEqual({ nature: 'comptable', date: '2026-11-30', montant: 1234.56 })
+    expect(interpreter(l).soldes).toEqual([{ date: '2026-11-30', montant: 1234.56 }])
+  })
+  it('et en XML', () => {
+    const texte = '<?xml version="1.0" encoding="UTF-8"?>\n<?OFX OFXHEADER="200" VERSION="211"?>\n'
+      + '<OFX><BANKMSGSRSV1><STMTTRNRS><TRNUID>1</TRNUID><STMTRS><CURDEF>EUR</CURDEF>'
+      + '<BANKTRANLIST><DTSTART>20261101</DTSTART><DTEND>20261130</DTEND>'
+      + '<STMTTRN><TRNTYPE>DEBIT</TRNTYPE><DTPOSTED>20261103</DTPOSTED><TRNAMT>-45.20</TRNAMT><FITID>X1</FITID><NAME>CB PHARMACIE FICTIVE</NAME></STMTTRN>'
+      + '</BANKTRANLIST><LEDGERBAL><BALAMT>1500.00</BALAMT><DTASOF>20261130</DTASOF></LEDGERBAL>'
+      + '<AVAILBAL><BALAMT>1180.00</BALAMT><DTASOF>20261201</DTASOF></AVAILBAL></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>'
+    const l = lu(lireReleveOfxQif(texte))
+    expect(l.soldeAnnonce).toEqual({ nature: 'comptable', date: '2026-11-30', montant: 1500 })
+    expect(interpreter(l).soldes).toEqual([{ date: '2026-11-30', montant: 1500 }])
+  })
+
+  // filet-ofx-qif#2 : le dernier enregistrement d'un QIF que « ^ » ne ferme pas reste une opération ; le QIF ne donne qu'un
+  // solde d'ouverture, et rien d'autre ne verrait le prélèvement perdu.
+  it('lit la dernière opération d’un QIF qui ne finit pas par « ^ »', () => {
+    expect(lu(lireReleveOfxQif('!Type:Bank\nD13/11/2026\nT-5,00\nPCB CAFE\n^\nD16/11/2026\nT-30,00\nPPRLV FICTIF')).lignes).toEqual([
+      ['2026-11-13', 'CB CAFE', '-5,00'], ['2026-11-16', 'PRLV FICTIF', '-30,00'],
+    ])
+  })
+
+  // filet-ofx-qif#3 : 12 peut être un mois ; seul un premier nombre de 13 à 31 prouve l'ordre jour/mois.
+  it('un jour à 12 ne prouve pas l’ordre jour/mois, un jour à 13 le prouve', () => {
+    expect(refus(lireReleveOfxQif(qif('D05/11/2026\nT-1,00\nPX\n^\nD12/11/2026\nT-2,00\nPY\n^')))).toMatch(/Aucune date du fichier ne prouve/)
+    expect(interpreter(lu(lireReleveOfxQif(qif('D05/11/2026\nT-1,00\nPX\n^\nD13/11/2026\nT-2,00\nPY\n^')))).operations.map((o) => o.date))
+      .toEqual(['2026-11-05', '2026-11-13'])
+  })
+
+  // filet-ofx-qif#4 : chaque type dont la norme fixe le sens dit le signe qui le contredit, avant le clic.
+  it('dit douteux le signe qui contredit chacun des types au débit et au crédit', () => {
+    const un = (type: string, montant: string) =>
+      lu(lireReleveOfxQif(ofxSgml([stmtrsSgml([{ type, date: '20261103', montant, nom: 'X' }])]))).sensDouteux
+    for (const type of ['DEBIT', 'DIRECTDEBIT', 'CHECK', 'CASH', 'FEE', 'SRVCHG', 'PAYMENT']) {
+      expect(un(type, '10.00'), type).toEqual([{ date: '2026-11-03', libelle: 'X', montant: 10, type }])
+      expect(un(type, '-10.00'), type).toEqual([])
+    }
+    for (const type of ['CREDIT', 'DEP', 'DIRECTDEP']) {
+      expect(un(type, '-10.00'), type).toEqual([{ date: '2026-11-03', libelle: 'X', montant: -10, type }])
+      expect(un(type, '10.00'), type).toEqual([])
+    }
+    // Un type qui « dépend du signe » ne se dit jamais douteux.
+    expect(un('XFER', '10.00')).toEqual([])
+    expect(un('XFER', '-10.00')).toEqual([])
+  })
+})

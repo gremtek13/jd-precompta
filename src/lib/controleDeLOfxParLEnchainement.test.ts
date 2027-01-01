@@ -309,3 +309,46 @@ describe('ofxAuJourDeLImport — le solde comptable daté après le jour de l’
     expect(controleDeLOfx(o, r.ofx, { choix: 'saisi', texte: '1000' })).toBeNull()
   })
 })
+
+// Filet du 01/01/2027 : le jour que la banque n'a pas clos, là où aucun test ne le faisait passer.
+describe('Filet du 01/01/2027 — ouvertureDeLOfx et le jour non clos', () => {
+  // filet-ofx-enchainement#1 : un OFX d'un seul jour, téléchargé ce jour-là. L'arrêt tombe la veille (1 050,00 − 50,00 = 1 000,00 €
+  // au 30/12), avant le début de la liste : rien ne se contrôle, et le 31/12, que la banque n'a pas clos, ne compte pas couvert.
+  const leTrenteEtUn: OfxAControler = {
+    debut: '2026-12-31', fin: '2026-12-31', solde: { date: '2026-12-31', montant: 1050 }, serveur: '2026-12-31',
+    operations: [{ date: '2026-12-31', montant: 50 }],
+  }
+  const closLeTrente: ControleVoisin = {
+    source_fichier: 'releve-12.csv', coherent: true, periode_debut: '2026-12-01', periode_fin: '2026-12-30', solde_final: 1000,
+  }
+  it('un OFX d’un seul jour, non clos à la banque, ne se contrôle pas, enchaînable ou non', () => {
+    for (const controles of [[closLeTrente], []]) {
+      const o = ouvertureDeLOfx(leTrenteEtUn, controles, 'j.ofx')
+      expect(o.etat).toBe('sans_objet')
+      if (o.etat !== 'sans_objet') throw new Error('attendu')
+      expect(o.raison).toMatch(/premier et dernier jour de sa liste d’opérations/)
+    }
+  })
+  it('le même jour clos à la banque (réponse du 02/01/2027) se contrôle sur lui seul : 1 000,00 + 50,00 = 1 050,00 €', () => {
+    const o = ouvertureDeLOfx({ ...leTrenteEtUn, serveur: '2027-01-02' }, [closLeTrente], 'j.ofx')
+    expect(o).toMatchObject({ etat: 'par_l_enchainement', convention: 'matin', jourNonClos: null,
+      controle: { dateInitiale: '2026-12-31', dateFinale: '2026-12-31', soldeInitial: 1000, soldeFinal: 1050, coherent: true } })
+  })
+
+  // filet-ofx-enchainement#2 : enchaîné « veille au soir » (le relevé précédent clos le soir du 01/12 sur 990,00 €) et le 31/12 non
+  // clos. L'arrêt : 1 174,80 + 20,00 = 1 194,80 € au 30/12 ; les mouvements, ceux du 03 et du 05 seuls (−45,20 + 250,00 = 204,80 €) —
+  // ni le 01 (dans le solde du précédent), ni le 31 (hors de l'arrêt) ; 990,00 + 204,80 = 1 194,80 €, écart nul.
+  it('enchaîné la veille au soir, le jour non clos reste hors des mouvements du contrôle', () => {
+    const o = ouvertureDeLOfx({
+      debut: '2026-12-01', fin: '2026-12-31', solde: { date: '2026-12-31', montant: 1174.8 }, serveur: '2026-12-31',
+      operations: [{ date: '2026-12-01', montant: -10 }, { date: '2026-12-03', montant: -45.2 }, { date: '2026-12-05', montant: 250 },
+        { date: '2026-12-31', montant: -20 }],
+    }, [{ source_fichier: 'releve-au-01.csv', coherent: true, periode_debut: '2026-11-01', periode_fin: '2026-12-01', solde_final: 990 }], 'dec.ofx')
+    expect(o).toEqual({
+      etat: 'par_l_enchainement', convention: 'veille_au_soir', jourNonClos: '2026-12-31',
+      precedent: { fichier: 'releve-au-01.csv', jour: '2026-12-01', solde: 990 },
+      controle: { dateInitiale: '2026-12-01', dateFinale: '2026-12-30', soldeInitial: 990, soldeFinal: 1194.8, sommeMouvements: 204.8,
+        attendu: 1194.8, ecart: 0, coherent: true },
+    })
+  })
+})

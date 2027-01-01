@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { controlerSolde, lignesDeSolde, phraseDuReleveQuiNeBouclePas } from './soldeReleve'
+import { controlerSolde, lignesDeSolde, natureDuLibelle, phraseDuReleveQuiNeBouclePas } from './soldeReleve'
 import { formatMoney } from './format'
 import type { ColumnMapping } from './csv'
 
@@ -206,5 +206,33 @@ describe('phraseDuReleveQuiNeBouclePas', () => {
   it('dit un écart négatif (une sortie de trop) sans son signe', () => {
     const controle = controlerSolde([{ date: '2025-06-01', montant: 1000 }, { date: '2025-06-30', montant: 1200 }], [{ montant: 150 }])
     expect(phraseDuReleveQuiNeBouclePas(controle!)).toContain(`Écart de ${formatMoney(50)} :`)
+  })
+})
+
+// Filet du 01/01/2027 : la largeur habituelle à égalité de fréquence, et le pluriel « soldes ».
+describe('Filet du 01/01/2027 — les lignes de solde d’un relevé', () => {
+  // filet-ofx-enchainement#3 : un mois à deux opérations au format du premier relevé réel (soldes sur quatre colonnes, opérations
+  // sur huit) : deux largeurs à égalité, la plus large l'emporte, et les deux soldes restent des soldes (8 270,84 − 38,40 + 60,00 =
+  // 8 292,44 €), jamais 16 563,28 € de crédits.
+  it('à égalité de fréquence, la largeur habituelle est la plus large', () => {
+    const trouvees = lignesDeSolde([
+      ['01/12/2026', '8270,84', '', '02871 073921S'],
+      ['06/12/2026', '-38,4', 'Virement', '', 'PRLV SEPA TRANSMEDICAL', '', '', ''],
+      ['27/12/2026', '60', 'Virement', '', '', 'ASSISTANCE PUBLIQUE', '', ''],
+      ['31/12/2026', '8292,44', '', '02871 073921S'],
+    ], mapping)
+    expect(trouvees).toEqual([
+      { index: 0, motif: 'ligne plus courte que les opérations' }, { index: 3, motif: 'ligne plus courte que les opérations' },
+    ])
+    const controle = controlerSolde([{ date: '2026-12-01', montant: 8270.84 }, { date: '2026-12-31', montant: 8292.44 }],
+      [{ montant: -38.4 }, { montant: 60 }])
+    expect(controle).toMatchObject({ attendu: 8292.44, ecart: 0, coherent: true })
+  })
+
+  // filet-ofx-enchainement#4 : « soldes » au pluriel dit un solde comme « solde ».
+  it('« SOLDES » au pluriel : un solde quand tout le reste en a la forme, à trancher sinon', () => {
+    expect(natureDuLibelle('SOLDES AU 31/12/2026')).toBe('solde')
+    expect(natureDuLibelle('LES SOLDES DU PORT')).toBe('a trancher')
+    expect(natureDuLibelle('CB SOLDERIE DU PORT')).toBe('operation')
   })
 })
