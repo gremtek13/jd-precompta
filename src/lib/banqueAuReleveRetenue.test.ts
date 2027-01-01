@@ -179,4 +179,29 @@ describe('retenueDeLaBanque', () => {
       expect(phrase.includes('retirer chaque')).toBe(false)
     }
   })
+
+  // filet-comptes-bancaires#1 : l'écart hérité d'un second compte au 512 propre se lit sur le groupe de la veille de SON compte du
+  // plan, jamais sur le premier groupe ni sur celui du rôle.
+  describe('Filet du 01/01/2027 — l’écart hérité se lit sur le groupe de la veille au même compte du plan', () => {
+    const second = (c: ControleReleveBancaire) => groupe([connu(c, 'solde_final', false)], '512100')
+    const veilleAuPrincipal = (solde: number) => groupe([connu(controle({ periode_debut: '2024-12-01', periode_fin: '2024-12-31', solde_final: solde }))])
+
+    it('la veille n’a que le principal, illisible ou lu : rien d’hérité pour le 512100, l’écart retient', () => {
+      const illisible = [groupe([{ part: part(), etat: 'inconnu', releves: { finissent: [], couvrent: [], regardes: [], soldes: [] } }])]
+      // Le 512100 à 120 € contre 100 € au relevé, aucune ouverture à ce compte : 20 € d'écart propre à l'exercice.
+      expect(juge(second(controle()), 12_000, { figee: true, ouverture: 0, veille: illisible }))
+        .toEqual({ retenue: true, ecartCentimes: 2_000, heriteCentimes: 0, aTraiterCentimes: 0 })
+      expect(juge(second(controle()), 12_000, { figee: true, ouverture: 0, veille: [veilleAuPrincipal(50)] }))
+        .toEqual({ retenue: true, ecartCentimes: 2_000, heriteCentimes: 0, aTraiterCentimes: 0 })
+    })
+
+    it('la veille a les deux comptes, le principal en tête : le 512100 hérite de son propre relevé', () => {
+      const veille = [veilleAuPrincipal(80), second(controle({ id: 'k0', periode_debut: '2024-12-01', periode_fin: '2024-12-31', solde_final: 50 }))]
+      // Ouverture du 512100 à 80 €, son relevé de la veille à 50 € : 30 € hérités ; le 512100 à 130 € contre 100 € : tout hérité.
+      expect(juge(second(controle()), 13_000, { figee: true, ouverture: 8_000, veille })).toEqual({ retenue: false })
+      // 140 € : 10 € propres à l'exercice retiennent, 30 € hérités dits.
+      expect(juge(second(controle()), 14_000, { figee: true, ouverture: 8_000, veille }))
+        .toEqual({ retenue: true, ecartCentimes: 4_000, heriteCentimes: 3_000, aTraiterCentimes: 0 })
+    })
+  })
 })

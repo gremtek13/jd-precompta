@@ -193,3 +193,32 @@ describe('le plan, les mots, les dates', () => {
     expect(estUnPremierJanvier('2026-01-02')).toBe(false)
   })
 })
+
+// Les bornes que `garder_comptes_bancaires` accepte (l.date < new.ouvert_le, new.clos_le < new.ouvert_le) et le refus « fige »
+// d'une date seule changée (filet-comptes-bancaires#2, #3, #4).
+describe('Filet du 01/01/2027 — la garde d’un compte aux bornes de ses dates', () => {
+  const plan = [{ role: 'banque', compte: '512000' }]
+  const comptes = [{ id: 'p', principal: true, compte: null }, { id: 's', principal: false, compte: '512100' }]
+  const second: SaisieDUnCompte = { libelle: 'Compte pro 2', principal: false, compte: '512100', compte_propre_depuis: '2026-01-01', ouvert_le: null, clos_le: null }
+  const avant = { id: 's', libelle: 'Compte pro 2', principal: false, compte: '512100', compte_propre_depuis: '2026-01-01',
+    ouvert_le: null, clos_le: null, porteDesMouvementsOuDesReleves: true, datesDesMouvements: ['2026-01-05', '2026-02-10'] }
+  // Une création ne lit que le principal : le 512100 n'est encore à aucun compte.
+  const contexte = (a: ContexteDUnCompte['avant']): ContexteDUnCompte => ({ comptesDuDossier: a ? comptes : comptes.slice(0, 1), comptesDesRoles: plan, avant: a })
+  const cle = (s: SaisieDUnCompte, a: ContexteDUnCompte['avant']) => refusDuCompteBancaire(s, contexte(a))?.cle ?? null
+
+  it('l’ouverture posée au jour du premier mouvement passe ; le lendemain, refusée', () => {
+    expect(cle({ ...second, ouvert_le: '2026-01-05' }, avant)).toBeNull()
+    expect(cle({ ...second, ouvert_le: '2026-01-06' }, avant)).toBe('periode_des_mouvements')
+  })
+
+  it('un compte qui porte des mouvements : l’année de son 512 propre seule changée est refusée, « fige » ; sans mouvement, elle passe', () => {
+    expect(refusDuCompteBancaire({ ...second, compte_propre_depuis: '2027-01-01' }, contexte(avant))?.message)
+      .toBe('Le compte bancaire « Compte pro 2 » porte déjà des mouvements ou des relevés : son compte du plan et la date depuis laquelle il le tient ne changent plus.')
+    expect(cle({ ...second, compte_propre_depuis: '2027-01-01' }, { ...avant, porteDesMouvementsOuDesReleves: false, datesDesMouvements: [] })).toBeNull()
+  })
+
+  it('un compte clos le jour de son ouverture passe ; la veille, refusé', () => {
+    expect(cle({ ...second, ouvert_le: '2026-02-01', clos_le: '2026-02-01' }, null)).toBeNull()
+    expect(cle({ ...second, ouvert_le: '2026-02-01', clos_le: '2026-01-31' }, null)).toBe('periode')
+  })
+})

@@ -248,3 +248,19 @@ describe('la migration mode_de_reglement_des_mouvements', () => {
     expect(MODE_DE_REGLEMENT_PREVU).toBe(EXPORTEE)
   })
 })
+
+// filet-virements#2 : les pluriels et les abréviations que les banques écrivent, chacun gardé par son mot.
+describe('Filet du 01/01/2027 — les formes plurielles et abrégées en tête du libellé', () => {
+  const formes: [string, number, ModeDUnMouvement, string][] = [
+    ['REM CHQS 0001234', 240, 'Chèque', 'REM CHQS'],
+    ['REMISE CHQS N 12', 240, 'Chèque', 'REMISE CHQS'],
+    ['REMISES CHEQUES', 240, 'Chèque', 'REMISES CHEQUES'],
+    ['PRELEVEMENTS SEPA', -20, 'Prélèvement', 'PRELEVEMENTS'],
+    ['VIREMENTS RECUS', 60, 'Virement', 'VIREMENTS'],
+    ['RETRAITS DAB', -60, 'Espèces', 'RETRAITS'],
+    ['CARTE RETRAIT 12/03', -40, 'Espèces', 'CARTE RETRAIT'],
+  ]
+  it.each(formes)('« %s » (%d) : %s, par « %s »', (libelle, montant, mode, mots) => {
+    expect(proposerModeDeReglement({ libelle, montant })).toEqual({ mode, mots })
+  })
+})

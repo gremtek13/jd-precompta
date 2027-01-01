@@ -907,3 +907,28 @@ describe('contrepartie-banque#1 : rien ne s’efface d’une pièce sans savoir 
     expect(filtresComptes).toEqual([])
   })
 })
+
+// filet-affectation#3 : la pièce qu'un autre mouvement paie encore ne s'arrête qu'à elle-même. Un virement groupé défait
+// réglait A (payée aussi par l3, une ligne de banque lui reste) puis B, qu'il était seul à régler : B passe quand même.
+describe('Filet du 01/01/2027 — rendreAuxDatesDeFacture passe à la pièce suivante après une pièce encore payée', () => {
+  it('une note de frais après une pièce encore payée est redatée', async () => {
+    comptesSuccessifs = [1, 0]
+    await rendreAuxDatesDeFacture([
+      piece({ id: 'p1', type_piece: 'achat' }),
+      note({ id: 'p2', date_piece: '2026-01-11' }),
+    ], TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
+    expect(filtresComptes).toEqual([['piece_id=p1', `compte=${COMPTE_BANQUE}`], ['piece_id=p2', `compte=${COMPTE_BANQUE}`]])
+    expect(misesAJour).toEqual([{ valeurs: { date: '2026-01-11' }, filtres: ['piece_id=p2'] }])
+  })
+
+  it('un achat après une pièce encore payée perd son écriture (GEN-Q3)', async () => {
+    comptesSuccessifs = [1, 0]
+    await rendreAuxDatesDeFacture([
+      piece({ id: 'p1', type_piece: 'achat', montant_ttc: 150 }),
+      piece({ id: 'p2', type_piece: 'achat', montant_ttc: 170 }),
+    ], TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
+    expect(ordre).toEqual(['relecture', 'delete'])
+    expect(filtresSuppression).toEqual(['piece_id=p2'])
+    expect(misesAJour).toEqual([])
+  })
+})

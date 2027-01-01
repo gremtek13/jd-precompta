@@ -219,3 +219,17 @@ describe('la carte d’un lot dit les virements écartés', () => {
     expect(ecartDuLot([l('b')], hors)?.resume).toBe('1 mouvement écarté : il porte des encaissements de factures.')
   })
 })
+
+// filet-virements#1 : une moitié écrite au 580 dont le pendant est déjà écrit ne s'offre plus à un troisième mouvement libre du
+// même montant (un règlement de la CPAM de 1 500 € arrivé le 13/03/2026 sur B, entre les deux moitiés d'un virement complet).
+describe('Filet du 01/01/2027 — un virement complet au 580 ne se propose pas à un tiers du même montant', () => {
+  it('le crédit tiers n’a aucun candidat, rien ne se propose, aucun lot ne le retient', () => {
+    const ecritDeb = { ...DEBIT, statut: 'rapprochee' as const, compte_bilan: '580000' }
+    const ecritCre = { ...CREDIT, statut: 'rapprochee' as const, compte_bilan: '580000' }
+    const tiers = { ...CREDIT, id: 'cre2', date: '2026-03-13' }
+    const analyse = analyser([ecritDeb, ecritCre, tiers])
+    expect(analyse.candidats.size).toBe(0)
+    expect(virementPropose(analyse, 'cre2')).toBeNull()
+    expect(virementsInternesHorsDesLots(AUCUN, analyse)).toBe(AUCUN)
+  })
+})

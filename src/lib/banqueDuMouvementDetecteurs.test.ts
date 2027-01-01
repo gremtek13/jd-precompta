@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { MouvementBancaire } from './affectationBanque'
+import { ecritureDuMouvement, mouvementsAffectes, mouvementsAffectesDesynchronises, type MouvementBancaire } from './affectationBanque'
 import { banquesDuDossier, modelePourJuger, planPourJuger } from './banqueDuMouvement'
 import { ecritureDuCompteDeBilan, mouvementsSurUnCompteDeBilanDesynchronises } from './compteDeBilan'
 import { COMPTE_VIREMENTS_INTERNES } from './comptes'
@@ -7,7 +7,8 @@ import { ecritureDuPaiementTva, paiementsTvaDesynchronises } from './liquidation
 import { ecritureDuVirementPersonnel, virementsPersonnelsAEcrire } from './virementPersonnel'
 import type { CompteDuReleve, LectureDesComptes } from './importParCompte'
 import { PLAN_DECALE, PLAN_PAR_DEFAUT, type PlanComptable } from './planComptable'
-import type { EcritureBrouillon } from './types'
+import type { Categorie, EcritureBrouillon, VentilationBancaire } from './types'
+import { ecritureDeLaVentilation, mouvementsVentilesDesynchronises } from './ventilationBanque'
 import { NON_VALIDEE } from '../test/ecritures'
 import { modeleDeTest } from '../test/modeles'
 
@@ -93,4 +94,78 @@ describe('les détecteurs jugent au 512 du compte du mouvement', () => {
       expect(c.juger([], { etat: 'sans_objet' })).toHaveLength(1)
     })
   }
+})
+
+describe('Filet du 01/01/2027 — l’affectation et la ventilation jugées au 512 du compte du mouvement', () => {
+  const categorie = (o: Partial<Categorie> & Pick<Categorie, 'id' | 'compte_comptable'>): Categorie => ({
+    dossier_id: null, code: o.id, libelle: o.id, ordre: 10, poste_2035: null, ...o,
+  })
+  const FRAIS = categorie({ id: 'cat-frais', compte_comptable: '627000', poste_2035: 'Frais financiers' })
+  const TELEPHONE = categorie({ id: 'cat-tel', compte_comptable: '626000', poste_2035: 'Frais postaux et de télécommunications' })
+  const CATEGORIES = [FRAIS, TELEPHONE]
+  const part = (o: Partial<VentilationBancaire>): VentilationBancaire => ({
+    id: 'v', dossier_id: 'd1', ligne_bancaire_id: 'l1', categorie_id: null, part_personnelle: false, montant: 0, taux_tva: null,
+    created_at: '2026-03-12T10:00:00Z', ...o,
+  })
+  const AU_512200 = { ...PLAN_PAR_DEFAUT, banque: '512200' }
+  const comptes = (e: readonly EcritureBrouillon[]) => e.map((x) => `${x.compte} ${x.sens} ${x.montant}`).sort()
+
+  // filet-affectation#1 et #2 : des frais de tenue de compte de −8,50 € du 12/03/2026 sur S (512200 depuis le
+  // 01/01/2026), affectés au 627000.
+  const FRAIS_S = mouvement({ id: 'l-s', montant: -8.5, categorie_id: 'cat-frais' })
+  const affecte = () => mouvementsAffectes([FRAIS_S], CATEGORIES, false)
+  const ecriteAffectee = (banque: string) => ecritures(FRAIS_S, [
+    { compte: '627000', sens: 'debit', montant: 8.5 }, { compte: banque, sens: 'credit', montant: 8.5 },
+  ])
+  const jugerAffecte = (e: EcritureBrouillon[], l: LectureDesComptes) =>
+    mouvementsAffectesDesynchronises(e, affecte(), null, PLAN_PAR_DEFAUT, banquesDuDossier(l, PLAN_PAR_DEFAUT))
+
+  it('affectation : l’écriture de la base au 512200 est conforme sous deux comptes, la même au 512000 est à réaffecter', () => {
+    // L'écriture que compose le module est bien celle au 512200 : ce qu'écrit la base.
+    expect(comptes(ecritures(FRAIS_S, ecritureDuMouvement(FRAIS_S, '627000', null, AU_512200)))).toEqual(['512200 credit 8.5', '627000 debit 8.5'])
+    expect(jugerAffecte(ecriteAffectee('512200'), DEUX)).toEqual([])
+    expect(jugerAffecte(ecriteAffectee('512000'), DEUX).map((m) => m.ligne.id)).toEqual(['l-s'])
+    // Drapeau baissé, le jugement d'hier : au rôle.
+    expect(jugerAffecte(ecriteAffectee('512000'), { etat: 'sans_objet' })).toEqual([])
+    expect(jugerAffecte(ecriteAffectee('512200'), { etat: 'sans_objet' }).map((m) => m.ligne.id)).toEqual(['l-s'])
+  })
+
+  it('affectation : une banque qui ne se sait pas (comptes en cours de lecture ou illisibles) ne se juge pas', () => {
+    for (const l of [{ etat: 'en_cours' }, { etat: 'illisible', motif: 'coupée' }] as LectureDesComptes[]) {
+      expect(jugerAffecte([], l)).toEqual([])
+      expect(jugerAffecte(ecriteAffectee('512000'), l)).toEqual([])
+    }
+    // Le témoin : sans écriture, jugé, il est à réaffecter.
+    expect(jugerAffecte([], { etat: 'sans_objet' })).toHaveLength(1)
+    expect(jugerAffecte([], DEUX)).toHaveLength(1)
+  })
+
+  // filet-ventilation#2 : un prélèvement de −120 € du 12/03/2026 sur S, ventilé 84 € au téléphone et 36 € à l'exploitant.
+  const VENTILE_S = mouvement({ montant: -120, ventilee: true })
+  const PARTS = [
+    part({ id: 'v1', categorie_id: 'cat-tel', montant: -84 }),
+    part({ id: 'v2', part_personnelle: true, montant: -36 }),
+  ]
+  const ecriteVentilee = (plan: PlanComptable) => {
+    const attendue = ecritureDeLaVentilation(VENTILE_S, PARTS, CATEGORIES, { ...modeleDeTest('tresorerie'), plan }, false)
+    if (!attendue) throw new Error('ventilation sans écriture')
+    return ecritures(VENTILE_S, attendue)
+  }
+  const jugerVentile = (e: EcritureBrouillon[], l: LectureDesComptes) =>
+    mouvementsVentilesDesynchronises(e, [VENTILE_S], PARTS, CATEGORIES, modeleDeTest('tresorerie'), false, null, banquesDuDossier(l, PLAN_PAR_DEFAUT))
+
+  it('ventilation : l’écriture au 512200 est conforme sous deux comptes, la même au 512000 est à réécrire', () => {
+    expect(comptes(ecriteVentilee(AU_512200))).toEqual(['108000 debit 36', '512200 credit 120', '626000 debit 84'])
+    expect(jugerVentile(ecriteVentilee(AU_512200), DEUX)).toEqual([])
+    expect(jugerVentile(ecriteVentilee(PLAN_PAR_DEFAUT), DEUX).map((l) => l.id)).toEqual(['l1'])
+    expect(jugerVentile(ecriteVentilee(PLAN_PAR_DEFAUT), { etat: 'sans_objet' })).toEqual([])
+    expect(jugerVentile(ecriteVentilee(AU_512200), { etat: 'sans_objet' }).map((l) => l.id)).toEqual(['l1'])
+  })
+
+  it('ventilation : une banque qui ne se sait pas ne se juge pas', () => {
+    for (const l of [{ etat: 'en_cours' }, { etat: 'illisible', motif: 'coupée' }] as LectureDesComptes[]) {
+      expect(jugerVentile([], l)).toEqual([])
+    }
+    expect(jugerVentile([], { etat: 'sans_objet' })).toHaveLength(1)
+  })
 })

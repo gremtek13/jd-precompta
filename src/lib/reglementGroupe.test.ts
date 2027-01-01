@@ -342,3 +342,21 @@ describe('piecesPayeesEnTrop', () => {
     expect(piecesPayeesEnTrop([sansMontant], paiements)).toEqual([])
   })
 })
+
+// filet-ventilation#1 : ce que la caisse a déjà payé d'une pièce compte dans ce qu'il en reste à régler par un règlement groupé.
+describe('Filet du 01/01/2027 — le règlement groupé compte ce que la caisse a payé', () => {
+  const achat = piece({ id: 'ach', tiers: 'Fournisseur', montant_ttc: 100 })
+  const autre = piece({ id: 'p3', montant_ttc: 250 })
+  const payeeEnEspeces = paiementsDesPieces([], [], [], [{ operation_caisse_id: 'oc-1', piece_id: 'ach', date: '2026-02-25', montant: -80 }])
+
+  it('un achat de 100 € payé 80 € en espèces : une part de 100 € dépasse les 20 € qui restent', () => {
+    expect(refusReglementGroupe(mouvement({ montant: -120 }), [{ piece_id: 'ach', montant: -100 }, { piece_id: 'p3', montant: -20 }],
+      [achat, autre], payeeEnEspeces))
+      .toBe(`La part de la pièce « Fournisseur » dépasse ce qu’il en reste à régler (${formatMoney(20)}) : une pièce ne se paie pas deux fois.`)
+  })
+
+  it('le témoin : le solde de 20 € que la caisse laisse passe', () => {
+    expect(refusReglementGroupe(mouvement({ montant: -120 }), [{ piece_id: 'ach', montant: -20 }, { piece_id: 'p3', montant: -100 }],
+      [achat, autre], payeeEnEspeces)).toBeNull()
+  })
+})

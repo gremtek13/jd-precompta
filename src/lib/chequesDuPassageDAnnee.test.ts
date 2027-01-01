@@ -120,3 +120,10 @@ describe('les mots', () => {
     expect(detail).not.toContain('DUPONT')
   })
 })
+
+// filet-virements#2 : l'abréviation plurielle d'une remise de chèques dit un chèque du passage d'année.
+describe('Filet du 01/01/2027 — « REM CHQS » est une remise de chèques', () => {
+  it('une remise « REM CHQS » du 04/01/2027, sans mode posé, est un chèque', () => {
+    expect(estUnCheque(ligne({ libelle: 'REM CHQS 0001234', montant: 240 }))).toBe(true)
+  })
+})
