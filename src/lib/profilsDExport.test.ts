@@ -383,11 +383,11 @@ describe('les justificatifs', () => {
   })
   const numerotation = (lignes: LigneFec[]): NumerotationFec => ({ aNouveaux: [], lignes, champsBnc: 'non_calcules', horsFec: [] })
   const pieces = [
-    { id: 'p1', storage_path: 'd/1-Ordonnance de Mme X.pdf' },
-    { id: 'p2', storage_path: 'd/2.pdf' },
-    { id: 'p3', storage_path: 'd/3.pdf' },
-    { id: 'p4', storage_path: 'd/4.pdf' },
-    { id: 'p5', storage_path: 'autre/5.pdf' },
+    { id: 'p1', storage_path: 'd/1-Ordonnance de Mme X.pdf', lisible_path: null },
+    { id: 'p2', storage_path: 'd/2.pdf', lisible_path: null },
+    { id: 'p3', storage_path: 'd/3.pdf', lisible_path: null },
+    { id: 'p4', storage_path: 'd/4.pdf', lisible_path: null },
+    { id: 'p5', storage_path: 'autre/5.pdf', lisible_path: null },
   ]
 
   it('une pièce une fois, sous sa référence neutre ; ce qui ne se joint pas, dit sans nom de fichier', () => {
@@ -423,6 +423,31 @@ describe('les justificatifs', () => {
     const j = justificatifsDeLExport('d', n, pieces, numeros)
     expect(j.aJoindre.map((x) => x.pieceId)).toEqual(['p4'])
     expect(j.ecartes).toHaveLength(1)
+    expect(j.ecrituresSansJustificatif).toBe(2)
+  })
+
+  // UNE FACTURE REÇUE D'UNE PLATEFORME EN XML (nl-10#1, relecture adverse du 01/01/2027) : son original part au seau en texte brut
+  // (`<dossier>/<horodatage>-<hex>.txt`, lib/receptionPlateforme.ts), sa version lisible en PDF sous `lisible_path`. Le PDF part,
+  // comme la fiche de la pièce et le pack le montrent (`fichierAMontrer`, lib/fichiersPiece.ts) ; un texte sans version lisible se
+  // dit avant le clic, sous un motif vrai.
+  it('une facture reçue en XML part sous sa version lisible en PDF ; sans elle, écartée avant le clic sous un motif vrai (nl-10#1)', () => {
+    const recues = [
+      { id: 'x1', storage_path: 'd/1700000000000-0123456789abcdef0123456789abcdef.txt', lisible_path: 'd/1700000000000-fedcba9876543210fedcba9876543210.pdf' },
+      { id: 'x2', storage_path: 'd/1700000000001-00000000000000000000000000000000.txt', lisible_path: null },
+      { id: 'x3', storage_path: 'd/1700000000002-11111111111111111111111111111111.txt', lisible_path: 'autre/1700000000002-22222222222222222222222222222222.pdf' },
+    ]
+    const n = numerotation([
+      ligne({ ecriture: ecriture({ id: 'a', piece_id: 'x1' }), numero: 1, pieceRef: '20260105-0a1b2c3d' }),
+      ligne({ ecriture: ecriture({ id: 'b', piece_id: 'x2' }), numero: 2, pieceRef: '20260106-aaaaaaaa' }),
+      ligne({ ecriture: ecriture({ id: 'c', piece_id: 'x3' }), numero: 3, pieceRef: '20260107-bbbbbbbb' }),
+    ])
+    const numeros = new Map(['BQ00001', 'BQ00002', 'BQ00003'].map((k, i) => [k, i + 1]))
+    const j = justificatifsDeLExport('d', n, recues, numeros)
+    expect(j.aJoindre).toEqual([{ pieceId: 'x1', reference: '20260105-0a1b2c3d', chemin: 'd/1700000000000-fedcba9876543210fedcba9876543210.pdf' }])
+    expect(j.ecartes).toEqual([
+      'Écriture BQ00002 : son fichier est un texte (une facture électronique reçue d’une plateforme) sans version lisible en PDF, que le profil ne joint pas.',
+      expect.stringMatching(/^Écriture BQ00003 : son chemin de stockage n’est pas dans ce dossier/),
+    ])
     expect(j.ecrituresSansJustificatif).toBe(2)
   })
 

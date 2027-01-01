@@ -1,5 +1,6 @@
 import type { NumerotationFec } from './fec'
 import { cheminDuDossier, MOTIF_CHEMIN_HORS_DU_DOSSIER } from './cheminDuDossier'
+import { fichierAMontrer } from './fichiersPiece'
 import { accorderLeGroupe } from './pluriel'
 
 // L'EXPORT VERS LE LOGICIEL COMPTABLE D'UN EXPERT-COMPTABLE (EXP1, demande du cabinet du 17/11/2026 ; la recherche :
@@ -515,7 +516,20 @@ const REFERENCE_NEUTRE = /^\d{8}-[0-9a-f]{8}$/
 /** Le poids des justificatifs avant sa mesure, ou pendant. */
 export type PoidsInconnu = 'a_mesurer' | 'en_cours'
 
-export interface PieceDesJustificatifs { id: string; storage_path: string }
+/**
+ * Ce que l'export lit d'une pièce. `lisible_path` : la version lisible (un PDF) d'une facture reçue d'une plateforme dont
+ * l'original est un XML, rangé en texte brut (lib/receptionPlateforme.ts) ; nulle pour toute autre pièce. Obligatoire, pour
+ * qu'un appelant ne l'oublie pas : c'est elle qui part (`fichierAMontrer`, lib/fichiersPiece.ts — nl-10#1, 01/01/2027).
+ */
+export interface PieceDesJustificatifs { id: string; storage_path: string; lisible_path: string | null }
+
+/**
+ * Un fichier en texte brut du seau des pièces (`.txt`, ou `.xml` sous une clé d'avant PATIENT-Q2) : l'original XML d'une facture
+ * reçue d'une plateforme, ou le résumé d'une facture reçue de Super PDP — rien que le profil sache joindre (PDF, JPEG, PNG, CSV).
+ */
+function estUnTexte(chemin: string): boolean {
+  return /\.(txt|xml)$/i.test(chemin)
+}
 
 export interface JustificatifAJoindre {
   pieceId: string
@@ -564,16 +578,25 @@ export function justificatifsDeLExport(
       ecartes.push(`Écriture ${numero} : sa référence de pièce n’a pas la forme neutre (date et empreinte), aucun fichier joint.`)
       continue
     }
+    // Le fichier qui part est celui que la fiche de la pièce et le pack montrent : sa version lisible quand elle en a une (une
+    // facture reçue en XML d'une plateforme, son PDF), sinon son original (`fichierAMontrer`). L'original XML, du texte brut, ne
+    // se joint pas : sans version lisible, la pièce s'écarte ici, avant le clic, sous ce qu'elle est (nl-10#1, 01/01/2027 — elle
+    // partait au téléchargement, comptée en poids, puis manquait sous « son type n’est pas un de ceux que l’application accepte »).
+    const { chemin } = fichierAMontrer(piece)
+    if (!piece.lisible_path && estUnTexte(chemin)) {
+      ecartes.push(`Écriture ${numero} : son fichier est un texte (une facture électronique reçue d’une plateforme) sans version lisible en PDF, que le profil ne joint pas.`)
+      continue
+    }
     // Un chemin qu'un client a pu poser hors de ce dossier ne se demande pas aux droits du cabinet (CFCS-Q1) : dit avant le
     // clic, et la fabrication le rejuge (lib/exportVersUnLogicielLecture.ts).
-    if (!cheminDuDossier(piece.storage_path, dossierId)) { ecartes.push(`Écriture ${numero} : ${MOTIF_CHEMIN_HORS_DU_DOSSIER}.`); continue }
+    if (!cheminDuDossier(chemin, dossierId)) { ecartes.push(`Écriture ${numero} : ${MOTIF_CHEMIN_HORS_DU_DOSSIER}.`); continue }
     const autre = references.get(l.pieceRef)
     if (autre !== undefined && autre !== pieceId) {
       ecartes.push(`Écriture ${numero} : une autre pièce porte la même référence (${l.pieceRef}), aucun second fichier joint.`)
       continue
     }
     references.set(l.pieceRef, pieceId)
-    aJoindre.push({ pieceId, reference: l.pieceRef, chemin: piece.storage_path })
+    aJoindre.push({ pieceId, reference: l.pieceRef, chemin })
     jointes.add(pieceId)
     ecrituresJustifiees.add(numero)
   }

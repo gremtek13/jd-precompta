@@ -285,7 +285,7 @@ describe('les justificatifs', () => {
       aNouveaux: [], champsBnc: 'non_calcules', horsFec: [],
       lignes: [ligneFec(1, 'p1', '20260105-0a1b2c3d'), ligneFec(2, 'p2', '20260106-0a1b2c3d')],
     }
-    const pieces = [{ id: 'p1', storage_path: 'd1/a.pdf' }, { id: 'p2', storage_path: 'd1/b.pdf' }]
+    const pieces = [{ id: 'p1', storage_path: 'd1/a.pdf', lisible_path: null }, { id: 'p2', storage_path: 'd1/b.pdf', lisible_path: null }]
     const j = justificatifsDeLExportQuadra('d1', numerotation, pieces, new Map([['AC00001', 1], ['AC00002', 2]]))
     expect(j.aJoindre.map((x) => x.reference)).toEqual(['20260105-0a1b2c3d'])
     expect(j.ecartes).toEqual(['La pièce 20260106-0a1b2c3d a la même empreinte courte que 20260105-0a1b2c3d : un seul fichier « 0a1b2c3d » part, le sien non.'])
