@@ -26,11 +26,14 @@ const faux = vi.hoisted(() => ({
   // Ce que rend l'ajout, et ce qu'il a reçu (relecture adverse du 12/12/2026).
   ajout: { ok: false, message: 'hors sujet ici' } as { ok: true; commentaire: PieceCommentaire } | { ok: false; message: string },
   ajoutsRecus: [] as { texte: string; dejaLus: readonly string[] }[],
+  // Une porte que le test ouvre : l'ajout attend la réponse (un réseau lent).
+  porteAjout: null as Promise<void> | null,
 }))
 
 vi.mock('../lib/commentaires', () => ({
   ajouterCommentaire: async (params: { texte: string; dejaLus: readonly string[] }) => {
     faux.ajoutsRecus.push({ texte: params.texte, dejaLus: params.dejaLus })
+    await faux.porteAjout
     return faux.ajout
   },
   supprimerCommentaire: async (id: string) => {
@@ -69,6 +72,7 @@ beforeEach(() => {
   faux.partis = new Set()
   faux.ajout = { ok: false, message: 'hors sujet ici' }
   faux.ajoutsRecus = []
+  faux.porteAjout = null
   confirme = true
   vi.stubGlobal('confirm', () => confirme)
 })
@@ -224,6 +228,25 @@ describe('FilCommentaires — un envoi sous une coupure', () => {
     expect(faux.ajoutsRecus).toEqual([{ texte: 'Le four', dejaLus: ['c1', 'c2'] }])
     expect(ajoutes).toEqual(['c3'])
     expect(saisie.value).toBe('')
+  })
+
+  // commentaires-notes#2 : le champ restait modifiable pendant l'envoi, et la réponse vidait tout — le complément tapé pendant
+  // l'attente disparaissait sans avoir été enregistré.
+  it('pendant l’envoi, la saisie et le bouton se disent en cours ; un complément n’est jamais effacé sans être parti', async () => {
+    let ouvrir = () => {}
+    faux.porteAjout = new Promise<void>((r) => { ouvrir = r })
+    faux.ajout = { ok: true, commentaire: commentaire({ id: 'c3', texte: 'Le four' }) }
+    const saisie = monter()
+    await act(async () => { screen.getByRole('button', { name: 'Ajouter' }).click() })
+    expect(saisie.disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'Envoi…' }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.change(saisie, { target: { value: 'Le four — acheté chez un fournisseur fictif' } })
+    await act(async () => { ouvrir() })
+    expect(faux.ajoutsRecus.map((a) => a.texte)).toEqual(['Le four'])
+    expect(saisie.disabled).toBe(false)
+    // Ce qui a été tapé pendant l'attente n'est pas parti : la réponse ne l'efface pas.
+    expect(saisie.value).toBe('Le four — acheté chez un fournisseur fictif')
+    expect(screen.getByRole('button', { name: 'Ajouter' })).toBeTruthy()
   })
 
   it('« peut-être envoyée » : la saisie reste, et la phrase se dit', async () => {

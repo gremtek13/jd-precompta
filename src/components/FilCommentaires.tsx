@@ -48,6 +48,9 @@ export default function FilCommentaires(props: ProprietesFil) {
   // Verrou posé avant tout `await` : un double clic écrirait deux fois le même commentaire, et rien
   // ne permettrait ensuite d'en effacer un (pas d'UPDATE, suppression réservée au cabinet).
   const envoiEnCours = useRef(false)
+  // L'envoi dit (commentaires-notes#2) : sans lui, le champ restait modifiable, un complément tapé pendant l'attente s'effaçait à
+  // la réponse sans être parti, et un second clic, arrêté par le verrou, ressemblait à un bouton mort.
+  const [envoiVisible, setEnvoiVisible] = useState(false)
   // Le verrou du retrait (relecture du 12/12/2026) : le retrait lit la ligne retirée (`AUCUNE_LIGNE_RETIREE`), et le second
   // envoi du même rendu, ne la trouvant plus, faisait dire « n'a pas été retiré » d'un commentaire bien parti. L'état
   // `suppressionEnCours`, lui, n'est que visuel : il dit que l'appel est parti, sans quoi un réseau lent ressemble à un
@@ -58,17 +61,21 @@ export default function FilCommentaires(props: ProprietesFil) {
   async function envoyer() {
     if (envoiEnCours.current) return
     envoiEnCours.current = true
+    setEnvoiVisible(true)
+    const envoye = texte
     try {
       // Le fil montré : sous une coupure, la précision qui vient de partir s'y distingue d'une identique écrite avant.
       const resultat = await ajouterCommentaire({
-        dossierId, cible, texte, estCabinet: estCabinet === true, dejaLus: commentaires.map((c) => c.id),
+        dossierId, cible, texte: envoye, estCabinet: estCabinet === true, dejaLus: commentaires.map((c) => c.id),
       })
       if (!resultat.ok) { setErreur(resultat.message); return }
       setErreur(null)
-      setTexte('')
+      // Seul ce qui est parti s'efface : une saisie changée entre-temps reste.
+      setTexte((t) => (t === envoye ? '' : t))
       onAjout(resultat.commentaire)
     } finally {
       envoiEnCours.current = false
+      setEnvoiVisible(false)
     }
   }
 
@@ -129,6 +136,7 @@ export default function FilCommentaires(props: ProprietesFil) {
         placeholder={estCabinet ? PLACEHOLDER_CABINET : PLACEHOLDER_CLIENT}
         maxLength={LONGUEUR_MAX_COMMENTAIRE}
         rows={2}
+        disabled={envoiVisible}
         autoFocus={autoFocus}
         className="fil-commentaires-saisie"
       />
@@ -141,10 +149,10 @@ export default function FilCommentaires(props: ProprietesFil) {
         <button
           type="button"
           className="btn btn-outline btn-sm"
-          disabled={texte.trim().length === 0}
+          disabled={envoiVisible || texte.trim().length === 0}
           onClick={envoyer}
         >
-          Ajouter
+          {envoiVisible ? 'Envoi…' : 'Ajouter'}
         </button>
       </div>
       {erreur && <p className="error-text" style={{ margin: '6px 0 0' }}>{erreur}</p>}
