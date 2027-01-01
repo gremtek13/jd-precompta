@@ -74,6 +74,19 @@ describe('la carte du départ d’un client', () => {
     expect(screen.getByTestId('voie-conservation').textContent).toContain('conservé jusqu’au 31/12/2036')
   })
 
+  it('conservé, tous les paquets téléchargés : la remise ne dit pas la suppression possible (depart-du-client#1)', () => {
+    monter(lue({
+      paquets: [
+        { annee: 2025, empreinte_exercice: 'e2025', telecharge_le: '2027-02-01T10:00:00Z' },
+        { annee: 2026, empreinte_exercice: 'e2026', telecharge_le: '2027-02-01T10:00:00Z' },
+      ],
+      conservation: { jusqu_au: '2036-12-31', dernier_exercice: 2026, posee_le: '2027-02-01T10:00:00Z' },
+    }))
+    const remise = screen.getByTestId('voie-remise').textContent
+    expect(remise).not.toContain('la suppression est possible')
+    expect(remise).toContain('conservé jusqu’au 31/12/2036 : il ne se supprime pas avant')
+  })
+
   it('un accès client : le refus de la pose se dit avant le clic, le bouton fermé', () => {
     monter(lue({ accesClient: 1 }))
     expect(screen.getByText(motsDuRefus('accesClient', 1))).toBeTruthy()
