@@ -146,13 +146,14 @@ describe('« Relever ma plateforme » : les refus de la fonction, au tutoiement'
     for (const n of [1, 2]) {
       const bilan: BilanDeLaReleve = {
         recues: n, sansLisible: n, dejaLa: n, doublons: n, auCabinet: n, autreEntreprise: n, enAttente: n, rejetees: n, ecartees: n,
-        echecs: Array.from({ length: n }, () => 'Facture reçue le 08/01/2027 : refus'), interruption: null, complete: false,
+        // Autant de refus passagers que de refus définitifs : les deux phrases du bilan paraissent, au singulier puis au pluriel.
+        echecs: Array.from({ length: 2 * n }, () => 'Facture reçue le 08/01/2027 : refus'), definitifs: n, interruption: null, complete: false,
         motif: 'la relève s’arrête après un grand nombre de pages : relève de nouveau pour la suite',
       }
       for (const phrase of phrasesDuBilan(bilan)) expect(pourLEspace('client', phrase)).toBe(phrase)
     }
     expect(phrasesDuBilan({ recues: 0, sansLisible: 0, dejaLa: 0, doublons: 0, auCabinet: 0, autreEntreprise: 0,
-      enAttente: 0, rejetees: 0, ecartees: 0, echecs: [], interruption: null, complete: true, motif: null }).map((p) => pourLEspace('client', p)))
+      enAttente: 0, rejetees: 0, ecartees: 0, definitifs: 0, echecs: [], interruption: null, complete: true, motif: null }).map((p) => pourLEspace('client', p)))
       .toEqual(['Ta plateforme n’a aucune facture d’achat à recevoir.'])
   })
 })
