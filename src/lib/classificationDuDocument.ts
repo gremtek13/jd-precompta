@@ -43,9 +43,12 @@ const MARQUEURS_SOLDE = [
 // Cotisations ne porte. Les cotisations sociales et provisionnelles, nommées comme telles, restent un marqueur à elles
 // seules : elles ne s'impriment que sur un document de caisse. Les caisses de retraite des professions libérales de santé
 // (CARPIMKO, CARMF, CARCDSF, CAVP) et la CIPAV y sont toutes : un appel de la CARMF restait une pièce d'achat (relecture adverse
-// du 26/12/2026). Un mot entier pour les sigles courts, qu'un autre mot pourrait contenir.
+// du 26/12/2026). Un mot entier pour les sigles courts, qu'un autre mot pourrait contenir. « APPEL » aussi (relecture adverse
+// du 01/01/2027) : « Rappel : tout retard de paiement… », « appeler le cabinet » faisaient d'une facture qui cite l'URSSAF un appel
+// de cotisation. Le `\b` de JavaScript n'est pas Unicode : « appelé » passe encore, ce qui reste un appel ; devant « É », il ne
+// borne rien, et « échéancier » se cherche comme hier.
 const ORGANISMES_SOCIAUX = /URSSAF|CARPIMKO|\bCARMF\b|\bCARCDSF\b|\bCIPAV\b|\bCAVP\b/
-const APPEL_OU_ECHEANCIER = /APPEL|[EÉ]CH[EÉ]ANCIER/
+const APPEL_OU_ECHEANCIER = /\bAPPELS?\b|[EÉ]CH[EÉ]ANCIER/
 const COTISATIONS_SOCIALES = /COTISATIONS?\s+(SOCIALES?|PROVISIONNELLES?)/
 
 // Relevés d'ACTIVITÉ de l'Assurance Maladie (SNIR, relevé individuel d'activité et de prescriptions,
