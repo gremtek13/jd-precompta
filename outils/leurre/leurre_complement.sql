@@ -5,7 +5,8 @@
 -- la pièce d'une facture reprise, les documents du cabinet et leurs lectures, les modèles de lettre de mission, les
 -- paquets d'archive téléchargés et les conservations, l'inventaire, les provisions, les stocks, l'affectation du résultat et
 -- les écritures libres, puis les véhicules aux frais réels, le journal des exports et les données des déductions du
--- médecin), chacune sous `to_regclass`.
+-- médecin), chacune sous `to_regclass` ; et, sous `to_regclass` aussi, la trace des retraits d'un import de relevé (en
+-- production depuis le 26/12/2026 : le banc ne concluait plus, « 0 sur 3 »).
 \set ON_ERROR_STOP on
 begin;
 set local session_replication_role = replica;
@@ -393,5 +394,27 @@ begin
         from lc where not exists (select 1 from public.deductions_du_medecin x where x.dossier_id = lc.d)$i$;
   end if;
 end $deductions_du_medecin$;
+-- La trace des retraits d'un import de relevé (migration `retrait_d_un_import_de_releve`, IMPORT-COMPTE-Q1 (A), en production
+-- depuis le 26/12/2026) : le remplisseur ne compose pas une ligne que sa contrainte `retraits_d_imports_de_releve_controle`
+-- accepte (le contrôle retiré entier, ou un lot sans contrôle d'un seul import). Une trace par leurre, selon ses CHECK : le
+-- retrait d'un relevé contrôlé de juin 2025, d'un mouvement, son compte celui du leurre (la colonne n'a pas de clé : un
+-- identifiant du leurre sans compte), le libellé du compte et le nom du fichier marqués, les soldes et la somme au montant
+-- du leurre, retiré par son chef ; un essai qui lirait les retraits d'un autre dossier que les siens rendrait le leurre.
+-- Sous `to_regclass`, sa ligne seulement si le leurre n'en a pas.
+do $retraits_d_imports_de_releve$
+begin
+  if to_regclass('public.retraits_d_imports_de_releve') is not null then
+    execute $i$insert into public.retraits_d_imports_de_releve (id, dossier_id, compte_bancaire_id, compte_libelle, source_fichier,
+        periode_debut, periode_fin, solde_initial, solde_final, somme_mouvements, coherent, convention_du_solde, controle_cree_le,
+        lot_importe_le, mouvements, somme_des_mouvements, premier_mouvement, dernier_mouvement, imports, ignores, retire_par,
+        retire_le)
+      select (pfx || '-0000-4000-8000-000000002f' || h || '1')::uuid, lc.d,
+             coalesce((select c.id from public.comptes_bancaires c where c.dossier_id = lc.d order by 1 limit 1),
+                      (pfx || '-0000-4000-8000-000000002e' || h || '1')::uuid),
+             m || ' compte du relevé retiré', m || ' relevé retiré.csv', '2025-06-01', '2025-06-30', montant, montant, 0, true,
+             'matin', '2025-06-17 10:00:00+02', null, 1, montant, '2025-06-17', '2025-06-17', 1, 0, chef, '2025-06-18 10:00:00+02'
+        from lc where not exists (select 1 from public.retraits_d_imports_de_releve r where r.dossier_id = lc.d)$i$;
+  end if;
+end $retraits_d_imports_de_releve$;
 select 'complément', count(*) from dossier_permanent where dossier_id in (select d from lc);
 commit;

@@ -24,6 +24,16 @@
 -- Les verdicts voyagent dans un réglage LOCAL à la transaction (`essai.ni_piece_ni_document_ne_change_de_dossier`) : le fichier
 -- se joue d'un seul appel, ne crée ni table ni fonction, ne contient aucune instruction de suppression, et ne rend rien qui
 -- dépende d'une ligne hors de ses dossiers. Hors de l'outil d'exécution, il se joue en UNE transaction (`psql -1`).
+--
+-- REVU LE 01/01/2027 : L'ANNÉE DE L'ESSAI. Ses pièces et son mouvement étaient datés du 15 janvier de l'année du jour à Paris :
+-- une date À VENIR du 1er au 14 janvier, que la base accepte aujourd'hui parce qu'elle ne contrôle pas la date de ces lignes.
+-- Ils se datent du 15 janvier de l'année qui précède celle du jour à Paris (`annee_de_l_essai`) : une date passée quel que soit
+-- le jour, le 1er janvier compris — la méthode de `caisse.sql` (HISTORIQUE.md, « 01/01/2027 — CINQ ESSAIS SE JOUENT À TOUTE
+-- DATE : L'ANNÉE DE L'ESSAI »), sans année de référence à décaler : aucune date n'y est écrite en dur.
+-- Joué le 01/01/2027 sur une copie de la réplique (352 migrations), au jour réel (01/01/2027) et sous cinq horloges (libfaketime :
+-- 14/01/2027, 10/02/2027, 01/01/2028, 28/02/2029, 15/06/2031) : 16 justes, 0 en faute ; devant une base qui refuserait une date
+-- à venir (une contrainte posée le temps d'un essai, puis annulée), le texte d'avant tombait le 01/01/2027, celui-ci reste juste.
+-- Une mutation mord, au jour réel et sous l'horloge du 10/02/2027 : `garder_dossier_de_depot` qui laisse passer (6 en faute).
 do $essai$
 declare
   chef constant text := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
@@ -38,7 +48,9 @@ declare
   sa constant text := '5ec42000-0000-4000-8000-0000000000a1';
   la constant text := '5ec42000-0000-4000-8000-0000000000e1';
   cabinet uuid := (select cabinet_id from dossiers where id = '001c7ed7-c23b-4590-901e-693489f8af24');
-  date_e constant date := make_date(extract(year from (now() at time zone 'Europe/Paris'))::integer, 1, 15);
+  -- L'année de l'essai (l'en-tête) : celle qui précède le jour à Paris ; ses lignes datées du 15 janvier de cette année-là.
+  annee_de_l_essai constant integer := extract(year from (now() at time zone 'Europe/Paris'))::integer - 1;
+  date_e constant date := make_date(annee_de_l_essai, 1, 15);
   appliquee constant boolean := to_regprocedure('public.garder_dossier_de_depot()') is not null;
   piece_reste constant text := 'Une pièce reste dans le dossier où elle a été déposée : elle ne change pas de dossier.';
   document_reste constant text := 'Un document reste dans le dossier où il a été déposé : il ne change pas de dossier.';

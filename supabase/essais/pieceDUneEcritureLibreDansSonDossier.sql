@@ -21,13 +21,25 @@
 --
 -- Deux dossiers jetables du cabinet du dossier `test` (préfixe `5ec40000-0000-4000-8000`) : DA et DB, en trésorerie ; les pièces
 -- PA et PA2 de DA, PB de DB ; le membre de l'équipe du dossier `test` assigné aux deux le temps de l'essai. L'écriture libre de
--- DA qui cite PA est passée par sa fonction, sous la session du membre, au 15 janvier de l'année en cours (lue à Paris). Chaque
+-- DA qui cite PA est passée par sa fonction, sous la session du membre, au 15 janvier de l'année de l'essai (plus bas). Chaque
 -- étape se joue dans sa sous-transaction et s'y ANNULE (`ANNULATION_ETAPE`) : ce que le membre pose d'abord, puis le geste (du
 -- membre ou du super-administrateur sous la RLS, ou du propriétaire), puis ce qu'on relit ; le jeu s'annule à la fin
 -- (`ANNULATION_ESSAI_GLOBALE`), et « rien n'est resté » le relit. Les verdicts voyagent dans un réglage LOCAL à la transaction
 -- (`essai.piece_d_une_ecriture_libre_dans_son_dossier`) : le fichier se joue d'un seul appel, ne crée ni table ni fonction, ne
 -- contient aucune instruction de suppression, et ne rend rien qui dépende d'une ligne hors de ses dossiers. Hors de l'outil
 -- d'exécution, il se joue en UNE transaction (`psql -1`).
+--
+-- REVU LE 01/01/2027 : L'ANNÉE DE L'ESSAI. Ses pièces et l'écriture libre de DA (numérotée dans l'exercice de sa date) étaient
+-- datées du 15 janvier de l'année du jour à Paris : une date À VENIR du 1er au 14 janvier, que la base accepte aujourd'hui parce
+-- qu'elle ne contrôle pas la date de ces lignes.
+-- Ils se datent du 15 janvier de l'année qui précède celle du jour à Paris (`annee_de_l_essai`) : une date passée quel que soit
+-- le jour, le 1er janvier compris — la méthode de `caisse.sql` (HISTORIQUE.md, « 01/01/2027 — CINQ ESSAIS SE JOUENT À TOUTE
+-- DATE : L'ANNÉE DE L'ESSAI »), sans année de référence à décaler : aucune date n'y est écrite en dur.
+-- Joué le 01/01/2027 sur une copie de la réplique (352 migrations), au jour réel (01/01/2027) et sous cinq horloges (libfaketime :
+-- 14/01/2027, 10/02/2027, 01/01/2028, 28/02/2029, 15/06/2031) : 12 justes, 0 en faute ; devant une base qui refuserait une date
+-- à venir (une contrainte posée le temps d'un essai, puis annulée), le texte d'avant tombait le 01/01/2027, celui-ci reste juste.
+-- Une mutation mord, au jour réel et sous l'horloge du 10/02/2027 : `garder_piece_d_une_ecriture_libre` qui laisse passer (5 en
+-- faute).
 do $essai$
 declare
   chef constant text := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
@@ -39,8 +51,9 @@ declare
   pb constant text := '5ec40000-0000-4000-8000-0000000000b3';
   inconnue constant text := '5ec40000-0000-4000-8000-0000000000ff';
   cabinet uuid := (select cabinet_id from dossiers where id = '001c7ed7-c23b-4590-901e-693489f8af24');
-  annee constant integer := extract(year from (now() at time zone 'Europe/Paris'))::integer;
-  date_e constant date := make_date(extract(year from (now() at time zone 'Europe/Paris'))::integer, 1, 15);
+  -- L'année de l'essai (l'en-tête) : celle qui précède le jour à Paris ; ses lignes datées du 15 janvier de cette année-là.
+  annee_de_l_essai constant integer := extract(year from (now() at time zone 'Europe/Paris'))::integer - 1;
+  date_e constant date := make_date(annee_de_l_essai, 1, 15);
   appliquee constant boolean := to_regprocedure('public.garder_piece_d_une_ecriture_libre()') is not null;
   -- L'écriture libre de DA qui cite une pièce, par sa fonction : deux lignes de bilan équilibrées, sans poste.
   ecrire constant text := $q$select enregistrer_ecriture_libre('{DA}', jsonb_build_object('date', '{DE}', 'avec_extourne', false,
@@ -55,7 +68,7 @@ declare
       piece_citee_id, version, cree_par)
     select e.dossier_id, e.exercice, 99, e.date, e.libelle, e.motif, e.lignes, false, '{CITEE}', 1, e.cree_par
       from ecritures_libres e where e.dossier_id = '{DA}' and e.numero = 1;$q$;
-  citee_par_l_ecriture constant text := 'Cette pièce est citée par l''écriture libre EL' || extract(year from (now() at time zone 'Europe/Paris'))::integer
+  citee_par_l_ecriture constant text := 'Cette pièce est citée par l''écriture libre EL' || annee_de_l_essai
     || '-0001 de son dossier : elle ne change pas de dossier.';
   de_son_dossier constant text := 'La pièce qu''une écriture libre cite est une pièce de son dossier.';
   -- SECU4-Q2 (`ni_piece_ni_document_ne_change_de_dossier`, en production, 263) : la règle du dossier, en base ou non, et ses mots.
@@ -117,7 +130,7 @@ begin
       (6, '2d. l''écriture de DA citée par son numéro : elle cite toujours PA, de DA (le contrôle positif de la pose)',
         replace(ecrire, '{CITEE}', '{PA}'), 'proprio', null,
         $q$(select e.exercice || '-' || e.numero || ' ' || p.dossier_id::text from ecritures_libres e join pieces p on p.id = e.piece_citee_id where e.dossier_id = '{DA}')$q$,
-        'OK', extract(year from (now() at time zone 'Europe/Paris'))::integer || '-1 5ec40000-0000-4000-8000-0000000000d1'),
+        'OK', annee_de_l_essai || '-1 5ec40000-0000-4000-8000-0000000000d1'),
       (7, '3. la fonction refusait déjà la pièce d''un autre dossier, sous ses mots',
         null, 'membre', replace(ecrire, '{CITEE}', '{PB}'),
         null, '22023', 'La pièce citée n’est pas une pièce de ce dossier.'),

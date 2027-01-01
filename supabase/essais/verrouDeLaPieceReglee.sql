@@ -35,6 +35,17 @@
 -- ÉTENDU LE 25/12/2026 (PATIENT-SQL-Q1 (A), la n° 140 `refus_sans_tiers`, préparée, en production depuis le 29/12/2026, 343) : sous elle — son nom dans le corps
 -- de `regler_pieces_par_mouvement` —, l'étape 1c attend l'empreinte de son corps (qui garde le verrou de la n° 57), et l'étape 3c la
 -- pièce nommée par sa date et son montant (« du 15/01/AAAA (10,00 €) »), jamais par son fichier ; sans elle, comme hier.
+--
+-- REVU LE 01/01/2027 : L'ANNÉE DE L'ESSAI. Ses pièces et ses mouvements étaient datés du 15 janvier de l'année du jour à Paris :
+-- une date À VENIR du 1er au 14 janvier, que la base accepte aujourd'hui parce qu'elle ne contrôle pas la date de ces lignes.
+-- Ils se datent du 15 janvier de l'année qui précède celle du jour à Paris (`annee_de_l_essai`) : une date passée quel que soit
+-- le jour, le 1er janvier compris — la méthode de `caisse.sql` (HISTORIQUE.md, « 01/01/2027 — CINQ ESSAIS SE JOUENT À TOUTE
+-- DATE : L'ANNÉE DE L'ESSAI »), sans année de référence à décaler : aucune date n'y est écrite en dur.
+-- Joué le 01/01/2027 sur une copie de la réplique (352 migrations), au jour réel (01/01/2027) et sous cinq horloges (libfaketime :
+-- 14/01/2027, 10/02/2027, 01/01/2028, 28/02/2029, 15/06/2031) : 24 justes, 0 en faute ; devant une base qui refuserait une date
+-- à venir (une contrainte posée le temps d'un essai, puis annulée), le texte d'avant tombait le 01/01/2027, celui-ci reste juste.
+-- Deux mutations mordent : au jour réel, `verrouiller_la_piece_reglee` qui ne verrouille plus rien (1 en faute, l'empreinte de son
+-- corps) ; au jour réel et sous l'horloge du 10/02/2027, `garder_type_d_une_piece_reglee` qui laisse passer (6 en faute).
 do $essai$
 declare
   chef constant text := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
@@ -60,7 +71,9 @@ declare
   lz constant text := '7e9e5600-0000-4000-8000-0000000000e7';
   ly constant text := '7e9e5600-0000-4000-8000-0000000000e8';
   cabinet uuid := (select cabinet_id from dossiers where id = '001c7ed7-c23b-4590-901e-693489f8af24');
-  date_e constant date := make_date(extract(year from (now() at time zone 'Europe/Paris'))::integer, 1, 15);
+  -- L'année de l'essai (l'en-tête) : celle qui précède le jour à Paris ; ses lignes datées du 15 janvier de cette année-là.
+  annee_de_l_essai constant integer := extract(year from (now() at time zone 'Europe/Paris'))::integer - 1;
+  date_e constant date := make_date(annee_de_l_essai, 1, 15);
   appliquee constant boolean := to_regprocedure('public.verrouiller_la_piece_reglee()') is not null;
   -- La préparée n° 140 (`refus_sans_tiers`) en base : le virement groupé, au corps qui garde ce verrou, nomme la pièce sans son fichier.
   sans_tiers constant boolean := exists (select 1 from pg_proc p where p.oid = to_regprocedure('public.regler_pieces_par_mouvement(uuid, jsonb)')
