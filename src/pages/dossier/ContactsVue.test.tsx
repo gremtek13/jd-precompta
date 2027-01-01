@@ -1432,6 +1432,12 @@ describe('Clients — un geste parti sans réponse (connexion coupée)', () => {
 describe('Clients — une création dont la réponse se perd', () => {
   const COUPURE = 'TypeError: Load failed'
   const nomsNeufs = () => faux.contacts.filter((c) => c.nom === 'Client neuf')
+  const modifier = async (nom: string) => fireEvent.click(within(await ligneDe(nom)).getByRole('button', { name: 'Modifier' }))
+  const changerC3Ailleurs = () => {
+    faux.contacts = faux.contacts.map((c) => c.id === 'c3'
+      ? { ...c, nom: 'Association Fictive renommée', delai_paiement_jours: 15, modifie_par: 'u-client', modifie_le: '2027-11-19T08:00:00Z' }
+      : c)
+  }
 
   it.each(['cabinet', 'client'] as const)('%s : écrit puis coupé, la liste relue montre le client — la fenêtre se ferme, la saisie ne se refait pas', async (espace) => {
     await monter(espace)
@@ -1487,6 +1493,40 @@ describe('Clients — une création dont la réponse se perd', () => {
     expect(screen.queryByRole('button', { name: /Nouveau client/ })).toBeNull()
     expect(nomsNeufs()).toHaveLength(1)
     expect(faux.rpcs.filter((r) => r.nom === 'enregistrer_contact')).toHaveLength(1)
+  })
+
+  // contacts#2 (relecture adverse du 01/01/2027) : une modification écrite, puis coupée. La fenêtre restait sur la fiche lue AVANT, et
+  // le second « Enregistrer » partait sous une version périmée : « Ce client a changé depuis sa lecture », sur sa propre écriture.
+  it.each(['cabinet', 'client'] as const)('contacts#2, %s : une modification écrite puis coupée — la fenêtre se ferme, rien ne se refait', async (espace) => {
+    faux.versionLue = true
+    await monter(espace)
+    await modifier('Association Fictive')
+    saisir('Délai de paiement (jours, de 0 à 60)', '45')
+    faux.refus.enregistrer_contact = COUPURE
+    faux.ecritAvantDeRefuser = true
+    fireEvent.click(bouton('Enregistrer'))
+    expect(await screen.findByText(/la liste relue montre le client : il est enregistré\./)).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByText(phraseDeLaFicheRelue('contact', espace))).toBeNull()
+    expect(faux.contacts.find((c) => c.id === 'c3')).toMatchObject({ delai_paiement_jours: 45 })
+    expect(faux.rpcs.filter((r) => r.nom === 'enregistrer_contact')).toHaveLength(1)
+  })
+
+  it('contacts#2 : coupée, la fiche changée ailleurs entre-temps — la fenêtre repart de la fiche relue, le second « Enregistrer » passe', async () => {
+    faux.versionLue = true
+    await monter('cabinet')
+    await modifier('Association Fictive')
+    saisir('Délai de paiement (jours, de 0 à 60)', '45')
+    changerC3Ailleurs()
+    faux.refus.enregistrer_contact = COUPURE
+    fireEvent.click(bouton('Enregistrer'))
+    await vi.waitFor(() => expect(champ(LIBELLE_NOM_CONTACT).value).toBe('Association Fictive renommée'))
+    expect(screen.queryByText(phraseDeLaFicheRelue('contact', 'cabinet'))).toBeNull()
+    delete faux.refus.enregistrer_contact
+    saisir('Délai de paiement (jours, de 0 à 60)', '45')
+    fireEvent.click(bouton('Enregistrer'))
+    expect(await screen.findByText('Client « Association Fictive renommée » enregistré.')).toBeTruthy()
+    expect(faux.rpcs.filter((r) => r.nom === 'enregistrer_contact')[1].params.p_contact).toMatchObject({ version_lue: '2027-11-19T08:00:00Z' })
   })
 
   it('un client MODIFIÉ dont la réponse se perd garde la phrase d\u2019hier : il n\u2019a rien de neuf à trancher, la fenêtre reste', async () => {

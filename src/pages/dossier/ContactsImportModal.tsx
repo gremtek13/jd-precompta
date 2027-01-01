@@ -37,6 +37,8 @@ interface Props {
   occupe: boolean
   erreur: string | null
   onImporter: (lignes: ContactEnvoye[]) => void
+  // Un autre fichier choisi : le refus d'un import précédent, qui citait les lignes de l'ancien fichier, s'efface (contacts-import#1).
+  onFichierChoisi: () => void
   onClose: () => void
 }
 
@@ -65,7 +67,7 @@ const MAX_DIT = new Intl.NumberFormat('fr-FR').format(LIGNES_PAR_IMPORT_MAX)
 // mot s'y couperait dès que la sélection voisine est large.
 const MOT_ENTIER = 'texte-du-fichier'
 
-export default function ContactsImportModal({ dossierId, espace, articleExoneration, contacts, occupe, erreur, onImporter, onClose }: Props) {
+export default function ContactsImportModal({ dossierId, espace, articleExoneration, contacts, occupe, erreur, onImporter, onFichierChoisi, onClose }: Props) {
   const client = espace === 'client'
   const dire = (texte: string) => pourLEspace(espace, texte)
   const [fichier, setFichier] = useState<FichierLu | null>(null)
@@ -87,6 +89,7 @@ export default function ContactsImportModal({ dossierId, espace, articleExonerat
     // Remis à vide pour qu'on puisse reprendre le MÊME fichier corrigé.
     e.target.value = ''
     const jeton = ++dernierChoix.current
+    onFichierChoisi()
     setFichier(null)
     setCorrespondance(null)
     if (!f) return

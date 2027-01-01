@@ -929,6 +929,22 @@ describe('Articles — un geste parti sans réponse (connexion coupée)', () => 
 // partie, elle ne tranche rien et rien ne se refait.
 describe('Articles — une création dont la réponse se perd', () => {
   const COUPURE = 'TypeError: Load failed'
+  // contacts#2 (relecture adverse du 01/01/2027), la même règle que les clients : une modification écrite puis coupée ne laisse pas la
+  // fenêtre sur l'article lu avant, qu'un second « Enregistrer » enverrait sous une version périmée.
+  it.each(['cabinet', 'client'] as const)('contacts#2, %s : une modification écrite puis coupée — la fenêtre se ferme, rien ne se refait', async (espace) => {
+    faux.versionLue = true
+    await monter(espace)
+    fireEvent.click(within(await ligneDe('Forfait mensuel')).getByRole('button', { name: 'Modifier' }))
+    fireEvent.change(screen.getByLabelText('Prix hors taxes (€)'), { target: { value: '1500' } })
+    faux.refus.enregistrer_article = COUPURE
+    faux.ecritAvantDeRefuser = true
+    fireEvent.click(bouton('Enregistrer'))
+    expect(await screen.findByText(/la liste relue montre l’article : il est enregistré\./)).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByText(phraseDeLaFicheRelue('article', espace))).toBeNull()
+    expect(faux.rpcs.filter((r) => r.nom === 'enregistrer_article')).toHaveLength(1)
+  })
+
   function remplirSansReference(espace: 'cabinet' | 'client') {
     fireEvent.change(champ(espace === 'client' ? LIBELLE_DESIGNATION_ARTICLE_CLIENT : LIBELLE_DESIGNATION_ARTICLE), { target: { value: 'Article neuf' } })
     fireEvent.change(champ('Prix hors taxes (€)'), { target: { value: '12,50' } })

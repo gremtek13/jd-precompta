@@ -21,7 +21,8 @@ import {
 } from '../../lib/contactsEcriture'
 import {
   libelleTypeContact, champsDeRechercheContact, confirmationDeLEffacement, contactsAffichables, contactsAffiches, delaiAffiche,
-  gestesDuContact, identifiantAffiche, infoDesSoins, mentionContactParLeClient, refusDeLaSaisieContact, signalementDesSoins,
+  gestesDuContact, identifiantAffiche, infoDesSoins, mentionContactParLeClient, refusDeLaSaisieContact, saisieInitialeContact,
+  signalementDesSoins,
 } from '../../lib/contactsVue'
 import type { ArticleExoneration, Contact } from '../../lib/types'
 import { DEVIS_CITENT_UN_CONTACT } from '../../lib/devis'
@@ -234,9 +235,30 @@ export default function ContactsVue(props: Props) {
       return contactNomme(ecrit) ? `Client « ${nomDansUnRefus(ecrit.nom)} » enregistré.` : 'Client enregistré.'
     }, contact === null
       ? creationCoupee('client', new Set(contacts.map((c) => c.id)), 1, (c) => (c.nom ?? '').trim() === nom, () => setFenetre(null))
-      : undefined,
+      : (relue) => modificationCoupee(relue, contact, saisie),
     contact === null ? undefined : (e, relue) => rouvrirSurLeClientRelu(e, relue, contact.id))
     if (ouvert) setFenetre(null)
+  }
+
+  // UNE MODIFICATION DONT LA RÉPONSE SE PERD (contacts#2, relecture adverse du 01/01/2027) : la base a pu l'écrire. La fenêtre restait
+  // sur la fiche lue AVANT, et un second « Enregistrer » partait sous une version périmée : la base le refusait comme si quelqu'un
+  // d'autre avait changé la fiche. La liste relue en entier tranche : la fiche porte la saisie envoyée, la fenêtre se ferme ; elle a
+  // changé autrement, la fenêtre repart de la fiche relue ; inchangée, elle reste ; partie, elle se ferme. Non tranchée, rien ne change.
+  function modificationCoupee(relue: LectureDesContacts | null, contact: ContactNomme, saisie: SaisieContact) {
+    if (relue == null || !relue.complete) return
+    const relu = relue.lignes.find((c) => c.id === contact.id) ?? null
+    if (relu == null || !contactNomme(relu) || relu.retire_le != null || relu.efface_le != null) {
+      setFenetre(null)
+      return
+    }
+    if (relu.modifie_le === contact.modifie_le) return
+    if (JSON.stringify(saisieQuiPart(saisieInitialeContact(relu))) === JSON.stringify(saisieQuiPart(saisie))) {
+      setErreur(null)
+      setMessage(phraseDeLaCreationCoupee('faite', 'client', espace))
+      setFenetre(null)
+      return
+    }
+    setFenetre({ contact: relu })
   }
 
   // VERSART-Q1 (derrière `VERSION_LUE_DES_FICHES_PREVUE`) : la base a refusé un client changé depuis sa lecture — sinon
@@ -614,6 +636,7 @@ export default function ContactsVue(props: Props) {
           occupe={occupe}
           erreur={erreur}
           onImporter={importer}
+          onFichierChoisi={() => { setErreur(null); setMessage(null) }}
           onClose={() => setImportOuvert(false)}
         />
       )}

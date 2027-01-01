@@ -12,7 +12,7 @@ import { lireLesArticles, type LectureDesArticles } from '../../lib/articlesLect
 import { enregistrerArticle, reprendreArticle, retirerArticle } from '../../lib/articlesEcriture'
 import {
   articlesAffiches, champsDeRechercheArticle, gestesDeLArticle, mentionParLeClient, refusDeLaSaisie,
-  saisieEnvoyee, type SaisieArticle,
+  saisieEnvoyee, saisieInitiale, type SaisieArticle,
 } from '../../lib/articlesVue'
 import type { Article } from '../../lib/types'
 import ArticleSaisieModal from './ArticleSaisieModal'
@@ -197,9 +197,30 @@ export default function ArticlesVue(props: Props) {
         new Set(articles.map((a) => a.id)),
         (a) => a.designation.trim() === designation && (a.reference === null ? null : a.reference.trim()) === reference,
       )
-      : undefined,
+      : (relue) => modificationCoupee(relue, article, envoyee),
     article === null ? undefined : (e, relue) => rouvrirSurLArticleRelu(e, relue, article.id))
     if (ouvert) setFenetre(null)
+  }
+
+  // UNE MODIFICATION DONT LA RÉPONSE SE PERD (contacts#2, relecture adverse du 01/01/2027, la même règle que les clients) : la base a pu
+  // l'écrire, et la fenêtre restée sur l'article lu AVANT enverrait une version périmée, refusée comme un changement venu d'ailleurs.
+  // La liste relue en entier tranche : l'article porte la saisie envoyée, la fenêtre se ferme ; il a changé autrement, la fenêtre repart
+  // de l'article relu ; inchangé, elle reste ; retiré ou parti, elle se ferme. Non tranchée, rien ne change.
+  function modificationCoupee(relue: LectureDesArticles | null, article: Article, envoyee: ReturnType<typeof saisieEnvoyee>) {
+    if (relue == null || !relue.complete) return
+    const relu = relue.lignes.find((a) => a.id === article.id) ?? null
+    if (relu == null || relu.retire_le != null) {
+      setFenetre(null)
+      return
+    }
+    if (relu.modifie_le === article.modifie_le) return
+    if (JSON.stringify(saisieEnvoyee(saisieInitiale(relu))) === JSON.stringify(envoyee)) {
+      setErreur(null)
+      setMessage(phraseDeLaCreationCoupee('faite', 'article', espace))
+      setFenetre(null)
+      return
+    }
+    setFenetre({ article: relu })
   }
 
   // VERSART-Q1 : la base a refusé un article changé depuis sa lecture. La fenêtre se rouvre sur l'article relu, s'il est dans une

@@ -480,6 +480,20 @@ describe('Importer des clients — l’import', () => {
     expect(screen.queryByText(/importés\./)).toBeNull()
   })
 
+  // contacts-import#1 (relecture adverse du 01/01/2027) : le refus citait la ligne d'un fichier qui n'était plus celui qu'on regardait,
+  // sous un aperçu « Prêt » du fichier neuf, jusqu'au prochain clic sur « Importer ».
+  it('le refus de la base s’efface quand on choisit un autre fichier : « Prêt » seul à l’écran', async () => {
+    await pret()
+    faux.refus.importer_contacts = 'Ligne 2 : Le SIRET « 12345678200010 » est déjà celui du contact « Arrivé entre-temps » : un établissement ne se range qu\'une fois par dossier.'
+    fireEvent.click(bouton('Importer 2 clients'))
+    expect(await within(fenetre()).findByText(faux.refus.importer_contacts)).toBeTruthy()
+    await deposer(fichier(utf8('Nom;Adresse;SIREN;SIRET;E-mail;Délai\nClient Trois;3 rue Fictive;;;;\n')))
+    fireEvent.change(within(fenetre()).getByLabelText(/^Aucune colonne ne donne le type/), { target: { value: 'assujetti' } })
+    expect(within(fenetre()).getByRole('status').textContent).toMatch(/^Prêt : 1 client s’ajoutera/)
+    expect(within(fenetre()).queryByRole('alert')).toBeNull()
+    expect(screen.queryByText(faux.refus.importer_contacts)).toBeNull()
+  })
+
   // Une connexion coupée (12/12/2026) : « TypeError: Load failed » recopié tel quel, alors que l'import, tout ou rien, a pu se faire.
   // 13/12/2026 : la liste relue en entier TRANCHE (`lib/creationCoupee.ts`), sinon un second clic importait le fichier une seconde fois.
   it('un import parti sans réponse et sans avoir écrit : la liste relue ne montre rien, la fenêtre reste, le fichier se renvoie ; jamais le message du navigateur', async () => {
