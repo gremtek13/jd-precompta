@@ -13,7 +13,7 @@ import type { Annexe2035ESaisie } from '../../lib/saisies2035E'
 // (la part des loyers qui se déduit, le cadre des mono-établissements) vit dans `saisies_2035e`, saisi par Saisies2035ECard
 // derrière `SAISIES_2035E_EXPORTEES` (levé le 13/11/2026) ; drapeau baissé, `saisie` est nul et la carte dit ce qu'elle suppose.
 // Une ligne « à saisir » ici l'est aussi sur le PDF, dans sa case (gabarit2035E.ts).
-export default function Annexe2035ECard({ annexe, saisie, lectureIncomplete }: {
+export default function Annexe2035ECard({ annexe, saisie, lectureIncomplete, saisiesNonLues }: {
   annexe: Annexe2035E
   // La saisie du cabinet pour l'exercice (lib/saisies2035E.ts, derrière `SAISIES_2035E_EXPORTEES`) : ses lignes, `null`
   // pour « à saisir », et le cadre des mono-établissements. Nul : aucune saisie n'existe, l'annexe suppose et le dit.
@@ -21,14 +21,29 @@ export default function Annexe2035ECard({ annexe, saisie, lectureIncomplete }: {
   // Non nul quand l'annexe se calcule depuis une lecture partielle d'une des entrées de la 2035 (jamais pour un exercice
   // validé, tiré de ce que la base garde) : le motif.
   lectureIncomplete: string | null
+  // Non nul quand le drapeau des saisies est levé et que celles de l'exercice ne sont pas lues en entier — pas encore revenues,
+  // ou en partie (`motifDesSaisies2035E`) : le motif. `saisie` est alors nul sans que rien ne soit supposé : ni une ligne laissée
+  // à zéro, ni un total, ni le cadre ne se disent (annexe-2035e#3, relecture du 01/01/2027 : la carte raisonnait comme le drapeau
+  // baissé, et donnait un JU tiré de zéros quand le cabinet avait saisi ses loyers).
+  saisiesNonLues: string | null
 }) {
   // Un montant ne se coupe pas en fin de ligne — sur téléphone, « 168 300 » restait au bout d'une ligne et « € » passait
   // à la suivante : espaces fines insécables entre les milliers, insécable avant l'euro, comme `formatMoney`, mais à
   // l'euro, comme le formulaire.
   const euros = (n: number) => `${formaterMontant(n).replace(/ /g, '\u202f')}\u00a0€`
   const ligne = (code: string) => annexe.lignes.get(code) ?? 0
-  // Comme le tableau de la 2035 : les lignes qui portent un montant, et les totaux, toujours.
-  const valeur = (code: string): number | null => saisie ? saisie.lignes.get(code) ?? 0 : ligne(code)
+  // Comme le tableau de la 2035 : les lignes qui portent un montant, et les totaux, toujours. Avec la saisie, une ligne qu'elle
+  // laisse « à saisir » vaut `null`, et le reste comme le PDF (annexe-2035e#1, relecture du 01/01/2027 : un `?? 0` changeait ce
+  // `null` en zéro, et la carte disait « 0 € » là où le PDF porte « à saisir ») ; seule une ligne absente de la carte vaut zéro.
+  const valeur = (code: string): number | null => {
+    if (!saisie) return ligne(code)
+    const v = saisie.lignes.get(code)
+    return v === undefined ? 0 : v
+  }
+  // Les totaux tirés de la saisie : inconnus tant qu'une ligne dont ils dépendent reste à saisir, ou que la saisie n'est pas lue —
+  // ni le plafonnement ni le JU d'un dépôt ne se disent alors sur des zéros supposés.
+  const nonLue = saisiesNonLues !== null && saisie === null
+  const totauxConnus = !nonLue && valeur('EX') !== null && valeur('JU') !== null
   const visibles = LIGNES_2035E.filter((l) => l.calculee || (saisie !== null && l.saisieCabinet) || ligne(l.code) !== 0)
   const cadre = cadreMonoEtablissement(annexe)
   // SUR UNE LECTURE PARTIELLE, L'OBLIGATION NE SE JUGE PAS, dans un sens comme dans l'autre : une recette non lue
@@ -94,7 +109,8 @@ export default function Annexe2035ECard({ annexe, saisie, lectureIncomplete }: {
                       </span>
                     </td>
                     <td data-libelle="Montant" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
-                      {valeur(l.code) === null ? <span className="muted">à saisir</span> : euros(valeur(l.code) ?? 0)}
+                      {nonLue && l.calculee ? <span className="muted">—</span>
+                        : valeur(l.code) === null ? <span className="muted">à saisir</span> : euros(valeur(l.code) ?? 0)}
                     </td>
                   </tr>
                 ))}
@@ -108,7 +124,13 @@ export default function Annexe2035ECard({ annexe, saisie, lectureIncomplete }: {
                 tant que le cabinet ne les a pas portés.
               </li>
             )}
-            {saisie === null && <li>
+            {nonLue && (
+              <li>
+                Les saisies de l’annexe 2035-E ne sont pas lues en entier ({saisiesNonLues}) : les lignes que le cabinet saisit, les
+                totaux qui en dépendent et le cadre des mono-établissements ne se disent pas tant qu’elles ne le sont pas.
+              </li>
+            )}
+            {saisie === null && !nonLue && <li>
               Loyers et locations non déduits : {euros(annexe.loyersNonDeduits)} (BF + BG − BW). Le loyer d’un bien pris en
               location pour plus de six mois, en crédit-bail ou en location-gérance ne se déduit pas de la valeur ajoutée — le
               cas du cabinet sous bail. Une location de six mois au plus se déduit en EM : à porter à la main tant que
@@ -127,7 +149,7 @@ export default function Annexe2035ECard({ annexe, saisie, lectureIncomplete }: {
                 déplacement, que la notice exclut de la valeur ajoutée.
               </li>
             )}
-            {annexe.plafonnee && (
+            {annexe.plafonnee && totauxConnus && (
               <li>
                 Valeur ajoutée plafonnée : {euros(ligne('EX'))} dépassent {euros(annexe.plafond)}, la part du chiffre
                 d’affaires au-delà de laquelle elle ne s’impose pas — JU porte le plafond.
@@ -140,13 +162,14 @@ export default function Annexe2035ECard({ annexe, saisie, lectureIncomplete }: {
                   : `Cadre réservé aux mono-établissements : coché, AJ = ${euros(saisie.cadre.chiffreDeReference)}, BK = ${saisie.cadre.effectif === null ? 'à saisir' : saisie.cadre.effectif}, la période du ${formatDate(saisie.cadre.du)} au ${formatDate(saisie.cadre.au)} ; la 1330-CVAE n’est pas à déposer sous les neuf conditions ci-dessous, toutes remplies. Le PDF remplit la période sur l’année civile, ou du début d’activité de l’onglet Cotisations au 31 décembre quand il tombe dans l’année (48Q6-Q1) : pour une activité cessée en cours d’année, ou commencée sans début saisi, y corriger la période et porter la date de cessation (MA) à la main.`}
               </li>
             )}
-            {(saisie === null || saisie.cadre.etat === 'a_dire') && <li>
+            {((saisie === null && !nonLue) || saisie?.cadre.etat === 'a_dire') && <li>
               Cadre réservé aux mono-établissements, non rempli : l’application ne sait pas si le dossier n’a qu’un
               établissement au sens de la CFE, ni combien de salariés il emploie. S’il n’en a qu’un, sans salarié travaillant
               plus de trois mois hors de l’entreprise, cocher AH et porter AJ = {euros(cadre.chiffreDeReference)}, BK =
               l’effectif salarié, la période du {formatDate(cadre.du)} au {formatDate(cadre.au)} : la déclaration 1330-CVAE
-              n’est alors pas à déposer sous les neuf conditions ci-dessous, toutes remplies. Sinon, la déposer avec
-              JU = {euros(ligne('JU'))}.
+              n’est alors pas à déposer sous les neuf conditions ci-dessous, toutes remplies. {totauxConnus
+                ? <>Sinon, la déposer avec JU = {euros(ligne('JU'))}.</>
+                : 'Sinon, la déposer avec JU, à saisir tant que les lignes dont il dépend ne le sont pas.'}
             </li>}
             {/* NOT-155 (comparaison n° 8) : les neuf conditions cumulatives de la dispense (notice 2035, « Mesures de
                 simplifications » ; lib/dispenseDeLa1330Cvae.ts). Le cadre ci-dessus n'en nomme que deux : sa phrase renvoie à ces neuf,
@@ -157,7 +180,7 @@ export default function Annexe2035ECard({ annexe, saisie, lectureIncomplete }: {
                 ? `Aucune CVAE à payer : sous ${euros(SEUIL_CVAE_A_PAYER)} de chiffre d’affaires, son taux est nul — la déclaration reste due.`
                 : `Chiffre d’affaires supérieur à ${euros(SEUIL_CVAE_A_PAYER)} : une CVAE peut être due, à liquider sur la déclaration 1329-DEF.`}
             </li>
-            {saisie === null && <li>
+            {saisie === null && !nonLue && <li>
               Lignes laissées à zéro, faute de saisie : plus-values et moins-values de cession d’une activité normale et
               courante (EN, EV), variation de stock (EK), taxes sur le chiffre d’affaires (ER), amortissements de biens
               donnés en location (EU). Une sage-femme ou un garde-malade (hors maternité, maison de repos ou de soins) est

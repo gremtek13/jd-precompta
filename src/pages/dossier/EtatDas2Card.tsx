@@ -1,9 +1,9 @@
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { EnTeteTriable, SelecteurDeTri } from '../../components/EnTeteTriable'
 import {
-  ETAT_DAS2_OFFERT, PHRASE_A_SAISIR, PHRASE_DE_L_ETAT, PHRASE_DU_MEME_BENEFICIAIRE, etatDas2EnCsv, pairesPeutEtreLeMeme,
-  phraseDesPiecesAValiderDas2, phraseDuMemeBeneficiaire, phraseDuMillesime, phrasesDuTotalDas2, phraseSansSeuil,
-  type BeneficiaireDas2, type EtatDas2, type PieceDas2,
+  ETAT_DAS2_OFFERT, PHRASE_A_SAISIR, PHRASE_DE_L_ETAT, PHRASE_DU_MEME_BENEFICIAIRE, etatDas2EnCsv, origineDeLaSommeSansPiece,
+  pairesPeutEtreLeMeme, phraseDesPiecesAValiderDas2, phraseDuMemeBeneficiaire, phraseDuMillesime, phrasesDuTotalDas2, phraseSansSeuil,
+  type BeneficiaireDas2, type EtatDas2, type PieceDas2, type SommeSansPieceDas2,
 } from '../../lib/etatDas2'
 import { telechargerTexte } from '../../lib/fec'
 import { formatDate, formatMoney } from '../../lib/format'
@@ -13,8 +13,9 @@ import { trierLignes, type ColonneTriable } from '../../lib/triDesTableaux'
 import { useTriDuTableau } from '../../lib/useTriDuTableau'
 
 // L'ÉTAT PRÉPARATOIRE DE LA DAS2 (lib/etatDas2.ts), une section de Clôture sous la 2035 de l'exercice : rien n'y écrit, rien
-// n'y lit — l'onglet a déjà lu, en entier, les pièces, les catégories et les paiements que l'état reçoit. Une lecture partielle
-// ne rend aucun état ; le tri ordonne l'affichage, jamais l'export, qui porte l'état entier.
+// n'y lit — l'onglet a déjà lu, en entier, les pièces, les catégories, les paiements, le relevé et les écritures libres que
+// l'état reçoit. Une lecture partielle ne rend aucun état ; le tri ordonne l'affichage, jamais l'export, qui porte l'état entier.
+// « Rien à déclarer » ne se dit que sans aucune somme sous ces postes, celles que la 2035 compte sans pièce comprises (das2#1).
 
 type Ligne = BeneficiaireDas2 & { statut: 'À déclarer' | 'Pour mémoire' }
 
@@ -63,7 +64,7 @@ function EtatCalcule({ etat, tri, trierPar, choisirTri }: {
     ...etat.pourMemoire.map((b) => ({ ...b, statut: 'Pour mémoire' as const })),
   ]
   const triees = trierLignes(lignes, COLONNES, tri)
-  const rien = lignes.length === 0 && etat.sansBeneficiaire.length === 0
+  const rien = lignes.length === 0 && etat.sansBeneficiaire.length === 0 && etat.horsDesPieces.length === 0
   const memes = pairesPeutEtreLeMeme(etat)
   const totaux = phrasesDuTotalDas2(etat)
   return (
@@ -73,7 +74,7 @@ function EtatCalcule({ etat, tri, trierPar, choisirTri }: {
       <p className="muted">{PHRASE_DE_LA_DAS2_DE_CESSATION}</p>
       {rien ? (
         <p>Aucune somme versée en {etat.annee} sous les catégories des honoraires rétrocédés et des honoraires ne constituant pas
-          des rétrocessions : rien à déclarer d’après les pièces validées.</p>
+          des rétrocessions : rien à déclarer d’après les pièces validées, le relevé et les écritures libres.</p>
       ) : (
         <>
           <p>
@@ -137,6 +138,7 @@ function EtatCalcule({ etat, tri, trierPar, choisirTri }: {
         </>
       )}
       <ListeAPart titre="Payées sans bénéficiaire lu — à compléter, comptées à part" pieces={etat.sansBeneficiaire} avecMontant />
+      <SommesSansPiece sommes={etat.horsDesPieces} />
       <ListeAPart titre="Une part que rien ne paie : pas une somme versée, non comptée" pieces={etat.sansPaiementConnu} />
       <ListeAPart titre="Payées sans montant TTC : rien n’en est compté" pieces={etat.sansMontant} />
       {!rien && (
@@ -148,6 +150,29 @@ function EtatCalcule({ etat, tri, trierPar, choisirTri }: {
         </div>
       )}
     </>
+  )
+}
+
+// das2#1 : ce que la 2035 compte sous ces postes sans pièce — un débit du relevé affecté ou ventilé, une ligne d'écriture libre. Son
+// origine et sa date, jamais le libellé de la banque : aucun bénéficiaire ne s'en lit, et rien ne se réunit à une ligne de l'état.
+function SommesSansPiece({ sommes }: { sommes: readonly SommeSansPieceDas2[] }) {
+  if (sommes.length === 0) return null
+  return (
+    <div style={{ marginTop: 8 }}>
+      <strong>Classées sans pièce, sur le relevé ou par une écriture libre — bénéficiaire à identifier, comptées à part ({sommes.length})</strong>
+      <ul style={{ margin: '4px 0 0', paddingLeft: 20 }}>
+        {sommes.map((x) => (
+          <li key={`${x.origine}:${x.id}:${x.date}`}>
+            {origineDeLaSommeSansPiece(x)} — {x.nature === 'retrocessions' ? 'Rétrocessions' : 'Honoraires'} — <span
+              style={{ whiteSpace: 'nowrap' }}>{formatMoney(x.centimes / 100)}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="muted" style={{ margin: '4px 0 0' }}>
+        La 2035 les compte sous ces catégories, mais leur bénéficiaire ne se lit nulle part : à identifier sur le relevé ou
+        l’écriture, puis à ajouter à sa ligne de l’état, qui peut alors passer le seuil, ou à porter sur une ligne à lui.
+      </p>
+    </div>
   )
 }
 

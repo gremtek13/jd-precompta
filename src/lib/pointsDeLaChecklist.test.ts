@@ -1760,6 +1760,15 @@ describe('la DAS2 de l’an dernier', () => {
     expect(das2({ entreesDeLaDas2Incompletes: 'les catégories : 1 000 lues sur 1 200' })?.nb).toBe(0)
     expect(das2({ entreesDeLaDas2Incompletes: 'les catégories : 1 000 lues sur 1 200' })?.detail).toBeUndefined()
   })
+  // das2#1 (relecture adverse du 01/01/2027) : un virement au remplaçant classé sur le relevé, sans pièce, que la 2035 compte en AC ;
+  // le détail le rappelle, et des ventilations lues en partie font taire le point.
+  it('rappelle la somme classée sans pièce ; se tait sur des ventilations lues en partie', () => {
+    const virement = ligne({ id: 'm-sans-piece', date: '2025-06-10', montant: -800, statut: 'rapprochee', categorie_id: 'c-retro' })
+    const point = das2({ lignes: [paiement, virement] })
+    expect(point?.nb).toBe(1)
+    expect(point?.detail).toContain('1 somme classée sans pièce (800,00\u00a0€), bénéficiaire à identifier, s’ajoute peut-être à l’un d’eux.')
+    expect(das2({ lignes: [paiement, virement], ventilationsPartielles: true })?.nb).toBe(0)
+  })
 })
 
 // BNC-048 : une amende probable classée sous une catégorie de charge, en attention, vers Banque ; rien en engagement, rien sur des

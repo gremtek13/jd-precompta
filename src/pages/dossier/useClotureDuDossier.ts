@@ -1009,6 +1009,9 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
       csgSansVentilation, amortissementsSansJustificatif, echeancesManquantes, interetsManquants, amortissementsVehicules,
       vehiculesNonCalcules, concordances, negatives, entete, validationDe, motifValidation, declarationAvecDesEcrituresLibres,
       ventesDeLaVueDEnsemble,
+      // Ce que la 2035 compte sans pièce, pour l'état de la DAS2 (das2#1) : les parts du relevé rapproché et les écritures libres
+      // telles que le moteur les reçoit (nulles tant qu'elles ne sont pas revenues, ou illisibles).
+      partsDesMouvements: parts, ecrituresLibresDesMoteurs: ecrituresLibres,
     }
   }, [
     // Les réglages du dossier et le jour.
@@ -1029,7 +1032,7 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
     postesSansCase, categoriesSansCase, piecesAContresens, incoherences, bkSansNature, doublonsVehicules, carburantsSousBareme,
     csgSansVentilation, amortissementsSansJustificatif, echeancesManquantes, interetsManquants, amortissementsVehicules,
     vehiculesNonCalcules, concordances, negatives, entete, validationDe, motifValidation, declarationAvecDesEcrituresLibres,
-    ventesDeLaVueDEnsemble,
+    ventesDeLaVueDEnsemble, partsDesMouvements, ecrituresLibresDesMoteurs,
   } = calculs
 
   // CE QUE LE FORMULAIRE DE LA CONTRE-PASSATION SAIT DE LA 2035 (REPBASE2-Q1 (A)) : rien avant le retour des lectures ; lue en
@@ -1072,5 +1075,7 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
     // Les ventes facturées telles que la Vue d'ensemble les lit : Clôture compte, au-dessus de la 2035, les mouvements du relevé
     // non classés par la règle même du point de la Vue d'ensemble (CLOT-VIDE-Q1 (A)).
     ventesDeLaVueDEnsemble,
+    // L'état de la DAS2 reçoit ce que la 2035 compte sans pièce (das2#1) ; une lecture ratée des écritures libres le fait taire.
+    partsDesMouvements, ecrituresLibresDesMoteurs, motifDesEcrituresLibresLues: motifDesEcrituresLibres(lectureLibres),
   }
 }

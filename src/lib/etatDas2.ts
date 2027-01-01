@@ -30,6 +30,12 @@
 //     montant retenu (HT d'un assujetti), parce que le formulaire dit « toutes taxes comprises » [DAS2] ;
 //   - la part d'une pièce que rien ne paie (« sans paiement connu ») n'est PAS une somme versée [B160] : comptée à part, jamais
 //     additionnée — là où la 2035 la date à sa facture par supposition ;
+//   - ce que la 2035 compte sous ces postes SANS pièce (das2#1, relecture adverse du 01/01/2027 : l'état ne lisait que les pièces, et
+//     Clôture disait « rien à déclarer » devant douze virements au remplaçant classés sur le relevé, que la 2035 portait en AC) : un
+//     débit du relevé affecté ou ventilé sous une de ces catégories (`partsDuReleve`, à la date du mouvement, le TTC du relevé), une
+//     ligne d'écriture libre de l'expert-comptable sous un de ces postes (`lignesDeResultatLibres`, à sa date, l'extourne comprise).
+//     Comptés au total, dits à part, « bénéficiaire à identifier » : le libellé de la banque n'est pas un bénéficiaire, et l'en
+//     tirer serait une règle que le cabinet n'a pas posée ; rien ne se réunit à une ligne, qui peut alors passer le seuil ;
 //   - le bénéficiaire est la clé d'identité du fournisseur (`cleFournisseur`, mot à mot) ; une clé qui réunit plusieurs noms lus
 //     se DIT, le cabinet tranche ; une pièce sans bénéficiaire lu ne s'additionne à personne ;
 //   - deux clés DISTINCTES qui partagent un mot du nom (hors civilités, titres et formes juridiques : la liste de `cleFournisseur`
@@ -52,8 +58,11 @@
 //     (la date de la 2035 sans ses quinze jours de télédéclaration), le principe restant janvier [B400].
 //
 // Rien ici ne lit le réseau ni l'heure : « aujourd'hui » vient de l'appelant (le jour de Paris).
-import { accorderLeGroupe } from './pluriel'
+import { accorderLeGroupe, formeDuGroupe } from './pluriel'
 import { centimesParDateSelon, type PaiementsDesPieces } from './rattachement'
+import { lignesDeResultatLibres } from './ecrituresLibresDeLa2035'
+import { referenceDeLEcritureLibre, type EcrituresLibresDesExports } from './ecrituresLibresDesExports'
+import type { PartDuReleve } from './partsDuReleve'
 import { clePoste, caseDuPoste } from './cases2035'
 import { ajouterJours, cleFournisseur, formatMoney, motsDIdentite } from './format'
 import { deuxiemeJourOuvreApresLePremierMai, euros, type EcheanceFiscale } from './echeancesFiscales'
@@ -124,6 +133,16 @@ export interface PieceDas2 {
   centimes: number
 }
 
+/** Une somme que la 2035 compte sous ces postes SANS pièce (das2#1) : un débit du relevé affecté ou ventilé sous une de ces
+ *  catégories, ou une ligne d'écriture libre de l'expert-comptable sous un de ces postes. Aucun bénéficiaire ne s'en lit : à
+ *  identifier par le cabinet, jamais réunie à une ligne de l'état. */
+export type SommeSansPieceDas2 =
+  | { origine: 'releve'; /** Le mouvement. */ id: string; date: string; nature: NatureDas2; centimes: number }
+  | {
+    origine: 'ecriture_libre'; /** L'écriture. */ id: string; reference: string; extourne: boolean; date: string; nature: NatureDas2
+    centimes: number
+  }
+
 /** Une autre clé dont le nom partage un mot avec celui-ci : peut-être le même bénéficiaire, écrit autrement. */
 export interface PeutEtreLeMemeDas2 {
   /** La clé de l'autre ligne, et les noms lus sous elle. */
@@ -171,7 +190,9 @@ export type EtatDas2 =
     sansPaiementConnu: PieceDas2[]
     /** Payées dans l'année, sans montant TTC : rien ne s'en compte. */
     sansMontant: PieceDas2[]
-    /** Tout ce qui est versé dans l'année sous ces postes, bénéficiaires lus ou non. */
+    /** Ce que la 2035 compte dans l'année sous ces postes sans pièce, dans l'ordre des dates : au total, jamais à une ligne. */
+    horsDesPieces: SommeSansPieceDas2[]
+    /** Tout ce qui est versé dans l'année sous ces postes, bénéficiaires lus ou non, pièces ou non. */
     totalCentimes: number
   }
 
@@ -182,6 +203,12 @@ export interface EntreesDas2 {
     | 'created_at' | 'identite_siren_vendeur'>[]
   categories: readonly Pick<Categorie, 'id' | 'poste_2035'>[]
   paiements: PaiementsDesPieces
+  /** Les parts du relevé RAPPROCHÉ telles que la 2035 les reçoit (`partsDuReleve`, les ventilations lues en entier) : un débit
+   *  classé sous une de ces catégories sans pièce (das2#1). Sans valeur par défaut. */
+  partsDuReleve: readonly Pick<PartDuReleve, 'ligne' | 'nature' | 'poste' | 'montantReleve'>[]
+  /** Les écritures libres telles que la 2035 les reçoit ; nulles tant qu'elles ne sont pas revenues : aucun état (une lecture
+   *  ratée passe son motif par `motifDeLecture`). Sans valeur par défaut. */
+  ecrituresLibres: EcrituresLibresDesExports | null
   /** Nul : tout est lu en entier ; sinon le motif, et l'état se tait. Sans valeur par défaut. */
   motifDeLecture: string | null
   table?: readonly MillesimeDas2[]
@@ -221,8 +248,40 @@ function signalerLesMemesBeneficiaires(beneficiaires: BeneficiaireDas2[], seuilC
   }
 }
 
+/** Ce que la 2035 compte dans l'année sous ces postes sans pièce (das2#1) : en DÉPENSE seulement (AC n'en accepte pas d'autre ;
+ *  une rétrocession reçue est une recette), signé comme la dépense — un débit la porte, un remboursement ou une extourne la
+ *  diminue —, au TTC du relevé [DAS2], en centimes. */
+function sommesSansPiece(e: EntreesDas2): SommeSansPieceDas2[] {
+  const dansLAnnee = (date: string) => date.startsWith(`${e.annee}-`)
+  const sommes: SommeSansPieceDas2[] = []
+  for (const p of e.partsDuReleve) {
+    const nature = p.nature === 'depense' ? natureDuPoste(p.poste) : null
+    // `0 -` : un zéro positif, jamais le -0 d'un mouvement nul.
+    const centimes = 0 - Math.round(p.montantReleve * 100)
+    if (nature === null || !dansLAnnee(p.ligne.date) || centimes === 0) continue
+    sommes.push({ origine: 'releve', id: p.ligne.id, date: p.ligne.date, nature, centimes })
+  }
+  for (const l of e.ecrituresLibres === null ? [] : lignesDeResultatLibres(e.ecrituresLibres)) {
+    const nature = l.nature === 'depense' ? natureDuPoste(l.poste) : null
+    if (nature === null || !dansLAnnee(l.date) || l.centimes === 0) continue
+    sommes.push({
+      origine: 'ecriture_libre', id: l.ecriture.id, reference: referenceDeLEcritureLibre(l.ecriture), extourne: l.extourne,
+      date: l.date, nature, centimes: l.centimes,
+    })
+  }
+  return sommes.sort((a, b) => a.date.localeCompare(b.date) || a.origine.localeCompare(b.origine) || a.id.localeCompare(b.id))
+}
+
+/** La somme sans pièce, nommée pour l'écran et l'export : son origine et sa date, jamais le libellé de la banque. */
+export function origineDeLaSommeSansPiece(x: SommeSansPieceDas2): string {
+  return x.origine === 'releve'
+    ? `Mouvement du relevé du ${jourCivil(x.date)}`
+    : `Écriture libre ${x.reference}${x.extourne ? ' (extourne)' : ''} du ${jourCivil(x.date)}`
+}
+
 export function calculerEtatDas2(e: EntreesDas2): EtatDas2 {
   if (e.motifDeLecture !== null) return { etat: 'illisible', motif: e.motifDeLecture }
+  if (e.ecrituresLibres === null) return { etat: 'en_cours' }
   const m = millesimeDas2(e.annee, e.table)
   if (m === null) return { etat: 'sans_seuil', annee: e.annee }
   const posteDe = new Map(e.categories.map((c) => [c.id, c.poste_2035]))
@@ -277,12 +336,14 @@ export function calculerEtatDas2(e: EntreesDas2): EtatDas2 {
   }).sort((a, b) => b.totalCentimes - a.totalCentimes || a.cle.localeCompare(b.cle))
   const seuilCentimes = m.seuil * 100
   signalerLesMemesBeneficiaires(beneficiaires, seuilCentimes)
+  const horsDesPieces = sommesSansPiece(e)
   const total = beneficiaires.reduce((s, b) => s + b.totalCentimes, 0) + sansBeneficiaire.reduce((s, x) => s + x.centimes, 0)
+    + horsDesPieces.reduce((s, x) => s + x.centimes, 0)
   return {
     etat: 'calcule', annee: e.annee, millesime: m,
     aDeclarer: beneficiaires.filter((b) => b.totalCentimes > seuilCentimes),
     pourMemoire: beneficiaires.filter((b) => b.totalCentimes <= seuilCentimes),
-    sansBeneficiaire, sansPaiementConnu, sansMontant, totalCentimes: total,
+    sansBeneficiaire, sansPaiementConnu, sansMontant, horsDesPieces, totalCentimes: total,
   }
 }
 
@@ -338,9 +399,11 @@ export function phrasesDuTotalDas2(etat: Extract<EtatDas2, { etat: 'calcule' }>)
   const nombre = n === 0 ? 'Aucun bénéficiaire à déclarer' : n === 1 ? '1 bénéficiaire à déclarer' : `${n} bénéficiaires à déclarer`
   const premiere = n === 0 ? '.' : `, pour ${formatMoney(sommeADeclarer / 100)}.`
   // Tout le versé est à déclarer : le total redirait la même somme.
-  if (etat.pourMemoire.length === 0 && etat.sansBeneficiaire.length === 0) return { nombre, suite: premiere }
+  const sansPiece = etat.horsDesPieces.length > 0
+  if (etat.pourMemoire.length === 0 && etat.sansBeneficiaire.length === 0 && !sansPiece) return { nombre, suite: premiere }
   return { nombre, suite: `${premiere} Total versé en ${etat.annee} sous ces deux catégories, tous bénéficiaires confondus `
-    + `(pour mémoire et sans bénéficiaire lu compris) : ${formatMoney(etat.totalCentimes / 100)}.` }
+    + `(${sansPiece ? 'pour mémoire, sans bénéficiaire lu et sans pièce' : 'pour mémoire et sans bénéficiaire lu'} compris) : `
+    + `${formatMoney(etat.totalCentimes / 100)}.` }
 }
 
 export function phraseSansSeuil(annee: number): string {
@@ -399,6 +462,11 @@ export function etatDas2EnCsv(etat: Extract<EtatDas2, { etat: 'calcule' }>): str
       'Sans bénéficiaire lu', '', x.tiers ?? '', x.nature === 'retrocessions' ? eurosCsv(x.centimes) : eurosCsv(0),
       x.nature === 'honoraires' ? eurosCsv(x.centimes) : eurosCsv(0), eurosCsv(x.centimes), '', 'nom, profession, adresse, SIRET', '',
     ]),
+    ...etat.horsDesPieces.map((x) => [
+      'Sans pièce — bénéficiaire à identifier', '', origineDeLaSommeSansPiece(x),
+      x.nature === 'retrocessions' ? eurosCsv(x.centimes) : eurosCsv(0), x.nature === 'honoraires' ? eurosCsv(x.centimes) : eurosCsv(0),
+      eurosCsv(x.centimes), '', 'bénéficiaire, profession, adresse, SIRET', '',
+    ]),
   ]
   return '\uFEFF' + [enTete, ...lignes].map(ligneCsvPourTableur).join('\r\n') + '\r\n'
 }
@@ -419,8 +487,18 @@ export function detailDuPointDas2(etat: EtatDas2): string | undefined {
   return `${etat.aDeclarer.map((b) => `${b.noms[0] ?? b.cle} (${formatMoney(b.totalCentimes / 100)})`).join(', ')}. `
     + `La DAS2 des versements de ${etat.annee} se dépose au plus tard le ${jourCivil(etat.millesime.dateLimite)} ; l’état `
     + 'préparatoire est dans l’onglet Clôture. '
+    + phraseDesSommesSansPiece(etat)
     // GRP-054 à GRP-056 (comparaison n° 8) : ce qu'il en coûte de ne pas la déposer, chiffré sur les mêmes bénéficiaires.
     + (phraseCourteDesSanctionsDeLaDas2(etat.aDeclarer) ?? '')
+}
+
+/** Les sommes que la 2035 compte sans pièce, rappelées en une phrase (das2#1) ; vide quand il n'y en a pas. */
+export function phraseDesSommesSansPiece(etat: Extract<EtatDas2, { etat: 'calcule' }>): string {
+  const n = etat.horsDesPieces.length
+  if (n === 0) return ''
+  const somme = etat.horsDesPieces.reduce((s, x) => s + x.centimes, 0)
+  return `${accorderLeGroupe(n, 'somme[s] classée[s] sans pièce')} (${formatMoney(somme / 100)}), bénéficiaire à identifier, `
+    + `${formeDuGroupe(n, '[s’ajoute|s’ajoutent]')} peut-être à l’un d’eux. `
 }
 
 // ─── LA DAS2 AU CALENDRIER DU CABINET (comparaison n° 5, CHG-026 : « la DAS2 n'est pas au calendrier, seulement dans

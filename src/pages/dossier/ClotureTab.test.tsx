@@ -1210,6 +1210,29 @@ describe('ClotureTab — la confirmation de clôture NOMME ses deux conséquence
   })
 })
 
+// das2#1 (relecture adverse du 01/01/2027) : un virement au remplaçant classé sur le relevé, sans pièce, que la 2035 porte en AC.
+// L'état de la DAS2 de Clôture ne lisait que les pièces, et disait « rien à déclarer ».
+describe('ClotureTab — la DAS2 compte ce que la 2035 compte sans pièce', () => {
+  const RETRO = { id: 'cat-retro', dossier_id: null, code: 'retro', libelle: 'Rétrocessions', ordre: 2, compte_comptable: '622600', poste_2035: 'Honoraires rétrocédés' }
+  const VIREMENT = {
+    id: 'r1', dossier_id: 'dossier-de-test', date: '2025-03-05', libelle: 'VIR REMPLACANT', montant: -2500, statut: 'rapprochee',
+    piece_id: null, categorie_id: 'cat-retro', cotisation_id: null, prelevement_personnel: false, source_fichier: null, libelle_brut: null,
+    created_at: '2025-03-06T09:00:00Z',
+  }
+
+  it('le débit classé sous les rétrocessions est dit à part et compté, jamais « rien à déclarer »', async () => {
+    poser()
+    faux.parTable.categories = [CATEGORIE, RETRO]
+    faux.parTable.pieces = [PIECE]
+    faux.parTable.lignes_bancaires = [VIREMENT]
+    monter(2025, false)
+    const section = within(await screen.findByRole('region', { name: 'Honoraires versés (DAS2)' }))
+    const liste = (await section.findByText(/^Classées sans pièce/)).parentElement!
+    expect(within(liste).getByRole('listitem').textContent).toBe('Mouvement du relevé du 05/03/2025 — Rétrocessions — 2\u202f500,00\u00a0€')
+    expect(section.queryByText(/rien à déclarer/)).toBeNull()
+  })
+})
+
 // LA DOTATION D'UN BIEN SANS JUSTIFICATIF PART EN CASE CH D'UNE 2035 SIGNÉE.
 // `immobilisations.piece_id` est en `ON DELETE SET NULL` : supprimer la pièce détache le bien sans
 // un mot, et `calculerDeclaration2035` totalise la dotation sans regarder ce lien. La piste d'audit
@@ -1597,6 +1620,14 @@ describe('ClotureTab — l’annexe 2035-E', () => {
       expect((await screen.findByText(/^Annexe 2035-E : 7 lignes à saisir/)).textContent).toBe(
         typo('Annexe 2035-E : 7 lignes à saisir (EN, EK, EM, ER, EU, EV, AH). Le PDF les porte « à saisir », comme les totaux qui '
         + 'en dépendent : à ne pas déposer tel quel.'))
+      // annexe-2035e#1 (relecture du 01/01/2027) : la carte dit « à saisir » comme le PDF — une ligne non saisie et les totaux
+      // qui en dépendent —, jamais « 0 € » ; le cadre non rempli ne renvoie pas à un JU tiré de zéros supposés.
+      const carte = within(screen.getByText('Annexe 2035-E — valeur ajoutée (CVAE)').parentElement!)
+      const montant = (code: string) => within(carte.getByText(code).closest('tr')!).getAllByRole('cell').at(-1)!.textContent
+      expect(['EN', 'EK', 'EM', 'ER', 'EU', 'EV', 'EI', 'EW', 'EX', 'JU'].map(montant)).toEqual(Array(10).fill('à saisir'))
+      expect(montant('EF')).toBe('160\u202f000\u00a0€')
+      expect(carte.getByText(/^Cadre réservé aux mono-établissements, non rempli/).textContent).not.toMatch(/JU = \d/)
+      expect(carte.queryByText(/^Valeur ajoutée plafonnée/)).toBeNull()
       await telecharger()
       expect(faux.annexes).toHaveLength(1)
       const annexe = faux.annexes[0]!
@@ -1610,6 +1641,38 @@ describe('ClotureTab — l’annexe 2035-E', () => {
         .toMatch(/n’est alors pas à déposer sous les neuf conditions ci-dessous, toutes remplies\./)
     } finally {
       faux.saisies2035E = false
+    }
+  })
+
+  // annexe-2035e#2 (relecture du 01/01/2027) : la relecture d'après un refus rendait une saisie changée, la carte se remontait
+  // sous une clé neuve, et le message qui disait que rien n'était parti s'effaçait.
+  it('un enregistrement refusé parce que la saisie a changé garde son message après la relecture', async () => {
+    poser()
+    faux.saisies2035E = true
+    const confirmation = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const appelsAvant = faux.appels.filter((a) => a.nom === 'enregistrer_saisies_2035e').length
+    try {
+      faux.parTable.categories = [CATEGORIE, RECETTES]
+      faux.parTable.pieces = [PIECE, recette(160_000)]
+      faux.parTable.saisies_2035e = []
+      monter(2025, false)
+      const en = await screen.findByLabelText(/^EN — /)
+      // Un autre compte enregistre EM = 4 000 entre la lecture et l'enregistrement : la base refuse, la relecture le rend.
+      faux.parTable.saisies_2035e = [{
+        id: 's1', annee: 2025, loyers_deductibles: 4_000, plus_values: null, variation_de_stock: null, taxes_sur_le_chiffre_d_affaires: null,
+        dotations_biens_mis_a_disposition: null, moins_values: null, mono_etablissement: null, effectif: null,
+      }]
+      faux.reponses.enregistrer_saisies_2035e = { data: null, error: {
+        message: 'Les saisies de l’annexe 2035-E de l’exercice 2025 ont changé depuis leur lecture : relis-les avant de les enregistrer.' } }
+      fireEvent.change(en, { target: { value: '1 200' } })
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Enregistrer les saisies de l’annexe' })) })
+      await waitFor(() => expect(screen.getByLabelText(/^EM — /)).toHaveProperty('value', '4000'))
+      expect(screen.getByText(/^Les saisies de l’annexe 2035-E de l’exercice 2025 ont changé depuis leur lecture/)).toBeTruthy()
+      expect(faux.appels.filter((a) => a.nom === 'enregistrer_saisies_2035e')).toHaveLength(appelsAvant + 1)
+    } finally {
+      faux.saisies2035E = false
+      delete faux.reponses.enregistrer_saisies_2035e
+      confirmation.mockRestore()
     }
   })
 
@@ -1658,6 +1721,12 @@ describe('ClotureTab — l’annexe 2035-E', () => {
       faux.annexes = []
       monter(2025, false)
       await screen.findByText(/^Cadre réservé aux mono-établissements : coché/)
+      // annexe-2035e#4 (relecture du 01/01/2027) : l'avis sous le bouton dit la période que le PDF portera, jamais l'année civile.
+      await waitFor(() => expect(screen.getByText(/^Le cadre des mono-établissements, coché, s’imprime sur le PDF/).textContent)
+        .toContain('du 14/09/2025 au 31/12/2025'))
+      const avis = screen.getByText(/^Le cadre des mono-établissements, coché, s’imprime sur le PDF/).textContent!
+      expect(avis).not.toContain('année civile')
+      expect(avis).not.toContain('01/01/2025')
       await telecharger()
       expect(faux.annexes[0]!.cadre).toEqual({ etat: 'coche', chiffreDeReference: 160_000, du: '2025-09-14', au: '2025-12-31', effectif: 2 })
     } finally {
@@ -1684,6 +1753,16 @@ describe('ClotureTab — l’annexe 2035-E', () => {
       expect(bouton.getAttribute('title')).toMatch(/^Annexe 2035-E : les saisies de l’annexe 2035-E : .* « à saisir »\.$/)
       await act(async () => { bouton.click() })
       expect(faux.annexes).toEqual([])
+      // annexe-2035e#3 (relecture du 01/01/2027) : la carte non plus ne raisonne pas sur des zéros supposés — ni « lignes laissées à
+      // zéro », ni EM « à porter à la main », ni un JU de dépôt ; elle dit les saisies non lues, et ses totaux se taisent.
+      const carte = within(screen.getByText('Annexe 2035-E — valeur ajoutée (CVAE)').parentElement!)
+      expect(carte.queryByText(/Lignes laissées à zéro, faute de saisie/)).toBeNull()
+      expect(carte.queryByText(/à porter à la main tant que l’application ne la saisit pas/)).toBeNull()
+      expect(carte.queryByText(/la déposer avec\s+JU = \d/)).toBeNull()
+      expect(carte.getByText(/^Les saisies de l’annexe 2035-E ne sont pas lues en entier/).textContent).toContain(
+        'les lignes que le cabinet saisit, les totaux qui en dépendent et le cadre des mono-établissements ne se disent pas')
+      const montant = (code: string) => within(carte.getByText(code).closest('tr')!).getAllByRole('cell').at(-1)!.textContent
+      expect(['EI', 'EW', 'EX', 'JU'].map(montant)).toEqual(['—', '—', '—', '—'])
     } finally {
       faux.saisies2035E = false
     }
@@ -1702,6 +1781,9 @@ describe('ClotureTab — l’annexe 2035-E', () => {
       const bouton = await screen.findByRole('button', { name: /Remplir le formulaire officiel/ })
       expect(bouton).toHaveProperty('disabled', true)
       expect(bouton.getAttribute('title')).toMatch(/ne sont pas encore lues/)
+      // annexe-2035e#3 : pas encore revenues, la carte ne suppose rien non plus.
+      expect(screen.queryByText(/Lignes laissées à zéro, faute de saisie/)).toBeNull()
+      expect(screen.getByText(/^Les saisies de l’annexe 2035-E ne sont pas lues en entier/).textContent).toContain('ne sont pas encore lues')
       cleanup()
       poser()
       faux.parTable.categories = [CATEGORIE, RECETTES]
@@ -2389,6 +2471,54 @@ describe('ClotureTab — l’amortissement d’un véhicule déduit avec le bar�
     } finally {
       faux.vehiculesSansLigne = []
     }
+  })
+
+  // saisies-2035#1 (relecture adverse du 01/01/2027) : une écriture libre sous « Indemnités kilométriques » entre dans BJ. Sans
+  // véhicule au barème, le PDF partait sans la case de la ligne 23 ni le cadre 7, sans un mot ; avec un véhicule, l'avis parlait
+  // d'indemnités « recalculées » sans nommer la cause.
+  const FORFAIT_LIBRE = {
+    id: 'el-km', dossier_id: 'dossier-de-test', exercice: 2025, numero: 1, date: '2025-12-31', libelle: 'Forfait kilométrique',
+    motif: 'Barème', avec_extourne: false, piece_citee_id: null, version: 1, cree_par: 'u-expert', cree_le: '2026-01-05T09:00:00Z',
+    modifie_par: null, modifie_le: null,
+    lignes: [
+      { compte: '625110', sens: 'debit', centimes: 240000, poste_2035: 'Indemnités kilométriques', compte_lib: null },
+      { compte: '108000', sens: 'credit', centimes: 240000, poste_2035: null, compte_lib: null },
+    ],
+  }
+  it('dit un forfait dans BJ qu’aucun véhicule au barème ne porte : ni la ligne 23 ni le cadre 7 ne le reçoivent', async () => {
+    poser({}, [])
+    faux.parTable.ecritures_libres = [FORFAIT_LIBRE]
+    faux.cadres7 = []
+    URL.createObjectURL = () => 'blob:formulaire'
+    URL.revokeObjectURL = () => {}
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    monter(2025, false)
+    const bouton = await screen.findByRole('button', { name: /Remplir le formulaire officiel/ })
+    await act(async () => { bouton.click() })
+    expect(faux.cadres7).toEqual([null])
+    expect(sansInsecables(await screen.findByText(/Cadre 7 : BJ porte/))).toContain('Cadre 7 : BJ porte 2 400,00 € sous « Indemnités '
+      + 'kilométriques » qu’aucun véhicule au barème de la carte Véhicules ne donne — une écriture libre, une pièce ou un mouvement '
+      + 'classé sous ce poste : la case de l’évaluation forfaitaire (ligne 23), le total A et le cadre 7 restent vides sur le PDF, à '
+      + 'porter à la main si c’est une évaluation au barème.')
+    vi.restoreAllMocks()
+  })
+
+  it('avec un véhicule, l’écart nomme la somme classée sous le poste hors de la carte Véhicules', async () => {
+    poser({}, [])
+    faux.parTable.vehicules = [VEHICULE]
+    faux.parTable.ecritures_libres = [FORFAIT_LIBRE]
+    URL.createObjectURL = () => 'blob:formulaire'
+    URL.revokeObjectURL = () => {}
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    monter(2025, false)
+    const bouton = await screen.findByRole('button', { name: /Remplir le formulaire officiel/ })
+    await act(async () => { bouton.click() })
+    // Barème 2025, 4 CV, 8 000 km : 4 050 € ; la 2035 en porte 6 450 avec l'écriture.
+    expect(sansInsecables(await screen.findByText(/Cadre 7 : les indemnités des véhicules au barème/))).toContain('Cadre 7 : les '
+      + 'indemnités des véhicules au barème (4 050,00 €) ne font pas celles que la 2035 montrée porte sous « Indemnités kilométriques » '
+      + '(6 450,00 €) — une somme classée sous ce poste hors de la carte Véhicules (écriture libre, pièce, mouvement), ou un barème '
+      + 'changé depuis la validation : leurs montants et le total A sont laissés vides.')
+    vi.restoreAllMocks()
   })
 
   it('dit une lecture partielle des natures', async () => {

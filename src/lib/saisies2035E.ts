@@ -211,9 +211,12 @@ export function motifDesSaisies2035E(lecture: LectureDesSaisies2035E | null, ouv
 }
 
 /** CE QUE L'ÉCRAN DIT AVANT LE TÉLÉCHARGEMENT, sous le bouton : combien de lignes le PDF portera « à saisir », et le cadre
- *  coché qu'il remplit sur l'année civile, à corriger à la main pour une activité d'une partie de l'année. Rien quand
- *  l'annexe est complète et le cadre non coché. */
-export function avisAvantLeTelechargement2035E(annexe: Annexe2035ESaisie): string[] {
+ *  coché qu'il remplit, avec la période que le PDF portera — du début d'activité de l'onglet Cotisations au 31 décembre quand
+ *  il tombe dans l'année (48Q6-Q1 (A)), sinon l'année civile —, la cessation restant à la main. Rien quand l'annexe est
+ *  complète et le cadre non coché. `periode` : celle que l'appelant tire du début qu'il a lu, par la règle du PDF
+ *  (`periodeDeLaDeclaration`) ; `'a_lire'` tant que le début n'est pas revenu — la règle se dit, sans dates. Sans valeur par
+ *  défaut (annexe-2035e#4, relecture du 01/01/2027 : l'avis disait l'année civile quand le PDF partait du début). */
+export function avisAvantLeTelechargement2035E(annexe: Annexe2035ESaisie, periode: { du: string; au: string } | null | 'a_lire'): string[] {
   const avis: string[] = []
   const n = annexe.aSaisir.length
   if (n > 0) {
@@ -221,11 +224,21 @@ export function avisAvantLeTelechargement2035E(annexe: Annexe2035ESaisie): strin
       + `${n > 1 ? 'les' : 'la'} porte « à saisir », comme les totaux qui en dépendent : à ne pas déposer tel quel.`)
   }
   if (annexe.cadre.etat === 'coche') {
-    const { du, au, effectif } = annexe.cadre
-    avis.push(`Le cadre des mono-établissements, coché, s’imprime sur le PDF : la croix en AH, AJ, `
-      + `${effectif === null ? 'BK « à saisir »' : 'l’effectif en BK'} et la période sur l’année civile, du ${formatDate(du)} au `
-      + `${formatDate(au)}. Pour une activité commencée ou cessée en cours d’année, corriger la période et porter la date de `
-      + 'cessation (MA) à la main.')
+    const debut = `Le cadre des mono-établissements, coché, s’imprime sur le PDF : la croix en AH, AJ, `
+      + `${annexe.cadre.effectif === null ? 'BK « à saisir »' : 'l’effectif en BK'} et la période`
+    if (periode === 'a_lire') {
+      avis.push(`${debut}, du début d’activité de l’onglet Cotisations au 31 décembre quand il tombe dans l’année, sinon sur `
+        + 'l’année civile. Pour une activité cessée en cours d’année, ou commencée sans début saisi, corriger la période et porter '
+        + 'la date de cessation (MA) à la main.')
+    } else {
+      const cadre = cadreAvecLaPeriode(annexe.cadre, periode)
+      const { du, au } = cadre.etat === 'coche' ? cadre : annexe.cadre
+      avis.push(du.endsWith('-01-01')
+        ? `${debut} sur l’année civile, du ${formatDate(du)} au ${formatDate(au)}. Pour une activité commencée en cours d’année `
+          + 'sans début saisi dans l’onglet Cotisations, ou cessée, corriger la période et porter la date de cessation (MA) à la main.'
+        : `${debut} du début d’activité (onglet Cotisations) au 31 décembre, du ${formatDate(du)} au ${formatDate(au)}. Pour une `
+          + 'activité cessée en cours d’année, corriger la fin de la période et porter la date de cessation (MA) à la main.')
+    }
   }
   return avis
 }

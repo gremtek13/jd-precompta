@@ -50,6 +50,15 @@ export default function SaisiesDuCabinet2035Card({ dossierId, annee, lecture, fi
 }) {
   const lues = saisiesDeLExercice(lecture, annee)
   const [champs, setChamps] = useState<Record<string, Champ>>(() => champsDe(lues ?? []))
+  // Une relecture qui change les saisies remet les champs à elles, sans remonter la carte : le message d'un enregistrement
+  // refusé reste (annexe-2035e#2, relecture du 01/01/2027 : Clôture clait la carte sur les saisies lues, et la relecture d'après
+  // un refus la remontait, le message effacé).
+  const cleDeLaLecture = JSON.stringify(lues)
+  const [champsDeLaLecture, setChampsDeLaLecture] = useState(cleDeLaLecture)
+  if (champsDeLaLecture !== cleDeLaLecture) {
+    setChampsDeLaLecture(cleDeLaLecture)
+    setChamps(champsDe(lues ?? []))
+  }
   const [erreur, setErreur] = useState<string | null>(null)
   const [enCours, setEnCours] = useState(false)
   const enregistrementEnCours = useRef(false)

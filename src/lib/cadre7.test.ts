@@ -11,7 +11,7 @@ import { PLAN_PAR_DEFAUT } from './planComptable'
 import { ventesFactureesVides } from '../test/ventesFacturees'
 import { CAISSE_ABSENTE } from './recettesDeCaisse'
 import type { Categorie, Piece, VehiculeDossier } from './types'
-import { ECRITURES_LIBRES_ABSENTES } from './ecrituresLibresDesExports'
+import { ECRITURES_LIBRES_ABSENTES, type EcrituresLibresDesExports } from './ecrituresLibresDesExports'
 import { SORTIES_ABSENTES } from './sortieDImmobilisation'
 import { VEHICULES_AU_REEL_ABSENTS } from './vehiculesAuReelDeLa2035'
 
@@ -27,9 +27,11 @@ const categories = [{ id: 'c-deplacements', poste_2035: 'Frais de déplacement' 
 // Un péage payé à part : il compte en BJ par son poste, à côté du forfait.
 const peage = { id: 'p1', statut: 'validee', type_piece: 'achat', date_piece: '2025-03-10', montant_ht: 37.4, montant_ttc: 37.4, categorie_id: 'c-deplacements' } as Piece
 
-const declaration = (vehicules: VehiculeDossier[], pieces: Piece[] = [], annee = 2025) => calculerDeclaration2035(
+const declaration = (
+  vehicules: VehiculeDossier[], pieces: Piece[] = [], annee = 2025, ecrituresLibres: EcrituresLibresDesExports = ECRITURES_LIBRES_ABSENTES,
+) => calculerDeclaration2035(
   annee, pieces, categories, [], cotisationsComptees([], [], 'tresorerie'), vehicules, false,
-  paiementsDesPieces([], [], [], []), [], [], PLAN_PAR_DEFAUT, ventesFactureesVides('d1'), { etat: 'sans_bascule' }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES, VEHICULES_AU_REEL_ABSENTS,
+  paiementsDesPieces([], [], [], []), [], [], PLAN_PAR_DEFAUT, ventesFactureesVides('d1'), { etat: 'sans_bascule' }, CAISSE_ABSENTE, ecrituresLibres, SORTIES_ABSENTES, VEHICULES_AU_REEL_ABSENTS,
 )
 const attenduDe = (d: ReturnType<typeof declaration>) => Math.round(forfaitKilometriqueDesPostes(d.depenses) * 100)
 
@@ -104,6 +106,32 @@ describe('cadre7DeLExercice — ce que chaque ligne porte, et ce qui reste vide'
       ['Zoé', 'T', 6, 'bnc', 'Électrique'],
       ['Clio', 'V', null, 'bic', 'Thermique'],
     ])
+  })
+
+  // saisies-2035#1 (relecture adverse du 01/01/2027) : une écriture libre de l'expert-comptable sous « Indemnités kilométriques »
+  // (un poste que la liste des écritures libres admet) entre dans BJ ; sans véhicule au barème, le cadre sortait vierge sans rien
+  // confronter, et Clôture ne disait rien.
+  it('aucun véhicule au barème mais un forfait dans BJ : l’écart est rendu, le cadre reste vierge', () => {
+    const libre: EcrituresLibresDesExports = {
+      etat: 'lues', auteurs: new Map(), ecritures: [{
+        id: 'el1', dossier_id: 'd1', exercice: 2025, numero: 1, date: '2025-12-31', libelle: 'Forfait kilométrique', avec_extourne: false,
+        lignes: [
+          { compte: '625110', sens: 'debit', centimes: 240_000, poste_2035: POSTE_INDEMNITES_KM, compte_lib: null },
+          { compte: '108000', sens: 'credit', centimes: 240_000, poste_2035: null, compte_lib: null },
+        ],
+        piece_citee_id: null, version: 1, cree_par: 'u', cree_le: '2026-01-05T10:00:00Z', modifie_par: null, modifie_le: null,
+      }],
+    }
+    const sansVehicule = declaration([], [], 2025, libre)
+    expect(attenduDe(sansVehicule)).toBe(240_000)
+    expect(cadre7DeLExercice([], 2025, attenduDe(sansVehicule), false)).toEqual({ cadre: null, ecart: { calculeCentimes: 0, attenduCentimes: 240_000 } })
+    // Un véhicule sans kilomètre n'a pas de ligne : le même écart.
+    expect(cadre7DeLExercice([vehicule({ km_professionnel: 0 })], 2025, 240_000, true).ecart).toEqual({ calculeCentimes: 0, attenduCentimes: 240_000 })
+    // Avec un véhicule au barème (2 660 €), l'écart porte l'écriture en plus : les montants restent vides, comme devant une 2035 validée.
+    const avecVehicule = declaration([vehicule({})], [], 2025, libre)
+    const { cadre, ecart } = cadre7DeLExercice([vehicule({})], 2025, attenduDe(avecVehicule), false)
+    expect(ecart).toEqual({ calculeCentimes: 266_000, attenduCentimes: 506_000 })
+    expect(cadre!.totalA).toBeNull()
   })
 
   it('aucun véhicule au barème : le cadre reste vierge', () => {

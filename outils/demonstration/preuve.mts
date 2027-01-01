@@ -232,7 +232,10 @@ console.log(`   paiements de l'assurance maladie non associés : ${sous(CHEF, `s
 // ── 6b. Ce que les données ajoutées font paraître (DEMO3, 04/12/2026) : la DAS2 de 2026, les deux attentions des charges
 // marquées, l'entreprise cliente, ses devis et la facture tirée. Par les modules des écrans, sur les lignes relues sous le chef.
 {
-  const das2 = calculerEtatDas2({ annee: 2026, pieces: lu.pieces, categories: lu.categories, paiements: e26.m.paiements, motifDeLecture: null })
+  const das2 = calculerEtatDas2({
+    annee: 2026, pieces: lu.pieces, categories: lu.categories, paiements: e26.m.paiements, partsDuReleve: e26.m.partsReleve,
+    ecrituresLibres: ECRITURES_LIBRES_ABSENTES, motifDeLecture: null,
+  })
   if (das2.etat !== 'calcule') throw new Error(`La DAS2 de 2026 ne se calcule pas : ${JSON.stringify(das2)}`)
   const ligne = (b: { noms: string[]; totalCentimes: number }) => `${b.noms.join(' / ')} ${b.totalCentimes / 100} €`
   console.log(`6b. la DAS2 de 2026 (seuil ${das2.millesime.seuil} €) : à déclarer ${das2.aDeclarer.map(ligne).join(' ; ') || 'personne'} ; pour mémoire ${das2.pourMemoire.map(ligne).join(' ; ') || 'personne'}`)

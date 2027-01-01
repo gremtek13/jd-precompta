@@ -66,6 +66,15 @@ export default function Saisies2035ECard({ dossierId, annee, lecture, fige, onRe
 }) {
   const lue = saisie2035EDeLExercice(lecture, annee)
   const [champs, setChamps] = useState<Champs>(() => champsDe(lue ?? SAISIE_2035E_VIDE))
+  // Une relecture qui change la saisie remet les champs à elle, sans remonter la carte : le message d'un enregistrement refusé
+  // reste (annexe-2035e#2, relecture du 01/01/2027 : Clôture clait la carte sur la saisie lue, la relecture d'après un refus
+  // « ont changé depuis leur lecture » la remontait, et le message s'effaçait avec ce qui était tapé).
+  const cleDeLaLecture = JSON.stringify(lue)
+  const [champsDeLaLecture, setChampsDeLaLecture] = useState(cleDeLaLecture)
+  if (champsDeLaLecture !== cleDeLaLecture) {
+    setChampsDeLaLecture(cleDeLaLecture)
+    setChamps(champsDe(lue ?? SAISIE_2035E_VIDE))
+  }
   const [erreur, setErreur] = useState<string | null>(null)
   const [enCours, setEnCours] = useState(false)
   const enregistrementEnCours = useRef(false)
@@ -116,8 +125,9 @@ export default function Saisies2035ECard({ dossierId, annee, lecture, fige, onRe
     <div className="card">
       <strong>Annexe 2035-E — saisies du cabinet, {annee}</strong>
       <p className="muted">Ce que la 2035 ne porte pas et que seul le cabinet sait. Un champ vide reste « à saisir » : l’annexe
-        ne le compte pas pour zéro (notice 2035-NOT-SD, p. 11-12). Le cadre coché s’imprime sur l’année civile : une activité
-        commencée ou cessée en cours d’année se corrige à la main.</p>
+        ne le compte pas pour zéro (notice 2035-NOT-SD, p. 11-12). Le cadre coché s’imprime du début d’activité de l’onglet
+        Cotisations au 31 décembre quand il tombe dans l’année, sinon sur l’année civile : une activité cessée en cours d’année,
+        ou commencée sans début saisi, se corrige à la main.</p>
       {MONTANTS_SAISIS_2035E.map((m) => (
         <div key={m.code} className="field">
           <label htmlFor={`annexe-${annee}-${m.code}`}>{LIBELLES[m.code]}</label>

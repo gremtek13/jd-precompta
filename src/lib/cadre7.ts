@@ -81,7 +81,8 @@ export interface Cadre7ARemplir {
 export interface Cadre7DeLExercice {
   // Null : aucun véhicule au barème pour l'exercice, et le cadre reste vierge.
   cadre: Cadre7ARemplir | null
-  // Le recalcul ne retrouve pas la part de BJ venue du barème : les montants restent vides, et l'écran le dit.
+  // Le recalcul ne retrouve pas la part de BJ venue du barème : les montants restent vides, et l'écran le dit. Avec un cadre nul,
+  // la 2035 porte sous « Indemnités kilométriques » une somme qu'aucun véhicule au barème ne donne (`calculeCentimes` à zéro).
   ecart: { calculeCentimes: number; attenduCentimes: number } | null
 }
 
@@ -178,7 +179,13 @@ export function cadre7DeLExercice(
 ): Cadre7DeLExercice {
   // Un véhicule sans kilomètre professionnel n'a pas d'indemnité, et la 2035 ne le compte pas : il n'a pas de ligne.
   const auBareme = vehicules.filter((v) => v.annee === annee && v.km_professionnel > 0).sort(ordreDeSaisie)
-  if (auBareme.length === 0) return { cadre: null, ecart: null }
+  // Sans véhicule au barème, le cadre reste vierge ; mais une somme que la 2035 porte sous « Indemnités kilométriques » sans
+  // véhicule — une écriture libre de l'expert-comptable sous ce poste, une pièce ou un mouvement qu'on y a classé — se confronte
+  // comme une autre : l'écart est rendu, et l'écran dit ce que ni la case de la ligne 23 ni le cadre ne portent
+  // (saisies-2035#1, relecture adverse du 01/01/2027 : le PDF partait sans rien cocher ni rien dire).
+  if (auBareme.length === 0) {
+    return { cadre: null, ecart: attenduCentimes === 0 ? null : { calculeCentimes: 0, attenduCentimes } }
+  }
 
   const indemnites = auBareme.map((v) => {
     const c = indemniteKilometriqueCentimes(vehiculeDuDossier(v), annee)

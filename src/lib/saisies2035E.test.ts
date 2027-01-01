@@ -39,20 +39,36 @@ describe('avant le PDF', () => {
   })
 
   it('l’écran dit combien de lignes le PDF portera « à saisir », et le cadre coché qu’il remplit sur l’année civile', () => {
-    const vide = avisAvantLeTelechargement2035E(annexe2035EAvecSaisie(ENTREE, SAISIE_2035E_VIDE))
+    const vide = avisAvantLeTelechargement2035E(annexe2035EAvecSaisie(ENTREE, SAISIE_2035E_VIDE), null)
     expect(vide).toEqual([
       'Annexe 2035-E : 7 lignes à saisir (EN, EK, EM, ER, EU, EV, AH). Le PDF les porte « à saisir », comme les totaux qui en '
       + 'dépendent : à ne pas déposer tel quel.',
     ])
-    const uneSeule = avisAvantLeTelechargement2035E(annexe2035EAvecSaisie(ENTREE, { ...PLEINE, moinsValues: null }))
+    const uneSeule = avisAvantLeTelechargement2035E(annexe2035EAvecSaisie(ENTREE, { ...PLEINE, moinsValues: null }), null)
     expect(uneSeule[0]).toMatch(/^Annexe 2035-E : 1 ligne à saisir \(EV\)\. Le PDF la porte « à saisir »/)
     expect(uneSeule[1]).toBe('Le cadre des mono-établissements, coché, s’imprime sur le PDF : la croix en AH, AJ, l’effectif en BK et '
-      + 'la période sur l’année civile, du 01/01/2025 au 31/12/2025. Pour une activité commencée ou cessée en cours d’année, '
-      + 'corriger la période et porter la date de cessation (MA) à la main.')
-    const sansEffectif = avisAvantLeTelechargement2035E(annexe2035EAvecSaisie(ENTREE, { ...PLEINE, effectif: null }))
+      + 'la période sur l’année civile, du 01/01/2025 au 31/12/2025. Pour une activité commencée en cours d’année sans début saisi '
+      + 'dans l’onglet Cotisations, ou cessée, corriger la période et porter la date de cessation (MA) à la main.')
+    const sansEffectif = avisAvantLeTelechargement2035E(annexe2035EAvecSaisie(ENTREE, { ...PLEINE, effectif: null }), null)
     expect(sansEffectif.at(-1)).toMatch(/la croix en AH, AJ, BK « à saisir » et la période/)
-    expect(avisAvantLeTelechargement2035E(annexe2035EAvecSaisie(ENTREE, { ...PLEINE, monoEtablissement: false, effectif: null })))
+    expect(avisAvantLeTelechargement2035E(annexe2035EAvecSaisie(ENTREE, { ...PLEINE, monoEtablissement: false, effectif: null }), null))
       .toEqual([])
+  })
+
+  // annexe-2035e#4 (relecture du 01/01/2027) : l'avis disait l'année civile quand le PDF part du début d'activité (48Q6-Q1 (A)).
+  it('le cadre coché d’une activité commencée dans l’année : la période du PDF, du début d’activité au 31 décembre', () => {
+    const coche = annexe2035EAvecSaisie(ENTREE, PLEINE)
+    expect(avisAvantLeTelechargement2035E(coche, { du: '2025-09-14', au: '2025-12-31' }).at(-1)).toBe('Le cadre des '
+      + 'mono-établissements, coché, s’imprime sur le PDF : la croix en AH, AJ, l’effectif en BK et la période du début d’activité '
+      + '(onglet Cotisations) au 31 décembre, du 14/09/2025 au 31/12/2025. Pour une activité cessée en cours d’année, corriger la fin '
+      + 'de la période et porter la date de cessation (MA) à la main.')
+    // Le début pas encore lu : la règle, sans une date que le PDF pourrait contredire.
+    const aLire = avisAvantLeTelechargement2035E(coche, 'a_lire').at(-1)!
+    expect(aLire).toBe('Le cadre des mono-établissements, coché, s’imprime sur le PDF : la croix en AH, AJ, l’effectif en BK et la '
+      + 'période, du début d’activité de l’onglet Cotisations au 31 décembre quand il tombe dans l’année, sinon sur l’année civile. '
+      + 'Pour une activité cessée en cours d’année, ou commencée sans début saisi, corriger la période et porter la date de '
+      + 'cessation (MA) à la main.')
+    expect(aLire).not.toMatch(/\d\d\/\d\d\/\d{4}/)
   })
 })
 

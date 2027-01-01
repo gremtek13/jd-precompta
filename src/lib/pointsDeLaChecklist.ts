@@ -1741,12 +1741,14 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
     })() : []),
     // ── LA DAS2 DE L'AN DERNIER (lib/etatDas2.ts) : une attention, la plus basse, tant que la date limite retenue n'est pas
     // passée et que les versements de l'année précédente portent un bénéficiaire au-delà du seuil. Muette sur des pièces, des
-    // paiements, une caisse ou des CATÉGORIES lus en partie : elle n'affirme rien qu'elle n'a pas lu. Bloc isolé, en fin de liste.
+    // paiements, une caisse, des ventilations, des écritures libres ou des CATÉGORIES lus en partie : elle n'affirme rien qu'elle
+    // n'a pas lu. Ce que la 2035 compte sans pièce (das2#1), son détail le rappelle. Bloc isolé, en fin de liste.
     ...(() => {
       const etatDas2 = calculerEtatDas2({
         annee: anneeCourante - 1, pieces: piecesValidees, categories, paiements,
+        partsDuReleve: partsDuReleve(lignes, categories, ventilations, assujettiTva), ecrituresLibres: d.ecrituresLibres,
         motifDeLecture: d.entreesDeLaDas2Incompletes
-          ?? (jumellesPartielles || paiementsPartiels || paiementsDeLaCaisseInconnus ? 'lecture partielle' : null),
+          ?? (jumellesPartielles || paiementsPartiels || paiementsDeLaCaisseInconnus || ventilationsPartielles ? 'lecture partielle' : null),
       })
       return [{
         id: 'das2-a-deposer', label: LIBELLE_DU_POINT_DAS2, action: 'Voir l’état préparatoire',

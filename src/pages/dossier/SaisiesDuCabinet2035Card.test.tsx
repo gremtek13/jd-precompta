@@ -23,6 +23,24 @@ describe('la carte des saisies du cabinet', () => {
   })
   afterEach(() => vi.restoreAllMocks())
 
+  // annexe-2035e#2 (relecture du 01/01/2027) : Clôture remontait la carte sous une clé neuve à chaque relecture qui changeait
+  // les saisies, et le message d'un refus s'effaçait. La carte, gardée d'une relecture à l'autre, suit la saisie relue.
+  it('un refus garde son message quand la relecture rend des saisies changées, et les champs suivent la relecture', async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: 'Les saisies de la 2035 de l’exercice 2025 ont changé depuis leur lecture.' } })
+    const changees: LectureDesSaisies2035 = { ...LUES, saisies: [{ annee: 2025, code: 'CC', centimes: 150000, noteAnnexe: 'Quote-part personnelle du loyer' }] }
+    let relire = async () => {}
+    const carte = (lecture: LectureDesSaisies2035) => (
+      <SaisiesDuCabinet2035Card dossierId="d1" annee={2025} lecture={lecture} fige={false} onRelire={() => relire()}
+        vehiculesDeCC={undefined} biensMixtesDeCC={undefined} />
+    )
+    const { rerender } = render(carte(LUES))
+    relire = async () => { rerender(carte(changees)) }
+    fireEvent.change(screen.getByLabelText(/^CC — Divers à réintégrer/), { target: { value: '1 300' } })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^Enregistrer/ })) })
+    await waitFor(() => expect(screen.getByLabelText(/^CC — Divers à réintégrer/)).toHaveProperty('value', '1500,00'))
+    expect(screen.getByText(/^Les saisies de la 2035 de l’exercice 2025 ont changé depuis leur lecture/)).toBeTruthy()
+  })
+
   it('un champ par case du formulaire de l’exercice, chacun sous sa phrase de la notice ; DE et DB à partir de 2025', () => {
     const { unmount } = render(<SaisiesDuCabinet2035Card dossierId="d1" annee={2025} lecture={LUES} fige={false} onRelire={async () => {}} vehiculesDeCC={undefined} biensMixtesDeCC={undefined} />)
     expect(screen.getByLabelText(/^CC — Divers à réintégrer/)).toHaveProperty('value', '1200,00')

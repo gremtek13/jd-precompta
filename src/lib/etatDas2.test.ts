@@ -7,6 +7,18 @@ import {
   phraseDesPiecesAValiderDas2, piecesAValiderSousLaDas2,
 } from './etatDas2'
 import { paiementsDesPieces, type LignePayante, type PartPayeeParLaCaisse } from './rattachement'
+import { partsDuReleve } from './partsDuReleve'
+import { ECRITURES_LIBRES_ABSENTES, type EcritureLibreDesExports, type EcrituresLibresDesExports } from './ecrituresLibresDesExports'
+import { calculerDeclaration2035 } from './declaration2035'
+import { valeursDesCases } from './cases2035'
+import { AUCUNE_SAISIE_2035 } from './saisies2035'
+import { cotisationsComptees } from './cotisationRapprochee'
+import { PLAN_PAR_DEFAUT } from './planComptable'
+import { CAISSE_ABSENTE } from './recettesDeCaisse'
+import { SORTIES_ABSENTES } from './sortieDImmobilisation'
+import { VEHICULES_AU_REEL_ABSENTS } from './vehiculesAuReelDeLa2035'
+import { ventesFactureesVides } from '../test/ventesFacturees'
+import type { Categorie, LigneBancaire, Piece, VentilationBancaire } from './types'
 import { deuxiemeJourOuvreApresLePremierMai, prochainesEcheances } from './echeancesFiscales'
 
 type PieceDas2Entree = EntreesDas2['pieces'][number]
@@ -32,7 +44,10 @@ function paye(p: PieceDas2Entree, date: string, montant = -(p.montant_ttc ?? 0))
   return { id: `m-${p.id}-${date}-${montant}`, piece_id: p.id, date, montant, statut: 'rapprochee', reglement_groupe: false, encaissements_de_factures: false }
 }
 function entrees(pieces: PieceDas2Entree[], lignes: LignePayante[], annee = 2025, caisse: PartPayeeParLaCaisse[] = []): EntreesDas2 {
-  return { annee, pieces, categories, paiements: paiementsDesPieces(lignes, [], [], caisse), motifDeLecture: null }
+  return {
+    annee, pieces, categories, paiements: paiementsDesPieces(lignes, [], [], caisse), partsDuReleve: [],
+    ecrituresLibres: ECRITURES_LIBRES_ABSENTES, motifDeLecture: null,
+  }
 }
 function calcule(e: EtatDas2): Extract<EtatDas2, { etat: 'calcule' }> {
   if (e.etat !== 'calcule') throw new Error(`état ${e.etat}`)
@@ -181,6 +196,127 @@ describe('l’état d’une année', () => {
     expect(calculerEtatDas2(entrees([p], [paye(p, '2030-02-02')], 2030))).toEqual({ etat: 'sans_seuil', annee: 2030 })
     expect(calculerEtatDas2({ ...entrees([p], []), motifDeLecture: 'les pièces : lecture incomplète' }))
       .toEqual({ etat: 'illisible', motif: 'les pièces : lecture incomplète' })
+  })
+})
+
+// das2#1 (relecture adverse du 01/01/2027) : la 2035 compte en AC une rétrocession classée sur le relevé ou par une écriture libre,
+// sans pièce (`partsDuReleve`, `lignesDeResultatLibres`) ; l'état ne lisait que les pièces, et Clôture disait « rien à déclarer ».
+describe('les sommes que la 2035 compte sans pièce (das2#1)', () => {
+  const categorie = (o: Partial<Categorie>): Categorie =>
+    ({ id: 'c', dossier_id: null, code: 'c', libelle: 'c', ordre: 1, compte_comptable: '606000', poste_2035: 'Achats', ...o })
+  const CATEGORIES: Categorie[] = [
+    categorie({ id: RETRO, libelle: 'Rétrocessions au remplaçant', compte_comptable: '622600', poste_2035: 'Honoraires rétrocédés' }),
+    categorie({ id: HONO, libelle: 'Honoraires', compte_comptable: '622610', poste_2035: 'Honoraires ne constituant pas des rétrocessions' }),
+    categorie({ id: LOYER, libelle: 'Loyer', compte_comptable: '613200', poste_2035: 'Loyer et charges locatives' }),
+    // La rétrocession REÇUE (la remplaçante) : une recette sous le même poste, qui n'est pas une somme versée.
+    categorie({ id: 'retro-recue', libelle: 'Rétrocessions reçues', compte_comptable: '706100', poste_2035: 'Rétrocessions' }),
+  ]
+  let k = 0
+  const mouvement = (o: Partial<LigneBancaire>): LigneBancaire => ({
+    id: `l${++k}`, dossier_id: 'd1', compte_bancaire_id: 'cb', date: '2026-03-05', libelle: 'VIR DR REMPLACANT', montant: -2500,
+    statut: 'rapprochee', piece_id: null, cotisation_id: null, categorie_id: RETRO, taux_tva: null, prelevement_personnel: false,
+    source_fichier: null, libelle_brut: null, emprunt_id: null, emprunt_echeance: null, emprunt_interets: null, emprunt_assurance: null,
+    ventilee: false, reglement_groupe: false, compte_bilan: null, declaration_tva_id: null, id_externe: null,
+    created_at: '2026-03-05T09:00:00Z', encaissements_de_factures: false, ...o,
+  })
+  const part = (ligne: LigneBancaire, categorie_id: string, montant: number): VentilationBancaire => ({
+    id: `v${++k}`, dossier_id: 'd1', ligne_bancaire_id: ligne.id, categorie_id, part_personnelle: false, montant, taux_tva: null,
+    created_at: ligne.created_at,
+  })
+  const libre = (o: Partial<EcritureLibreDesExports>): EcrituresLibresDesExports => ({
+    etat: 'lues', auteurs: new Map(), ecritures: [{
+      id: 'el1', dossier_id: 'd1', exercice: 2026, numero: 3, date: '2026-06-30', libelle: 'Rétrocession au remplaçant',
+      lignes: [
+        { compte: '622600', sens: 'debit', centimes: 120_000, poste_2035: 'Honoraires rétrocédés', compte_lib: null },
+        { compte: '108000', sens: 'credit', centimes: 120_000, poste_2035: null, compte_lib: null },
+      ],
+      avec_extourne: false, piece_citee_id: null, version: 1, cree_par: 'u', cree_le: '2026-07-01T10:00:00Z', modifie_par: null,
+      modifie_le: null, ...o,
+    }],
+  })
+  const avec = (lignes: LigneBancaire[], ventilations: VentilationBancaire[], ecrituresLibres: EcrituresLibresDesExports, annee = 2026) =>
+    ({ ...entrees([], [], annee), partsDuReleve: partsDuReleve(lignes, CATEGORIES, ventilations, false), ecrituresLibres })
+  // La case AC de la 2035 sur les mêmes entrées, en centimes : ce que l'état doit retrouver, sans pièce.
+  const acDeLa2035 = (lignes: LigneBancaire[], ventilations: VentilationBancaire[], ecrituresLibres: EcrituresLibresDesExports, annee = 2026) => {
+    const d = calculerDeclaration2035(
+      annee, [] as Piece[], CATEGORIES, [], cotisationsComptees([], lignes, 'tresorerie'), [], false, paiementsDesPieces(lignes, [], [], []),
+      partsDuReleve(lignes, CATEGORIES, ventilations, false), [], PLAN_PAR_DEFAUT, ventesFactureesVides('d1'), { etat: 'sans_bascule' },
+      CAISSE_ABSENTE, ecrituresLibres, SORTIES_ABSENTES, VEHICULES_AU_REEL_ABSENTS,
+    )
+    return Math.round((valeursDesCases(d, AUCUNE_SAISIE_2035).valeurs.get('AC') ?? 0) * 100)
+  }
+
+  it('douze virements de 2 500 € au remplaçant classés sur le relevé : dits à part, comptés au total comme la 2035 les compte en AC', () => {
+    const lignes = Array.from({ length: 12 }, (_, i) => mouvement({ date: `2026-${String(i + 1).padStart(2, '0')}-05` }))
+    const etat = calcule(calculerEtatDas2(avec(lignes, [], ECRITURES_LIBRES_ABSENTES)))
+    // Rien ne se réunit à un bénéficiaire : le libellé de la banque n'en est pas un.
+    expect(etat.aDeclarer).toEqual([])
+    expect(etat.pourMemoire).toEqual([])
+    expect(etat.sansBeneficiaire).toEqual([])
+    expect(etat.horsDesPieces).toHaveLength(12)
+    expect(etat.horsDesPieces.every((x) => x.origine === 'releve' && x.nature === 'retrocessions' && x.centimes === 250_000)).toBe(true)
+    expect(etat.horsDesPieces.map((x) => x.date)).toEqual(lignes.map((l) => l.date))
+    expect(etat.totalCentimes).toBe(3_000_000)
+    expect(etat.totalCentimes).toBe(acDeLa2035(lignes, [], ECRITURES_LIBRES_ABSENTES))
+  })
+
+  it('une part ventilée sous les honoraires, un remboursement qui diminue ; l’année d’avant, les autres postes et une recette écartés', () => {
+    const ventile = mouvement({ id: 'lv', montant: -1000, categorie_id: null, ventilee: true, date: '2026-04-10' })
+    const lignes = [
+      ventile,
+      mouvement({ id: 'rb', montant: 300, date: '2026-05-02' }),
+      mouvement({ id: 'avant', date: '2025-12-31' }),
+      mouvement({ id: 'loyer', categorie_id: LOYER, montant: -800 }),
+      mouvement({ id: 'a-traiter', statut: 'non_rapprochee' }),
+      mouvement({ id: 'recue', categorie_id: 'retro-recue', montant: 900 }),
+    ]
+    const ventilations = [part(ventile, HONO, -600), part(ventile, LOYER, -400)]
+    const etat = calcule(calculerEtatDas2(avec(lignes, ventilations, ECRITURES_LIBRES_ABSENTES)))
+    expect(etat.horsDesPieces.map((x) => [x.id, x.nature, x.centimes])).toEqual([
+      ['lv', 'honoraires', 60_000],
+      ['rb', 'retrocessions', -30_000],
+    ])
+    expect(etat.totalCentimes).toBe(30_000)
+    // La 2035 de 2026 porte en AC le seul remboursement, négatif : la même somme, signée.
+    expect(acDeLa2035(lignes, ventilations, ECRITURES_LIBRES_ABSENTES)).toBe(-30_000)
+  })
+
+  it('une écriture libre de l’expert-comptable sous les rétrocessions : dite à part avec sa référence, son extourne comprise', () => {
+    const etat = calcule(calculerEtatDas2(avec([], [], libre({}))))
+    expect(etat.horsDesPieces).toEqual([
+      { origine: 'ecriture_libre', id: 'el1', reference: 'EL2026-0003', extourne: false, date: '2026-06-30', nature: 'retrocessions', centimes: 120_000 },
+    ])
+    expect(etat.totalCentimes).toBe(acDeLa2035([], [], libre({})))
+    // Une écriture du 31/12/2025 avec extourne : l'extourne, au 1er janvier 2026, diminue 2026 comme la 2035.
+    const extournee = libre({ exercice: 2025, date: '2025-12-31', avec_extourne: true })
+    const de2026 = calcule(calculerEtatDas2(avec([], [], extournee)))
+    expect(de2026.horsDesPieces.map((x) => [x.date, x.origine === 'ecriture_libre' && x.extourne, x.centimes])).toEqual([['2026-01-01', true, -120_000]])
+    expect(de2026.totalCentimes).toBe(acDeLa2035([], [], extournee))
+    expect(calcule(calculerEtatDas2(avec([], [], extournee, 2025))).totalCentimes).toBe(120_000)
+  })
+
+  it('des écritures libres pas encore lues : aucun état ; lues en partie, le motif de l’appelant', () => {
+    expect(calculerEtatDas2({ ...avec([mouvement({})], [], ECRITURES_LIBRES_ABSENTES), ecrituresLibres: null })).toEqual({ etat: 'en_cours' })
+    expect(calculerEtatDas2({ ...avec([], [], ECRITURES_LIBRES_ABSENTES), ecrituresLibres: null, motifDeLecture: 'les écritures : coupé' }))
+      .toEqual({ etat: 'illisible', motif: 'les écritures : coupé' })
+  })
+
+  it('le total les dit comptés, le CSV porte chacune, l’attention les rappelle sous les bénéficiaires à déclarer', () => {
+    const p = piece({ montant_ttc: 3000, date_piece: '2026-02-01' })
+    const etat = calcule(calculerEtatDas2({
+      ...avec([mouvement({ date: '2026-03-05' })], [], libre({})), pieces: [p], paiements: paiementsDesPieces([paye(p, '2026-02-02')], [], [], []),
+    }))
+    expect(etat.aDeclarer).toHaveLength(1)
+    expect(etat.totalCentimes).toBe(300_000 + 250_000 + 120_000)
+    expect(phrasesDuTotalDas2(etat).suite).toBe(', pour 3\u202f000,00\u00a0€. Total versé en 2026 sous ces deux catégories, tous '
+      + 'bénéficiaires confondus (pour mémoire, sans bénéficiaire lu et sans pièce compris) : 6\u202f700,00\u00a0€.')
+    const lignes = etatDas2EnCsv(etat).trimEnd().split('\r\n')
+    expect(lignes).toHaveLength(4)
+    expect(lignes[2]).toBe('Sans pièce — bénéficiaire à identifier;;Mouvement du relevé du 05/03/2026;2500,00;0,00;2500,00;;'
+      + 'bénéficiaire, profession, adresse, SIRET;')
+    expect(lignes[3]).toBe('Sans pièce — bénéficiaire à identifier;;Écriture libre EL2026-0003 du 30/06/2026;1200,00;0,00;1200,00;;'
+      + 'bénéficiaire, profession, adresse, SIRET;')
+    expect(detailDuPointDas2(etat)).toContain('2 sommes classées sans pièce (3\u202f700,00\u00a0€), bénéficiaire à identifier')
   })
 })
 

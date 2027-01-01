@@ -8,7 +8,7 @@ import { doublonsProbables, phraseDuDoublon, piecesRegleesPourLesDoublons } from
 import { SUGGESTIONS_COMPTE_PAR_CODE } from '../../lib/ecritures'
 import { montantRetenu } from '../../lib/montantRetenu'
 import {
-  partAutresImpotsDesCotisations, type FraisSansPoste } from '../../lib/declaration2035'
+  POSTE_INDEMNITES_KM, partAutresImpotsDesCotisations, type FraisSansPoste } from '../../lib/declaration2035'
 import { amortissementsSousLeBareme, avisDuBaremeDesVehicules } from '../../lib/forfaitKilometrique'
 import {
   CASES_2035, PREMIER_EXERCICE_REVENU_BRUT_SOCIAL, arrondirPourFormulaire, casesDansLOrdreDAffichage } from '../../lib/cases2035'
@@ -51,7 +51,7 @@ import VoletSocialCard from './VoletSocialCard'
 import Annexe2035ECard from './Annexe2035ECard'
 import ConcordanceCard from './ConcordanceCard'
 import ValidationExerciceCard from './ValidationExerciceCard'
-import { SAISIES_2035_EXPORTEES, saisiesDeLExercice } from '../../lib/saisies2035'
+import { SAISIES_2035_EXPORTEES } from '../../lib/saisies2035'
 import { INVENTAIRE_EXPORTE } from '../../lib/inventaire'
 import { etatDeLaCarteDeLInventaire } from '../../lib/inventaireDesControles'
 import InventaireDeLaClotureCard from './InventaireDeLaClotureCard'
@@ -139,7 +139,7 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
     categoriesSansCase, piecesAContresens, incoherences, bkSansNature, doublonsVehicules, carburantsSousBareme,
     csgSansVentilation, amortissementsSansJustificatif, echeancesManquantes, interetsManquants,
     amortissementsVehicules, vehiculesNonCalcules, concordances,
-    negatives, motifDeLa2035, ventesDeLaVueDEnsemble,
+    negatives, motifDeLa2035, ventesDeLaVueDEnsemble, partsDesMouvements, ecrituresLibresDesMoteurs, motifDesEcrituresLibresLues,
     entete, validationDe } = useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, modele, ventesParLesFactures, lectures: 'propres', tiersDesPieces })
   const { ouverts: modulesOuverts } = useModulesOuverts()
   // CE QUE DIT UN PDF, SOUS LE BOUTON QUI L'A DEMANDÉ (relecture adverse du 12/12/2026) : une case non placée, la case AJ ou le
@@ -280,9 +280,19 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
         ...remplissage.codesSansAncrage2035E.map((code) => `${code} (2035-E)`),
       ]
       // Ce que le cadre 7 n'a pas pu porter se dit comme une case sans ancrage : rien ne se tasse, rien ne se tait.
+      // Un écart sans cadre : la 2035 porte sous le poste des indemnités une somme qu'aucun véhicule au barème ne donne — une écriture
+      // libre, une pièce ou un mouvement classé sous ce poste ; avec un cadre, la même cause, ou un barème changé depuis la validation
+      // (saisies-2035#1, relecture adverse du 01/01/2027 : le premier se taisait, le second disait des indemnités « recalculées »).
       const avisDuCadre7 = [
-        ...(cadre7.ecart ? [`Cadre 7 : les indemnités recalculées (${formatMoney(cadre7.ecart.calculeCentimes / 100)}) ne retrouvent pas `
-          + `celles de la 2035 montrée (${formatMoney(cadre7.ecart.attenduCentimes / 100)}) — leurs montants et le total A sont laissés vides.`] : []),
+        ...(cadre7.ecart === null ? [] : cadre7.cadre === null
+          ? [`Cadre 7 : BJ porte ${formatMoney(cadre7.ecart.attenduCentimes / 100)} sous « ${POSTE_INDEMNITES_KM} » qu’aucun véhicule au `
+            + 'barème de la carte Véhicules ne donne — une écriture libre, une pièce ou un mouvement classé sous ce poste : la case de '
+            + 'l’évaluation forfaitaire (ligne 23), le total A et le cadre 7 restent vides sur le PDF, à porter à la main si c’est une '
+            + 'évaluation au barème.']
+          : [`Cadre 7 : les indemnités des véhicules au barème (${formatMoney(cadre7.ecart.calculeCentimes / 100)}) ne font pas celles `
+            + `que la 2035 montrée porte sous « ${POSTE_INDEMNITES_KM} » (${formatMoney(cadre7.ecart.attenduCentimes / 100)}) — une `
+            + 'somme classée sous ce poste hors de la carte Véhicules (écriture libre, pièce, mouvement), ou un barème changé depuis la '
+            + 'validation : leurs montants et le total A sont laissés vides.']),
         ...(!remplissage.cadre7Repere ? ['Cadre 7 non repéré sur le formulaire — ses véhicules manquent sur le PDF.']
           : remplissage.vehiculesSansLigne.length > 0
             ? [`Cadre 7 : le formulaire n’offre pas de ligne pour ${remplissage.vehiculesSansLigne.join(', ')} — à porter sur un état annexe.`]
@@ -1568,6 +1578,8 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
                   lectureAnnexe={instantane ? null : lectureIncomplete ?? saisiesIncompletes}
                   blocage={lectureIncomplete ?? saisiesIncompletes}
                   blocageDeLAnnexe={saisiesAnnexeIncompletes}
+                  // La période que le PDF portera au cadre coché (48Q6-Q1 (A)), du début lu à l'ouverture ; pas encore revenu, la règle.
+                  periodeDeLAnnexe={debutDuMobilier === undefined ? 'a_lire' : periodeDeLaDeclaration(debutDuMobilier, annee)}
                   cotisations={cotisations}
                   // Les échéances d'un exercice validé sont figées : leur part se relit sur le calcul d'aujourd'hui.
                   autresImpotsNonRendus={partAutresImpotsDesCotisations(f.declaration)}
@@ -1578,8 +1590,10 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
                 />
               )}
               {SAISIES_2035_EXPORTEES ? (
+                // Clée sur le dossier et l'exercice seuls : la carte suit elle-même la saisie relue, et le message d'un refus
+                // survit à la relecture qui le suit (annexe-2035e#2).
                 <SaisiesDuCabinet2035Card
-                  key={`${annee}:${JSON.stringify(saisiesDeLExercice(lectureDesSaisies, annee))}`}
+                  key={`${dossierId}:${annee}`}
                   dossierId={dossierId} annee={annee} lecture={lectureDesSaisies}
                   fige={exerciceQuiFige(annee, anneesValidees) !== null} onRelire={relireLesSaisies}
                   vehiculesDeCC={validation.valide ? undefined : f.declaration.reintegrationsDesVehicules}
@@ -1597,15 +1611,17 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
               <DeductionsDuMedecin dossierId={dossierId} annee={annee} prevues={DEDUCTIONS_DU_MEDECIN_PREVUES} />
               {SAISIES_2035E_EXPORTEES && (
                 <Saisies2035ECard
-                  key={`${annee}:${JSON.stringify(saisieAnnexe)}`}
+                  key={`${dossierId}:${annee}`}
                   dossierId={dossierId} annee={annee} lecture={lectureDesSaisies2035E}
                   fige={exerciceQuiFige(annee, anneesValidees) !== null} onRelire={relireLesSaisies2035E} />
               )}
               {/* LA DAS2 DE L'EXERCICE (lib/etatDas2.ts) : un état préparatoire sur les pièces, les catégories et les paiements que
-                  l'onglet a lus ; muet sur une lecture partielle, celle de la caisse comprise (un paiement en espèces). */}
+                  l'onglet a lus, et ce que la 2035 compte sans pièce — le relevé, les écritures libres (das2#1) ; muet sur une lecture
+                  partielle, celles de la caisse (un paiement en espèces) et des écritures libres comprises. */}
               {estOuvert('tenue', modulesOuverts) && (
                 <EtatDas2Card dossierId={dossierId} etat={loading ? { etat: 'en_cours' } : calculerEtatDas2({
-                  annee, pieces: piecesValidees, categories, paiements, motifDeLecture: lectureIncomplete ?? caisseIncomplete })}
+                  annee, pieces: piecesValidees, categories, paiements, partsDuReleve: partsDesMouvements,
+                  ecrituresLibres: ecrituresLibresDesMoteurs, motifDeLecture: lectureIncomplete ?? caisseIncomplete ?? motifDesEcrituresLibresLues })}
                   aValider={piecesAValiderSousLaDas2({ annee, pieces: lectureIncomplete === null && piecesAValiderIncompletes === null ? piecesAValider : null, categories })} />
               )}
               <ConcordanceCard
@@ -1661,6 +1677,7 @@ function BoutonCloture({ cloture, valide, onCloturer }: { cloture: boolean; vali
 // plutôt que de retraduire des « postes » maison — et c'est la même structure qui alimentera le PDF.
 function FormulaireAnnuel({
   dossierId, annee, valeurs, formulaire, validee, genere, avisDesPdf, onTelecharger, annexe2035E, annexeSaisie, lectureAnnexe, blocage, blocageDeLAnnexe,
+  periodeDeLAnnexe,
   cotisations, exerciceValide, avertissement, cloture, onCloturer, declaration2035SD, autresImpotsNonRendus }: {
   // La part « autres impôts » des échéances de l'exercice, en centimes (REL2035-Q1 (A)), que le volet social dit sous l'estimation.
   autresImpotsNonRendus: number
@@ -1689,6 +1706,9 @@ function FormulaireAnnuel({
   // Non nul quand l'annexe est due et que sa saisie n'est pas lue en entier (`motifDesSaisies2035E`) : le bouton seul est
   // retenu — le volet social, qui n'en dépend pas, reste montré.
   blocageDeLAnnexe: string | null
+  // La période que le PDF portera au cadre coché de l'annexe (`periodeDeLaDeclaration` du début d'activité lu), que l'avis
+  // d'avant le clic redit ; `'a_lire'` tant que le début n'est pas revenu (annexe-2035e#4). Sans valeur par défaut.
+  periodeDeLAnnexe: { du: string; au: string } | null | 'a_lire'
   // Les échéances du dossier (toutes années) et l'exercice validé ou non : la régularisation estimée du volet social (TNS-Q2),
   // que la carte ne montre que sur des lectures entières (`blocage` nul) et sous son drapeau.
   cotisations: readonly CotisationDeclaree[]
@@ -1789,7 +1809,7 @@ function FormulaireAnnuel({
       ))}
       {/* CE QUE LE PDF PORTERA « À SAISIR », dit avant le clic (ligne 48) : sur une annexe due, jugée sur une lecture entière. */}
       {lectureAnnexe === null && annexe2035E.obligatoire && annexeSaisie !== null
-        && avisAvantLeTelechargement2035E(annexeSaisie).map((avis) => (
+        && avisAvantLeTelechargement2035E(annexeSaisie, periodeDeLAnnexe).map((avis) => (
           <p key={avis} role="note" style={{ margin: 0, padding: '0 16px 12px', color: 'var(--color-warning)' }}>{typo(avis)}</p>
         ))}
       {validee && (
@@ -1842,7 +1862,7 @@ function FormulaireAnnuel({
         </tbody>
       </table>
       </div>
-      <Annexe2035ECard annexe={annexe2035E} saisie={annexeSaisie} lectureIncomplete={lectureAnnexe} />
+      <Annexe2035ECard annexe={annexe2035E} saisie={annexeSaisie} lectureIncomplete={lectureAnnexe} saisiesNonLues={blocageDeLAnnexe} />
       {annee >= PREMIER_EXERCICE_REVENU_BRUT_SOCIAL && <ReportDeclarationRevenus annee={annee} valeurs={valeurs} formulaire={formulaire} />}
       {annee >= PREMIER_EXERCICE_REVENU_BRUT_SOCIAL && (
         <VoletSocialCard dossierId={dossierId} annee={annee} valeurs={valeurs} formulaireValide={formulaire} blocage={blocage} autresImpotsNonRendus={autresImpotsNonRendus}

@@ -40,7 +40,7 @@ const ETAT: Extract<EtatDas2, { etat: 'calcule' }> = {
     pieces: [piece('p2', 90_000), piece('p3', 90_000)], peutEtreLeMeme: [],
   }],
   sansBeneficiaire: [{ id: 'p4', tiers: null, date_piece: '2025-03-04', nature: 'honoraires', centimes: 50_000 }],
-  sansPaiementConnu: [], sansMontant: [],
+  sansPaiementConnu: [], sansMontant: [], horsDesPieces: [],
   totalCentimes: 500_000,
 }
 
@@ -135,6 +135,31 @@ describe('EtatDas2Card', () => {
     expect(telechargements).toEqual([{ nom: 'etat-das2-2025.csv', contenu: etatDas2EnCsv(ETAT) }])
     expect(telechargements[0].contenu.startsWith('\uFEFF')).toBe(true)
     expect(telechargements[0].contenu).toContain('Sans bénéficiaire lu')
+  })
+
+  // das2#1 (relecture adverse du 01/01/2027) : douze virements au remplaçant classés sur le relevé, sans pièce. La 2035 les porte en
+  // AC ; la carte disait « rien à déclarer d'après les pièces validées », sans export.
+  it('des sommes classées sans pièce : jamais « rien à déclarer », dites à part, comptées au total, l’export offert', () => {
+    const horsDesPieces = Array.from({ length: 12 }, (_, i) => ({
+      origine: 'releve' as const, id: `l${i}`, date: `2026-${String(i + 1).padStart(2, '0')}-05`, nature: 'retrocessions' as const,
+      centimes: 250_000,
+    }))
+    const etat: Extract<EtatDas2, { etat: 'calcule' }> = {
+      ...ETAT, annee: 2026, aDeclarer: [], pourMemoire: [], sansBeneficiaire: [], horsDesPieces, totalCentimes: 3_000_000,
+    }
+    render(<EtatDas2Card dossierId="d1" etat={etat} aValider={null} />)
+    expect(document.body.textContent).not.toContain('rien à déclarer')
+    expect(screen.getByText('Aucun bénéficiaire à déclarer').parentElement!.textContent).toBe('Aucun bénéficiaire à déclarer. Total '
+      + 'versé en 2026 sous ces deux catégories, tous bénéficiaires confondus (pour mémoire, sans bénéficiaire lu et sans pièce '
+      + 'compris) : 30\u202f000,00\u00a0€.')
+    const liste = screen.getByText(/^Classées sans pièce/).parentElement!
+    expect(liste.querySelector('strong')!.textContent).toBe('Classées sans pièce, sur le relevé ou par une écriture libre — '
+      + 'bénéficiaire à identifier, comptées à part (12)')
+    expect(within(liste).getAllByRole('listitem')[0].textContent).toBe('Mouvement du relevé du 05/01/2026 — Rétrocessions — '
+      + '2\u202f500,00\u00a0€')
+    expect(liste.textContent).toContain('peut alors passer le seuil')
+    fireEvent.click(screen.getByRole('button', { name: 'Exporter l’état (CSV)' }))
+    expect(telechargements[0].contenu).toContain('Sans pièce — bénéficiaire à identifier')
   })
 
   it('rien de versé sous ces catégories : la phrase, aucun export', () => {
