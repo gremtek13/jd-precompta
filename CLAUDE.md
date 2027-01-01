@@ -165,6 +165,10 @@ janvier 2027 ; « Dossier fictif de démonstration » (`de305000`, restauré le 
     `npm:resend@6.50.0` épinglé, la dernière tentative consignée, 401 et 403 de Resend passagers, un fichier sans réponse retiré, une panne passagère de la
     lecture ou du compteur ne déposant rien (l'e-mail se rejoue) ; un relevé OFX ou QIF reçu rangé en relevé bancaire, sans lecture → « DEPOT-EDGE-Q1 : LES EDGE FUNCTIONS NE RETIRENT QUE SUR UN REFUS
     RENDU ».
+    Une trace de pièce jointe écartée que la base n'écrit pas, en panne passagère, se rejoue (503) ; la seconde des PDF ne compte que
+    leurs lectures ; le lecteur de PDF (`lib/texteDUnPdf.ts`, copié) vérifie sa durée dans chaque boucle que le fichier fait durer, et
+    une recherche s'arrête à la fin de son morceau (`texteDUnPdfHostile.test.ts`) → « 01/01/2027 — LE LECTEUR DE PDF ET L'OFX DEVANT UN
+    FICHIER HOSTILE » et « 01/01/2027 — LES CORRECTIONS DE LA RELECTURE, SECONDE PARTIE ».
   - `send-email` (facture : le cabinet et le client « Ventes », trente e-mails par dossier et par jour de Paris pour un client ; relance
     de pièces : le cabinet seul ; relance d'une facture en retard : le cabinet et le client « Ventes », dans le même plafond ; relance
     d'une demande du cabinet : vers un accès « Dossier » seul, dans le plafond commun aux relances) ; l'e-mail d'une facture qu'une
@@ -173,6 +177,9 @@ janvier 2027 ; « Dossier fictif de démonstration » (`de305000`, restauré le 
     d'un avoir cite sa facture, lue en base → « FACT-Q1 À Q3 ET DEUX DURCISSEMENTS DES EDGE FUNCTIONS ».
   - `superpdp-credentials`, `superpdp-sync`, `superpdp-emit` — Super PDP ; le client « Ventes » relie et transmet, la réception reste
     au cabinet ; un identifiant de la liste qui n'est pas un entier exact s'écarte et se compte.
+    `superpdp-sync` pagine la relève vers les plus anciennes (`ending_before_id`, `has_before`), 100 factures nouvelles et 20 pages au
+    plus, `tronquee` le dit ; un avoir ou un type BT-3 inconnu entre sans montants, en confiance « basse »
+    (`typesDeDocumentCopie.test.ts`, SPDP-AVOIR-Q1) → « 01/01/2027 — LES CORRECTIONS DE LA RELECTURE, SECONDE PARTIE ».
   - `proposer-categorie` (sur un clic, rien d'écrit ; une pièce de vente, ou « autre » en santé, refusée en 422 avant toute dépense, le
     bouton absent de sa fiche) ; `evaluer-extraction` (harnais de MESURE, facturé dans une fenêtre datée seulement) ;
     `taux-change-bce`, réservée à un compte RATTACHÉ comme `extract-piece` (son bloc APPELANT recopié) → « TAUX-CHANGE-BCE CONTRÔLE SON
@@ -182,6 +189,8 @@ janvier 2027 ; « Dossier fictif de démonstration » (`de305000`, restauré le 
     adresse changée sans être ressaisi ; `recevoir_achat` ne retire ses fichiers que sur un refus rendu par la base, le retrait vérifié
     (bloc `retraitDuDepot`, copié de `lib/retraitDuDepot.ts`) → « DEPOT-EDGE-Q1 : LES EDGE FUNCTIONS NE RETIRENT QUE SUR UN REFUS
     RENDU ».
+    `plateforme-agreee` refuse un nom qui embarque une adresse IP (formes de nip.io et sslip.io) ; un nom ordinaire qui résout vers une
+    adresse interne reste hors d'atteinte (ADRESSES-Q1) → « 01/01/2027 — LES CORRECTIONS DE LA RELECTURE, SECONDE PARTIE ».
 
 ## Stack technique
 
@@ -375,6 +384,12 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   copié : le code, le statut ou le nom) et par le harnais HTTP (`textesDesPannes`) ; un refus définitif connu de la base se rend en 409 sous une phrase de la
   fonction, reconnu au code ET à sa raison confrontée à l'export (`lib/refusDeLaReservation.ts`) → « 25/12/2026 — ONZE EDGE FUNCTIONS REDÉPLOYÉES » ; les
   règles du validateur de Super PDP gardées à l'écran (VALIDATEUR-Q1 ouverte) → « 25/12/2026 ».
+  Cela vaut aussi pour les Edge Functions : un 502 à 530 sans phrase se dit délai, seul un 503 BOOT_ERROR reste « indisponible » ; sous
+  une passerelle, un geste coupé le dit du service, jamais de la connexion → « 01/01/2027 — LES CORRECTIONS DE LA RELECTURE, SECONDE
+  PARTIE ».
+  Un envoi d'e-mail dont l'issue n'est pas connue se reconnaît par `issueDeLEnvoiInconnue` (`lib/envoisReserves.ts`) : coupure, délai,
+  502 sans corps ou 502 « issue inconnue » de `send-email`, jamais le 502 définitif → « 01/01/2027 — LES CORRECTIONS DE LA RELECTURE,
+  SECONDE PARTIE ».
 - **Extraction : le modèle CITE, il ne calcule jamais** (`lib/extractionChamps.ts`) : la chaîne imprimée, vérifiée dans
   le texte source (accents jamais aplatis), puis analysée ; OCR obligatoire, citation best-effort ; jamais les valeurs
   au journal → « le modèle CITE, il ne calcule jamais ».
@@ -648,8 +663,17 @@ ses drapeaux levés, sauf mention.
   refuse l'acceptation en ligne à tout auteur, la restauration comprise : l'ouvrir est une migration (ce drapeau remplacé, la fonction
   du client ajoutée), jamais la constante seule. Sans migration : `DU_CONTRE_PAYE_PREVU` (jusqu'à un premier import réel),
   `PROFIL_QUADRA_OFFERT` et `PROFIL_TRA_OFFERT` (jusqu'à un essai réel).
-- **À redéployer** : `receive-email` (une pièce jointe que le temps restant ne permet pas de lire ne se dépose plus sans lecture), puis
-  `extract-piece` (un mois abrégé lu, « APPEL » en mot entier, les deux compteurs de pages sous leur borne ; 01/01/2027).
+- **À redéployer**, dans cet ordre, `receive-email` TOUJOURS avant `extract-piece` : `receive-email` (une pièce jointe que le temps
+  restant ne permet pas de lire ne se dépose plus sans lecture ; la lecture d'un PDF hostile bornée en durée, blocs `texteDUnPdf` et
+  `formatOfxQif` ; une trace écartée en panne passagère se rejoue), puis `extract-piece` (un mois abrégé lu, « APPEL » en mot entier,
+  les deux compteurs de pages sous leur borne ; `lecture_passagere` sur un appel sans réponse, Textract non interrogé sous 3 s de
+  reste), puis `send-email` (Resend épinglé, envoi sous 25 s, issue inconnue notée), `plateforme-agreee` (noms embarquant une adresse
+  IP refusés, retrait cherché au stockage, `decimal` du CII), `superpdp-sync` (relève par `ending_before_id`, copie de `lireTout`),
+  `superpdp-emit` (dépôt retenté, `decimal` du CII, « Actualiser » d'une facture jamais transmise refusé), `agent-comptable` (copie de
+  `lireTout`, ligne de la sortie d'un bien, barème repris), `create-client-access`, `create-team-member`, `create-cabinet`,
+  `delete-cabinet` (la réponse perdue d'un compte créé ou d'un cabinet retiré dite « peut-être »), `superpdp-credentials` (une erreur
+  sans code est une réponse perdue) et `evaluer-extraction` (sonde « cles » sous 15 s) (01/01/2027, sur l'accord du cabinet) → «
+  01/01/2027 — LES CORRECTIONS DE LA RELECTURE, SECONDE PARTIE ».
 - **Questions ouvertes nommées dans ce fichier** : COURSES2-Q2, PAGESQ3-Q1, MAIL-REPONSE-Q3, PATIENTSQL-Q8, VALIDATEUR-Q1,
   CC2035-Q1, COT-DEBUT-Q2, MANQ2Q1-Q6 et Q7, BANQUENEUF-Q1 à Q5, CONC-SORTIE-Q2 à Q4, OEC9Q2Q1-Q1, NOE7-Q1, BOR6-Q2, A4B3-Q6,
   P3-INTEG (B), EXP-Q2 à Q5, EXP5-Q1 et Q2, LM-Q10, INV-Q12, BLANCH-Q1, 48-Q9, EXD-Q1 à Q8, et celles de
@@ -694,6 +718,8 @@ ses drapeaux levés, sauf mention.
   `cleFournisseur`, seuil et date limite par millésime sourcé ; les pièces à valider dites, jamais comptées ; les redevances de
   collaboration hors de l'état ; les amendes par `lib/sanctionsDeLaDas2.ts` seul, sous condition, jamais devinées → « L'ÉTAT
   PRÉPARATOIRE DE LA DAS2 ».
+  Les AC et honoraires que la 2035 compte sans pièce (relevé, écritures libres) sont listés à part, « bénéficiaire à identifier »,
+  comptés au total, jamais « rien à déclarer » (das2#1) → « 01/01/2027 — LES CORRECTIONS DE LA RELECTURE, SECONDE PARTIE ».
 - **L'écriture libre de l'expert-comptable** (une OD source du brouillon ; `lib/ecritureLibre.ts`, la lecture
   `lib/ecrituresLibresLecture.ts`, nulle = aucun calcul, passée à chaque moteur) : tout compte du cabinet qui suit le dossier l'écrit ;
   en trésorerie, chaque ligne de résultat sous un poste ou « hors de la 2035 » (un écart déclaré, dit à la validation), une charge ou
@@ -948,6 +974,9 @@ prend une version POSTÉRIEURE à celle du bloc de celle-ci (`rejouer.py` rebât
 RÉPÉTITION DES PRÉPARÉES À 352 ». Sous le mode automatique de
 la session, son garde-fou peut refuser `apply_migration` malgré l'accord : ne rien contourner, le cabinet colle ou quitte ce mode le
 temps de l'appel → « 28/12/2026 — LES 119 ET 122 EN PRODUCTION (339, 340) ».
+La veille sous le 15/01 ne joue ni 12o ni ce qui l'attend (12s, 12u, 12j de janvier) : le RÉSUMÉ de la répétition compte ses constats
+depuis le 01/01/2027 ; `second-compte` et `tout-le-parcours` se rejouent sous le 20/01 → « 01/01/2027 — LA VEILLE REJOUÉE À 352, PASSES
+1 À 5 ».
 
 ## Feuille de route — page Notion à tenir à jour
 
@@ -1069,6 +1098,8 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   TOTAL terminé par la clé primaire ; `lecturesPaginees.test.ts`, `lecturesSignalees.test.ts`) → « Et la TABLE se pagine
   aussi ». **Une lecture que deux écrans comptent s'écrit une fois** ; un compte ne se dit que de listes TOUTES lues en
   entier. **Une liste plafonnée dit qu'elle l'est** (`tronque`).
+  Une liste changée entre deux tranches (compte ou `id` revenu) se relit une fois, puis se dit partielle → « 01/01/2027 — LES
+  CORRECTIONS DE LA RELECTURE, SECONDE PARTIE ».
 - **Stockage** : tout retrait par `retirerFichiers` (journalise, ne lève jamais) ; `list()` se pagine ; la suppression
   d'un dossier rend un bilan ; celle d'un cabinet retire son logo PUBLIC, la ligne d'abord, les
   fichiers de son seul préfixe ensuite (ligne 22.61) → « LA QUESTION QUI DÉCIDE N'A JAMAIS ÉTÉ POSÉE DU STOCKAGE »,
@@ -1145,6 +1176,9 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   « maintenant » (`datesUtc.test.ts`) ; côté Edge Functions, le jour de Paris par `Intl` → « ET CETTE RÈGLE-LÀ N'ÉTAIT
   GARDÉE PAR RIEN ».
 - **Un test ne tire jamais l'année, le mois ni le jour de l'horloge de la machine** (`horlogeDeLaMachineDansLesTests.test.ts`, 24/12/2026 : tous les tests de `src/` et les fabriques de `src/test/`) ; le jour de Paris par `anneeEtMoisEcoules`/`aujourdHuiAParis`, une date fixe, ou une exception comptée → « L'HORLOGE DE LA MACHINE DANS LES TESTS, GARDÉE PAR UN SCANNER ».
+- **Un essai de la base tire ses dates du jour de Paris, jamais d'une année en dur** : il ne compare l'horloge à une année ou à une
+  date en dur que pour une borne basse, et une année de référence se joue décalée sur l'année qui précède le jour à Paris
+  (`annee_de_l_essai`, `essaisALHorlogeDuJour.test.ts`) → « 01/01/2027 — CINQ ESSAIS SE JOUENT À TOUTE DATE : L'ANNÉE DE L'ESSAI ».
 - **`formatDate` discrimine sur la FORME** ; jamais `new Date(v).toLocale…String` sur une valeur
   (`datesAffichees.test.ts`) → « UNE DATE CIVILE N'A PAS DE FUSEAU ». **« Maintenant » ne se lit jamais au chargement
   d'un module** (`maintenantFige.test.ts`) → « LU AU CHARGEMENT D'UN MODULE EST FIGÉ ».
@@ -1496,6 +1530,10 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   Paris ; l'UTF-16 lu par sa marque, un nul refusé ; une dernière ligne sans décimales d'un fichier sans fin de ligne ni contrôle, dite ;
   une opération d'un PDF datée après le jour de Paris s'écarte et se compte ; un solde de clôture daté après le jour de l'import ramené à
   ce jour, OFX compris → « L'IMPORT D'UN RELEVÉ PAR FICHIER ÉPROUVÉ CONTRE LES EXPORTS RÉELS DES BANQUES ».
+  Le montant d'un relevé PDF ne commence pas après le « / », le « - » ou le « . » d'une date, ni son signe après une lettre ou un
+  chiffre, « − » est un moins (`lib/relevePdf.ts`, nl-19#1 ; « PRLV 042 123,45 » au cabinet, RELEVEPDF-AMBIGU-Q1) ; un PDF qui ne
+  s'ouvre pas se dit par une phrase fixe (`lib/pdfText.ts`, nl-16#1) → « 01/01/2027 — NL-19#1 ET NL-16#1 : LE MONTANT D'UN RELEVÉ PDF
+  ET SES REFUS ».
 - **Le contrôle d'un OFX** : par l'enchaînement avec le relevé précédent, sinon par le solde saisi (`lib/controleDeLOfxParLEnchainement.ts`) ;
   les opérations du jour de jonction, que le relevé précédent clos le soir compte déjà, ne s'importent pas, dit dans l'aperçu ; un solde
   saisi qui ne boucle pas retient l'import, « Je n'ai pas ce solde » restant offert ; l'aperçu dit le jour qu'un OFX laisse ouvert puis

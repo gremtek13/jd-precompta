@@ -64786,3 +64786,215 @@ chaque perte relue par un vérificateur chargé de la réfuter.
   aucun mot du texte condensé n'a disparu hors de ce qui a été corrigé exprès.
 
 La règle qui en sort, en tête de CLAUDE.md : une condensation se vérifie avant d'être fusionnée.
+
+### 01/01/2027 — LES CORRECTIONS DE LA RELECTURE, SECONDE PARTIE
+
+Par lot, un commit par constat, son identifiant dans le message ; rien n'est déployé : les fonctions à redéployer et les fiches posées
+au cabinet sont dites en fin de puce.
+
+- **an-neuf** (c259, 3) : le barème repris et pas encore publié (`BAREMES_A_CONFIRMER`) se dit aussi dans Clôture et avant la
+  validation (`bareme-kilometrique-a-confirmer`, attention, `avisDuBaremeDesVehicules`), et retirer l'année fait taire les trois
+  endroits (an-bareme-km#1) ; la phrase de la première année tenue suit `exercicesAReclamer` (4e paramètre obligatoire de
+  `phraseDeLaPremiereAnnee`, an-exercice-propose#1) ; la raison « solde daté après la fin de la liste » d'un OFX donne son remède
+  (an-jour-j#2). Rien à redéployer.
+- **socle** (c247, 7) : `lireTout` relit une liste changée entre deux tranches (compte ou `id` revenu), puis la dit partielle, copies
+  des fonctions et sauvegarde de même ; un relais 502 à 530 devant une Edge Function se dit `delai`, seul le 503 BOOT_ERROR reste
+  `indisponible` ; le cache des taux ne sert que la cotation de la date ou du vendredi ; le faux PostgREST suit 297 et `!inner`. Limite
+  : une suppression avant la position lue plus une insertion après, à compte égal, reste invisible. À redéployer : agent-comptable et
+  superpdp-sync (copie de `lireTout`). Aucune fiche.
+- **edge-reponses** (c257, 8) : send-email épingle Resend 6.50, envoie sous 25 s, note l'échéance en issue inconnue et garde la
+  réservation, jamais un second envoi ; create-client-access, delete-cabinet et superpdp-credentials tiennent une erreur sans code de
+  la base pour une réponse perdue (relue ou dite « peut-être fait ») ; delete-cabinet retire le compte du chef qu'un 404 croisé a
+  retiré ; create-cabinet dit « le compte a peut-être été créé » sur un 5xx ou sans statut ; evaluer-extraction borne la sonde « cles »
+  à 15 s par question et le motif à 16 Kio (`edgeReponsesPerdues.test.ts`). Restent : les lectures de la base de send-email et
+  `journaliser_relance_de_demande` sans délai, `createUser` sans délai dans create-cabinet, le même « échec certain » dans
+  create-team-member et sur la voie « compte créé » de create-client-access. À redéployer : send-email, create-client-access,
+  delete-cabinet, create-cabinet, superpdp-credentials, evaluer-extraction.
+- **ventes-a** (c238, 11) : trois réponses perdues laissaient refaire le geste (l'article créé depuis une facture, l'e-mail d'un devis,
+  l'effacement d'un client) ; elles se tranchent sur la liste relue (`creationCoupee`) ou retiennent la fenêtre
+  (`issueDeLEnvoiInconnue`, `lib/envoisReserves.ts`) ; une modification coupée repart de la fiche relue, « Mes informations » relit
+  après une coupure, la facture figée nomme l'avoir au lieu de renvoyer à l'onglet TVA ; `decimal()` refusait les prix à deux décimales
+  dès 16 384 € (tolérance fixe plus petite que l'erreur du flottant), sa tolérance suit la grandeur dans les deux fonctions qui
+  transmettent. Hors périmètre signalé : « Enregistrer ce client » (`sousVerrouContact`) de `FactureFormModal`, même motif
+  qu'articles#1 (corrigé ensuite par c272, jourb-11#1). À relire par le cabinet : les deux phrases de `REFUS_CII_DU_STATUT_FIGE`. À
+  redéployer : plateforme-agreee et superpdp-emit (`decimal` du CII).
+- **nl-divers** (c261, 8) : une couleur d'accent saisie sans « # » s'écrit normalisée (`normaliserCouleurHex`, nl-6#1) ;
+  `loyers-de-vehicules-avec-une-part` suit l'année des paiements en trésorerie (nl-13#1) ; la note due au particulier se juge, sur une
+  finale, au TTC hors reprise de l'acompte (nl-15#2, arrêté 83-50/A, art. 1) ; « N pièces à valider » ouvre Justificatifs sur « À
+  valider », tous exercices (nl-15#1) ; une ligne scindée par le FEC passe hors des blocs de l'onglet Écritures (nl-18#1) ; un terrain
+  sorti ne compte que les annuités d'avant sa sortie (nl-23#1) ; la clôture rejouée compte les textes lus retirés (`count: 'exact'`,
+  nl-6#2) ; un avancement incomplet se dit 99 % au plus (`lib/pourcentageAffiche.ts`, nl-2#1). Rien à redéployer.
+- **sql-neuf** (c254, 4) : Banque relit le statut et l'échéance avant `rapprocher_cotisation`, qui remplaçait en silence un
+  rapprochement fait depuis la lecture (sql-5#1, `lib/mouvementDUneEcheanceRelu.ts`, la fenêtre restante est en base) ; les refus de
+  `garder_designation_des_fiches_liees` et `garder_designation_des_lettres` se disent avant le clic (sql-22#1) ; une pièce qui porte
+  une part n'est plus alignée sur la banque, ce qui n'a pas suivi se dit à « Associer » (sql-15#1) ; le 23514 de `fixer_echeance_piece`
+  est réécrit aux mots du client (sql-13#1). Rien à redéployer. Fiche : PART-RAPPROCHE-Q1.
+- **nl-10#1** (c262) : l'export vers un logiciel partait sur l'original XML (.txt) d'une facture reçue d'une plateforme et la comptait
+  manquante sous un motif faux ; `PieceDesJustificatifs` porte `lisible_path`, `justificatifsDeLExport` joint le fichier que montre
+  `fichierAMontrer` et écarte avant le clic un texte sans version lisible ; le paquet d'archive, la copie des fichiers, le pack et la
+  piste d'audit, relus, sont sans défaut de cette forme. Rien à redéployer. Fiche : EXP-XML-Q1.
+- **edge-adresses** (c258, plus an-assistant#2) : plateforme-agreee refuse un nom qui embarque une adresse IP sous toutes les formes de
+  nip.io et sslip.io (« xn-- » passe ; un segment de 8 ou 32 chiffres hexadécimaux est refusé et dit, `edgeAdressesEmbarquees.test.ts`)
+  ; un nom ordinaire qui résout vers une adresse interne reste hors d'atteinte (`connexions_plateformes` est vide en production) ; «
+  Relever ma plateforme » passe `pourLEspace('client')` (trois réécritures de plus) ; superpdp-emit refuse « Actualiser » une facture
+  jamais transmise avant la demande du jeton ; agent-comptable décrit la ligne de la sortie d'un bien dans `lister_ecritures` et copie
+  `BAREMES_A_CONFIRMER` : à la publication du barème, l'entrée se retire des deux côtés (`agentComptableBaremesAConfirmer.test.ts`). À
+  redéployer : plateforme-agreee, superpdp-emit, agent-comptable. Fiche : ADRESSES-Q1.
+- **banque-a** (c242, 13) : financement, solde d'ouverture d'un compte ajouté hors du rythme, échéancier et durée retenus sur une
+  lecture partielle des rapprochements ; « Ma trésorerie à 90 jours » dit la cotisation échue depuis le dernier relevé contrôlé avec sa
+  somme, et l'absence d'échéance en janvier sans montant ; prévision publiée : mois le plus bas parmi les mois à venir, jour de Paris
+  relu (`useJourDeParis`, sql-19#1) ; une moitié au 580 que deux mouvements attendent ne se propose à aucun ; « Retirer cet import »
+  dit les propositions écartées qui partent (REMEDEPROP-Q2 (A)) ; la validation nomme le solde d'ouverture « retenu » d'un compte
+  ajouté ; IMPORT-TARDIF-Q1 (A) vaut aussi pour la connexion bancaire. Restent : une écriture libre au 512 entre encore dans le rythme
+  du plan de trésorerie ; un impôt échu depuis le dernier relevé a le même angle mort que previsions#1. Rien à redéployer, aucune
+  fiche.
+- **ventes-b** (c239, 10) : un taux de pénalités figé qui dit une autre période que l'an se lit illisible et passe au taux de la loi,
+  jamais converti (reglements-relances#1 ; 1,5 % par mois, 60 jours, 1 000 € : 20,38 € au lieu de 2,47 €) ; l'import des factures
+  reprises redit avant le clic l'étape 7 d'`importer_factures`, la forme des numéros, la série continuée et le signe, sa date prise à
+  Paris (factures-reprises#1 à #3) ; l'échéance de déclaration d'un encaissement ne se dit que si une obligation est en jeu (diff-28#1)
+  ; un refus définitif de la relève du client ne se promet plus à la suivante (achats-client#1) ; un retrait d'import coupé se dit «
+  peut-être fait » et ses originaux restés aussi (sql-10#1) ; sans « Banque », « Retirer » dit que la base jugera le mouvement cité
+  (`MOUVEMENT_JUGE_PAR_LA_BASE`, texte neuf à relire) ; un semestre sans taux de la BCE montre l'indemnité et la part sans taux
+  (an-penalites-bce#1). Rien à redéployer. Fiche : RELANCE-UNITE-Q1.
+- **nl-pdf** (c260, nl-19#1 IMPORTANT et nl-16#1) : voir l'entrée « NL-19#1 ET NL-16#1 » plus bas. Rien à redéployer. Fiche :
+  RELEVEPDF-AMBIGU-Q1.
+- **banque-b** (c243, 9, bilan#1 rendu au cabinet) : la balance reprise ne devine plus sa paire de colonnes, la paire du solde
+  l'emporte, une paire incertaine se refuse (balance-reprise#1, `phraseDuRefusDesColonnes`) ; un mot-clé de fournisseur se reconnaît en
+  mot entier et l'assurance maladie ne reçoit aucune proposition (categories-dossier#2, `lib/suggestionTiers.ts`), les lots de
+  catégorisation retenus sur une lecture partielle (#3) ; « Régler le plan » et « Appliquer le modèle » disent avant le clic les
+  à-nouveaux présents et le 512 propre (sql-plan#1, plan-comptable#1) ; remplacer ou retirer les à-nouveaux dit la caisse rendue
+  négative (sql-6#1, `refusDeLaCaisseALaReprise`) ; `soldes_reportes` fait de l'exercice qu'il ouvre une année du dossier
+  (scen-annee-2025-puis-2026#1) ; le 54 n'a plus de libellé propre (plan-comptable#2) ; le remède d'un bien repris sorti dit de retirer
+  d'abord sa sortie (scen-bien-repris#2). Rien à redéployer. Fiche : BILAN-VENTES-Q1.
+- **fonctions** (c248, 9, dix commits) : extract-piece rend `lecture_passagere` sur un appel de lecture sans réponse et receive-email
+  rejoue au lieu de déposer sans lecture (diff-33#1), n'interroge plus Textract sous 3 s de reste (diff-36#2) et n'attend plus
+  PARTIAL_SUCCESS jusqu'à la borne (1701#2) ; receive-email : la seconde des PDF ne compte que leurs lectures (scen-depot-mail#1), une
+  trace de pièce jointe écartée en panne passagère se rejoue en 503 (1901#1) ; superpdp-sync lit par `ending_before_id`
+  (`starting_after_id` sous `order=desc` ne lisait que les 100 plus récentes), dit `tronquee`, et fait entrer un avoir ou un type
+  inconnu sans montants en confiance basse (`typesDeDocumentCopie.test.ts`) ; plateforme-agreee cherche au stockage le fichier que le
+  retrait ne nomme pas (diff-36#3) ; superpdp-emit retente un dépôt que la transmission n'enregistre pas, « Actualiser » le reprend
+  après 150 s. Risques dits : superpdp-sync suit la référence bêta de Super PDP sans l'avoir éprouvée (bac à sable) ; la reprise
+  suppose que le numéro porté par la facture est celui de la transmission restée « envoi » ; la recherche de plateforme-agreee suppose
+  un stockage qui cherche par début de nom. À redéployer dans cet ordre : receive-email, extract-piece, plateforme-agreee,
+  superpdp-sync, superpdp-emit. Fiches : TEXTRACT-PARTIEL-Q1, BOR6-SECONDE-Q1, SPDP-AVOIR-Q1.
+- **jour2-textes** (c273) : le remède d'un OFX téléchargé après sa période dit « enchaîné au relevé précédent ou par le solde
+  d'ouverture saisi », le solde ne se demande plus quand le relevé précédent existe (jourb-3#1) ; la phrase de la première année tenue
+  reçoit les exercices clos et validés à part (`ExercicesClosOuValides`) : validé sans être clos, l'exercice précédent ne se réclame
+  plus au cabinet, et la phrase dit que « Mes pièces » et l'accueil du client le réclament jusqu'à sa clôture (jourb-2#1). Rien à
+  redéployer, aucune fiche.
+- **jour2-ventes** (c272) : le refus d'une facture figée garde sa cause et dit son remède (`REFUS_CII_FIGES`, une phrase par cause et
+  par sorte de document ; G1.47 conditionnel ; un avoir figé jamais renvoyé à un avoir ; jourb-14#1, 16#1, 16#2) ; « Enregistrer ce
+  client » juge sa création coupée sur la liste relue (jourb-11#1) ; Clients et Articles disent qu'une modification coupée refait la
+  fenêtre sur la fiche relue (`phraseDeLaFicheRelueApresUneCoupure`, jourb-13#1) ; « Mes informations » garde son formulaire après une
+  relecture refusée (jourb-15#1) ; `espaceVentes.ts` à 81. Rien à redéployer. Fiche : CIIFIGE-Q1.
+- **jour-documents** (c269) : le § 4.4 du jour J dit le piège de l'OFX téléchargé après coup pour 2025 aussi et la demande au praticien
+  (un seul OFX du 01/01/2025 au jour même couvre 2025 et 2026 ; sans relevé contrôlé, la validation de 2025 se retient avec deux
+  comptes et `ouverture-sans-reprise` ne se déclenche pas ; réserve non vérifiée : une banque peut borner l'historique d'un OFX,
+  l'aperçu tranche) ; l'étape 6 du plan de reprise dit le type à redonner à chaque fichier (jour-14#1) ; le déroulé dit décembre «
+  jusqu'au 30/12/2026 » (jour-14#3) ; les valeurs à guetter relevées au 01/01/2027 (jour-2#1). Rien à redéployer, aucune fiche.
+- **jour-ecrans** (c268, 9) : `dateRelative` ne dit plus « hier » d'un instant du jour même au retour à l'heure d'hiver (jour-19#1) ;
+  les chèques du passage d'année se taisent à la frontière du dernier exercice validé (jour-4#1) ; la confirmation de l'adresse de
+  réponse ne promet plus « tous les e-mails du dossier » (jour-13#1) ; le fil des précisions rend le focus perdu pendant l'envoi
+  (jour-20#1, GESTES-Q1) ; l'arrêt d'un lot d'associations coupé ne dit plus non partie la tranche coupée (jour-15#2) ; le bilan de
+  l'import ne dit plus « n'a pas ses deux soldes » de deux soldes datés à venir (jour-12#1) ; « Retirer » une échéance nomme l'avis
+  rattaché de toute catégorie (jour-15#1) ; la fiche d'un solde offre « Effacer la saisie » quand une décision a été prise depuis
+  (jour-8#1) ; le bouton du paquet d'archive ne se démonte plus pendant la fabrication (jour-10#1). Rien à redéployer, aucune fiche.
+- **declarations-a** (c240, 6) : la carte de l'annexe 2035-E dit « à saisir » comme le PDF, le plafonnement et le JU se taisent tant
+  qu'ils dépendent d'une ligne non saisie (annexe-2035e#1) ; les cartes des saisies (2035-E et 2035) sont clées sur le dossier et
+  l'exercice et suivent la relecture (#2) ; saisies non lues, la carte le dit et tait totaux, lignes supposées et cadre (#3) ; l'avis
+  avant le clic dit la période du PDF (#4) ; écart rendu sans véhicule au barème, Clôture dit ce que ni la ligne 23 ni le cadre 7 ne
+  portent (saisies-2035#1) ; les AC et honoraires que la 2035 compte sans pièce sont listés à part, comptés au total, dans le CSV et le
+  détail du point, et l'état se tait sur des écritures libres non lues (das2#1, `calculerEtatDas2` à deux entrées de plus,
+  obligatoires). Rien à redéployer. Fiches : DAS2-SANSPIECE-Q1, DAS2-SANSPIECE-Q2, CADRE7-LIBRE-Q1.
+- **jour2-edge** (c271) : `suppressionDossier.test` et `envoisReserves.test` remis à la règle du relais (erreurs-coupures#1 et #2) ; la
+  relance d'une demande juge l'issue inconnue par `issueDeLEnvoiInconnue`, le code mort du 502 « indisponible » retiré (jourb-6#1,
+  suite2-envois#1) ; l'assistant dit un relais (502 à 530, hors 504) sous ses propres mots (jourb-6#2) ; delete-cabinet dit le compte
+  du chef dans le 404 croisé (jourb-9#1), rétablit le chef quand la relecture échoue et tient un 23503 pour la preuve du départ
+  (jourb-9#2) ; create-client-access et create-team-member disent « le compte a peut-être été créé » sans statut ou en 502, 503, 504
+  sans code, create-cabinet garde l'échec pour un 5xx qui porte un code (jourb-9#3) ; le harnais refuse une panne `apresEcriture` sous
+  le jeton d'un utilisateur (jourb-9#4). À redéployer : delete-cabinet, create-client-access, create-team-member, create-cabinet.
+  Aucune fiche.
+
+Observé au passage : `edgeEcheancierDUnAvis.test.ts`, test daté, était rouge du 1er au 10 janvier (c248 ne l'a pas touché ; son
+attente suit `aujourdHuiAParis()` depuis « LA VEILLE À 352 »).
+
+### 01/01/2027 — CINQ ESSAIS SE JOUENT À TOUTE DATE : L'ANNÉE DE L'ESSAI
+
+- Le 01/01/2027, `caisse`, `caisseSuppression`, `cotisationPersonnelle`, `piecesHorsDeFrance` et `retraitPaiementPersonnel` se disaient
+  impossibles par leur garde `… <> 2026`. Garde ôtée, leurs 1 046 verdicts étaient justes : elle seule les retenait.
+- Forme retenue : `annee_de_l_essai`, l'année du jour à Paris moins un (un exercice passé et clos, le 1er janvier compris). Le moteur
+  décale 2026, 2025 et 2024 dans le libellé, la requête et l'attendu de chaque étape, avant les identifiants ; le décalage est nul en
+  2027.
+- Écartés : ôter la garde seule (les dates vieillissent sans bruit) ; des marqueurs `{AN}` (les tests TS relisent les étapes
+  littérales).
+- En passant : depuis le 16/11/2026, l'accès du client d'essai à `test` rendait trois de ces essais impossibles en production ; ils
+  prennent le dossier du client hors de `test` (6f4f7ac3, comme le 10/10/2026).
+- Joués au jour réel et sous six horloges libfaketime jusqu'au 15/06/2031 ; deux mutations par essai mordent. Passe « tous » : 264/8
+  avant la chaîne, 268/4 après, 0 impossible.
+- Phase « avant » rejouée au 15/02, au 01/07 et au 31/12/2027 : aucun autre essai ne tombe. libfaketime ne juge pas les essais à deux
+  sessions qui attendent un blocage mortel.
+- Le scanner `essaisALHorlogeDuJour.test.ts` refuse qu'un essai neuf reprenne la garde. Six commits réunis ; rien à redéployer, aucune
+  fiche.
+
+### 01/01/2027 — NL-19#1 ET NL-16#1 : LE MONTANT D'UN RELEVÉ PDF ET SES REFUS
+
+- nl-19#1 (IMPORTANT) : la fin d'une date ou d'une référence collée au montant en devenait les milliers — « CB LECLERC 27/12/25 123,45
+  » lu 25 123,45 €, « 03/01 123,45 » lu 1 123,45 €, « VIR REF-12 123,45 » lu −12 123,45 €, un solde aussi. `montantRegex` ne commence
+  plus après « / », « - » ou « . » ; le signe ne suit ni lettre ni chiffre ; « − » (U+2212) est un moins. L'aperçu et l'import passent
+  par la même lecture (`BanqueTab.test.tsx`) ; les mutations mordent.
+- Reste ambigu, au cabinet (RELEVEPDF-AMBIGU-Q1) : « PRLV 042 123,45 » lu 42 123,45 €, les positions des fragments n'arrivant pas à la
+  lecture ; le contrôle de solde ne l'attrape qu'avec deux soldes, après l'import, sans nommer la ligne. Non corrigés : « – » (U+2013)
+  n'est pas un moins ; « FRAIS-12,50 » n'est plus lu (ligne ignorée comme toute ligne sans montant reconnu).
+- nl-16#1 : un PDF qui ne s'ouvre pas se dit par une phrase fixe (mot de passe, abîmé, page N), reconnue au nom de l'exception de
+  pdf.js (vérifié sur 6.2.108 hors navigateur) ; le morceau périmé passe tel quel ; la tâche pdf.js est détruite (`lib/pdfText.ts`).
+- Risque dit : `relevePdf.test.ts` appelle `operationsDuPdf(…, '2026-02-15')` et `controlerSolde`, que le lot des soldes datés à venir
+  a modifiés : à rejouer après l'intégration. Rien à redéployer.
+
+### 01/01/2027 — LE LECTEUR DE PDF ET L'OFX DEVANT UN FICHIER HOSTILE
+
+- edge-receive-email-951#1 : le /W d'une police composite bouclait sans fin au-delà de 2^53 (« c++ » n'avait plus d'effet) : 600 octets
+  gelaient receive-email. Un CID est désormais un entier sûr, une plage inversée arrête la lecture, 200 000 largeurs au plus.
+- Relu boucle par boucle : `chercher` et `chaineHexa` cherchaient au-delà de leur fin (17 s ; 4,7 s et 1,2 Go) ; un objet d'un flux
+  d'objets se lisait jusqu'au bout du flux ; quatre cas relisaient le fichier à chaque « obj » ; la durée n'était vérifiée ni dans le
+  lexeur ni dans six autres boucles. Tout suit maintenant la durée donnée (`texteDUnPdfHostile.test.ts`).
+- nl-11#1 : la reconnaissance d'un OFX 2.x était exponentielle (321 octets) ; l'import d'un OFX était quadratique (`releveOfxQif.ts`).
+- Restent : la mémoire du lecteur, et pdf.js dans le navigateur. À redéployer : receive-email (blocs `texteDUnPdf` et `formatOfxQif`).
+  Aucune fiche.
+
+### 01/01/2027 — BIENREPRIS142 : LA LEVÉE DU BIEN OUBLIÉ À LA REPRISE, SIMULÉE
+
+La levée n'est PAS faite : `BIEN_REPRIS_APRES_LA_VALIDATION_PREVU` reste baissé et la jumelle de l'assistant aussi ; elle attend
+l'accord du cabinet. Trois commits sont intégrés ; le quatrième, la levée (a4d257a85, dans /home/user/c265), ne l'est pas.
+
+- Drapeau et jumelle levés en simulation : `tsc` et lint sans erreur, 11 rouges sur 34 056 tests — cinq ne connaissaient que l'état
+  baissé et jouent désormais les deux, trois disent l'état du dépôt (ils changent dans le commit de la levée), une lenteur, deux rouges
+  du tronc sans rapport (caisse 232p et 232q, `motifsSqlSensiblesALaCasse`, corrigés depuis).
+- Base (copie à 352, horloge au 10/02/2027) : essai de la 142, 30 sur 30 ; la répétition retirait le bien (A8c), le parcours F le garde
+  jusqu'à sa sortie (26 verdicts, aucun défaut ; baissé : arrêt à l'inscription refusée des deux côtés).
+- Cas à la main (12 000 € sur 5 ans, ouverture au 01/01/2025, 2025 validé, cumul 4 800 € corrigé à 5 000 €, cession le 15/06/2027 pour
+  3 000 €) : dotation 2026 de 2 333,33 €, pratiqués 8 396,30 €, complément 1 062,97 €, valeur nette 3 603,70 €, moins-value 603,70 € à
+  court terme, écriture à 13 062,97 € ; module et base égaux au centime ; gardé par `bienOublieALaRepriseChiffre.test.ts` (trois
+  mutations mordent).
+- Le 281540 reste débiteur de la dotation jamais passée après la sortie ; l'attention le dit (BIENREPRIS4-Q1 (A)). Levé, la 2035 des
+  années d'avant l'ouverture ne compte plus la part du cumul repris (l'application ne déclare pas ces années).
+- Fiches posées au cabinet : BIENREPRIS142-levee, BIENREPRIS142-Q1, BIENREPRIS142-Q2. Le jour de l'accord : cherry-pick de a4d257a85
+  (le drapeau, la jumelle d'agent-comptable, deux épingles, le § 1.5 du jour J), puis redéployer agent-comptable par sa ligne d'import
+  au commit de la levée.
+
+### 01/01/2027 — LA VEILLE REJOUÉE À 352, PASSES 1 À 5
+
+Cinq passes de la répétition en base rejouées sur la copie à 352, l'horloge au 15/01/2027 ; code 0 partout. Aucun défaut de
+l'application, sauf le défaut connu `dc-final` (la n° 101).
+
+- `jour-j` : 1er tour, 4 AUTREMENT et 6 COMME ÉCRITE ; après correction, 3 AUTREMENT, 7 COMME ÉCRITE, 11 préparées appliquées (352 +
+  11, bloc A 363). « 1.1 l'ordre » rendait AUTREMENT : le document n'avait ni la 218 dans la chaîne ni de puce pour la 217 et la 218,
+  et son § 6 nommait encore la 141, en base depuis le 29/12. Le bloc B, le bloc C et 12o sautée sont attendus.
+- `praticien` : 176 gestes, 130 PASSE, 46 REFUSÉ et dits, 0 défaut. `fonctions` : 144 appels, 83 PASSE, 60 refusés à juste titre, 1
+  DÉFAUT (`dc-final`) — avec la 101 appliquée, dans `jour-j`, 0 défaut.
+- `second-compte` et `tout-le-parcours` rendaient « 0 refus », un faux vert sous le 15/01 : 12o n'est pas jouée avant le 16/01, donc ni
+  12s, 12u, les prélèvements de janvier de 12j ni la preuve du 512000 (4 constats pour `second-compte`, 8 pour `tout-le-parcours`,
+  nulle part comptés). Sous le 20/01 : 12o et 12s jouées, 0 refus, 0 constat.
+- Trois corrections de l'outil : `parcoursEnBase.mts` (« Réunir » de 12s passe par `reunir_echeances_de_cotisation`, comme l'onglet
+  Cotisations) ; `enBase.mts` et `veille.sh` (le RÉSUMÉ dit « N refus, M constat(s) ») ; `jourJEnBase.mts` (101, 217 et 218 aux gestes
+  non joués, « réplique à 352 »).
+- Reste : rejouer `second-compte` et `tout-le-parcours` sous une horloge du 16/01 ou après (fait sous le 20/01). Rien à redéployer.
