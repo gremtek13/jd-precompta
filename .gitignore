@@ -35,3 +35,7 @@ outils/references/sortie/
 
 # Copies isolées du dépôt que les agents de la session créent pour travailler sans gêner le reste.
 .claude/worktrees/
+
+# Les caches de Python (un import du banc des préparées réécrivait un fichier suivi).
+__pycache__/
+*.pyc
