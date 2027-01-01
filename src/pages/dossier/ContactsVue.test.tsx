@@ -358,7 +358,7 @@ describe('Clients — avant et après la lecture', () => {
     faux.leve = true
     render(arbre('cabinet'))
     // Au cabinet, rien ne change : la phrase, puis le message de la base, visible (PRAT4-Q1).
-    const echec = await screen.findByText(/^Les clients ne s’affichent pas \(réseau coupé\)\. Rouvre cette vue/)
+    const echec = await screen.findByText(/^Les clients ne s’affichent pas \(réseau coupé\)\. Rouvrez cette vue/)
     expect(echec.getAttribute('title')).toBeNull()
     expect(screen.queryByRole('table', { name: 'Clients' })).toBeNull()
     expect(screen.queryByRole('button', { name: /Nouveau client/ })).toBeNull()

@@ -208,7 +208,8 @@ export default function ContactsVue(props: Props) {
     const dit = motifSelonLEspace(espace, motifDeLaLecture(
       espace === 'client' ? 'Tes clients ne s’affichent pas' : 'Les clients ne s’affichent pas', courante.echec,
     ))
-    return <p className="error-text" title={dit.infobulle}>{dit.texte} Rouvre cette vue pour les relire.</p>
+    // Le cabinet se vouvoie, le client se tutoie (contacts#1, relecture adverse du 01/01/2027).
+    return <p className="error-text" title={dit.infobulle}>{dit.texte} {espace === 'client' ? 'Rouvre' : 'Rouvrez'} cette vue pour les relire.</p>
   }
 
   const { lignes: contacts, complete, motif } = courante.lu

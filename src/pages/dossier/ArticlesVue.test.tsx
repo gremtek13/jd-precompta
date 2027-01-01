@@ -267,7 +267,7 @@ describe('Articles — avant et après la lecture', () => {
     faux.leve = true
     render(<ArticlesVue espace="cabinet" acces={ACCES_LUS} dossierId="d1" />)
     // Au cabinet, rien ne change : la phrase, puis le message de la base, visible (PRAT4-Q1).
-    const echec = await screen.findByText(/^Les articles ne s’affichent pas \(réseau coupé\)\. Rouvre cette vue/)
+    const echec = await screen.findByText(/^Les articles ne s’affichent pas \(réseau coupé\)\. Rouvrez cette vue/)
     expect(echec.getAttribute('title')).toBeNull()
     expect(screen.queryByRole('table', { name: 'Articles' })).toBeNull()
     expect(screen.queryByRole('button', { name: /Nouvel article/ })).toBeNull()
