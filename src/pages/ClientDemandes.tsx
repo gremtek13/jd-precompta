@@ -10,6 +10,7 @@ import { LIBELLE_TEXTE_DE_LA_REPONSE, MOTS_DE_L_ETAT, refusDeLaReponse, type Eta
 import {
   attenduDit, auteurDitAuClient, demandesDites, depotsCitables, derniereRelanceDiteAuClient, fichierDeLaReponseDit,
   LIEN_DEPOSER_DANS_MES_PIECES, lienDeDepotOffert, PRESENTATION_DE_MES_DEMANDES,
+  AUCUN_FICHIER_A_JOINDRE, FICHIERS_A_JOINDRE, LIBELLE_DU_FICHIER_A_JOINDRE,
 } from '../lib/documentsEtDemandesVue'
 import { lireMesDemandes, type MesDemandesLues } from '../lib/documentsEtDemandesLecture'
 import { estUneCoupureDuReseau } from '../lib/coupureDuReseau'
@@ -18,12 +19,13 @@ import BandeauLecturePartielle from '../components/BandeauLecturePartielle'
 
 // « MES DEMANDES » (espace client, ligne 51.5, étape B3a ; la base : B2). À TOUT accès du dossier, sans case (MEG2-Q9) :
 // ce que son cabinet lui demande, l'état de chaque demande (déduit), les relances, les réponses déjà envoyées — et sa
-// réponse : un texte, un dépôt qu'il a fait par le chemin d'aujourd'hui (« Mes pièces ») depuis l'ouverture de la demande,
-// ou les deux (`repondre_a_la_demande`). Une réponse ne se modifie pas ; une autre peut suivre tant que la demande est
+// réponse : un texte, un fichier du dossier déposé depuis l'ouverture de la demande — une pièce qu'il a déposée lui-même
+// (« Mes pièces »), ou un document du dossier, le sien, celui d'un autre accès ou du cabinet (DEMDOC-Q1 (A)) —, ou les deux
+// (`repondre_a_la_demande`). Une réponse ne se modifie pas ; une autre peut suivre tant que la demande est
 // ouverte.
 //
 // RIEN N'EST AFFIRMÉ NI OFFERT SUR UNE LECTURE ABSENTE OU PARTIELLE : demandes, réponses et relances lues en entier, sinon
-// aucune demande ne s'affiche ; ses dépôts lus en entier, sinon aucun n'est proposé (le texte reste). Le refus du module se
+// aucune demande ne s'affiche ; les fichiers à joindre lus en entier, sinon aucun n'est proposé (le texte reste). Le refus du module se
 // dit avant le clic, réécrit pour le client ; ce que seule la base sait (le dépôt est-il bien le sien) se dit après. Un
 // verrou `useRef`, relâché après la relecture.
 
@@ -142,7 +144,7 @@ export default function ClientDemandes() {
         <p className="muted">Ton cabinet ne t’a fait aucune demande pour l’instant.</p>
       ) : (
         <>
-          <BandeauLecturePartielle quoi="Tes dépôts" accord="lus" technique={false}
+          <BandeauLecturePartielle quoi={FICHIERS_A_JOINDRE} accord="lus" technique={false}
             motif={lue.pieces.motif ?? lue.documentsDivers.motif}
             consequence="Aucun ne se joint à une réponse d’ici ; ton texte, lui, peut partir. Recharge la page." />
           <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 10 }}>
@@ -192,10 +194,10 @@ export default function ClientDemandes() {
                       </label>
                       <div className="field-row aligne-bas" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
                         <label className="field" style={{ flex: '1 1 240px' }}>
-                          Fichier à joindre (déposé dans « Mes pièces » depuis cette demande)
+                          {LIBELLE_DU_FICHIER_A_JOINDRE}
                           <select value={s.depot} disabled={occupe || !depotsLus}
                             onChange={(e) => setSaisies((tout) => ({ ...tout, [demande.id]: { ...s, depot: e.target.value } }))}>
-                            <option value="">{citables.length === 0 && depotsLus ? 'Aucun dépôt à joindre' : 'Aucun'}</option>
+                            <option value="">{citables.length === 0 && depotsLus ? AUCUN_FICHIER_A_JOINDRE : 'Aucun'}</option>
                             {citables.map((c) => (
                               <option key={`${c.genre}:${c.id}`} value={`${c.genre}:${c.id}`}>
                                 {c.nom_fichier} (déposé le {formatDate(c.created_at)})

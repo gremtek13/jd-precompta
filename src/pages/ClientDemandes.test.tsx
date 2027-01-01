@@ -194,7 +194,7 @@ describe('« Mes demandes »', () => {
     expect(within(close).getByText('Cette demande est close : ton cabinet n’attend plus de réponse.')).toBeTruthy()
     expect(within(close).getByText(/Un autre accès de ton dossier, le 07\/11\/2026/)).toBeTruthy()
     expect(within(close).queryByRole('button')).toBeNull()
-    expect(screen.getByText(/Tes dépôts n'ont pas pu être/)).toBeTruthy()
+    expect(screen.getByText(/Les fichiers à joindre n'ont pas pu être/)).toBeTruthy()
     const ouverte = screen.getByRole('listitem', { name: 'Demande « Ton bail »' })
     expect((within(ouverte).getByLabelText(/^Fichier à joindre/) as HTMLSelectElement).disabled).toBe(true)
     fireEvent.change(within(ouverte).getByLabelText(/^Ta réponse/), { target: { value: 'Je te l’envoie demain.' } })
@@ -208,6 +208,30 @@ describe('« Mes demandes »', () => {
     render(<ClientDemandes />, { wrapper: MemoryRouter })
     const carte = await screen.findByRole('listitem', { name: 'Demande « Ton relevé de décembre »' })
     expect(within(carte).getByText('Fichier joint : une pièce.').parentElement?.textContent).toBe('Toi, le 07/11/2026 — Fichier joint : une pièce.')
+  })
+
+  // DEMDOC-Q1 (A) : la règle gardée — un document du dossier, déposé par le cabinet ou un autre accès depuis la demande, se joint —
+  // et les mots rendus vrais de ce que la liste offre : ni « déposé dans « Mes pièces » » ni « dépôt » seuls.
+  it('le choix du fichier dit ce que la liste offre : ses pièces, et tout document du dossier depuis la demande', async () => {
+    faux.lecture = lecture([demande({})], [], {
+      documentsDivers: lue([{ id: 'x1', dossier_id: 'd1', nom_fichier: 'attestation-du-cabinet.pdf', created_at: '2026-11-07T09:00:00Z', uploaded_by: null }]),
+    })
+    render(<ClientDemandes />, { wrapper: MemoryRouter })
+    const carte = await screen.findByRole('listitem', { name: 'Demande « Ton relevé de décembre »' })
+    const choix = within(carte).getByLabelText(
+      'Fichier à joindre (une pièce que tu as déposée, ou un document de ton dossier, depuis l’ouverture de cette demande)') as HTMLSelectElement
+    const options = within(choix).getAllByRole('option').map((o) => o.textContent)
+    expect(options.some((o) => o?.includes('attestation-du-cabinet.pdf'))).toBe(true)
+    expect(options.some((o) => o?.includes('releve-decembre.pdf'))).toBe(true)
+    expect(screen.queryByText(/déposé dans « Mes pièces » depuis/)).toBeNull()
+    expect(screen.getByText(/un document ajouté à ton dossier depuis la demande, par toi, un autre accès ou ton cabinet, se choisit aussi/)).toBeTruthy()
+  })
+
+  it('sans rien à joindre, la liste le dit sans parler de « dépôt »', async () => {
+    faux.lecture = lecture([demande({})], [], { pieces: lue([]) })
+    render(<ClientDemandes />, { wrapper: MemoryRouter })
+    const carte = await screen.findByRole('listitem', { name: 'Demande « Ton relevé de décembre »' })
+    expect(within(carte).getAllByRole('option').map((o) => o.textContent)).toEqual(['Aucun fichier à joindre'])
   })
 
   // Relecture de « Mes pièces » (04/12/2026) : on ne pouvait pas déposer depuis une demande sans chercher « Mes pièces ».
