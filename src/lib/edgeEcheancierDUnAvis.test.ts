@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { anneeEtMoisEcoules } from './format'
+import { anneeEtMoisEcoules, aujourdHuiAParis } from './format'
 import { chargerFonction, mondeDeReference, muter, prechauffer, requeteDe, sourceDe, type Monde } from '../test/fonctionsEdge'
 
 // L'ÉCHÉANCIER D'UN AVIS DE COTISATIONS SE LIT AVANT SES ÉCHÉANCES (répétition en base des gestes de janvier, 25/12/2026). Un avis
@@ -70,7 +70,10 @@ describe('extract-piece : l’échéancier d’un avis de cotisations', () => {
     const urssaf = await lire(URSSAF, { tiers: 'URSSAF', ...SANS_CHAMP }, sansLaCorrection())
     expect(urssaf.lecture_cotisation.echeances).toEqual([])
     const carpimko = await lire(CARPIMKO, { tiers: 'CARPIMKO', ...SANS_CHAMP }, sansLaCorrection())
-    expect(carpimko.lecture_cotisation.echeances).toEqual([{ date: `${AN - 1}-01-10`, montant: 380, previsionnel: false }])
+    // L'appel du 10 janvier de l'année en cours est lui-même à venir du 1er au 9 janvier (établi le 01/01/2027, la première suite
+    // jouée en janvier) : le refus du futur replanté l'emporte alors avec les autres, et il ne reste rien.
+    const appelDejaPasse = `${AN - 1}-01-10` <= aujourdHuiAParis()
+    expect(carpimko.lecture_cotisation.echeances).toEqual(appelDejaPasse ? [{ date: `${AN - 1}-01-10`, montant: 380, previsionnel: false }] : [])
   })
 
   // LES BORDS (relecture adverse du 25/12/2026) : `dateDuCalendrier` ne retire QUE le refus du futur. Le calendrier reste juge (un
