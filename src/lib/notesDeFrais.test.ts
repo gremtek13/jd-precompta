@@ -491,3 +491,15 @@ describe('KM2027-Q1 : la note de kilomètres au dernier millésime du barème (p
     expect(depassementDeLaPremiereTranche(2024, 'voiture', 9000, true)).toBeNull()
   })
 })
+
+describe('Filet du 01/01/2027 — les bornes du TTC et de la TVA d’une note de frais', () => {
+  it('admet une TVA de zéro, comme la base (p_montant_tva < 0 refusé, zéro permis) (filet-pieces-client#1)', () => {
+    expect(refusDeLaSaisie({ ...SAISIE, montantTva: 0 }, CONTEXTE)).toBeNull()
+    expect(refusDeLaSaisie({ ...SAISIE, montantTva: -0.01 }, CONTEXTE)).toBe(REFUS_DES_NOTES.tva)
+  })
+
+  it('refuse avant le clic un TTC de zéro, admet un centime, comme la base (p_montant_ttc <= 0) (filet-pieces-client#3)', () => {
+    expect(refusDeLaSaisie({ ...SAISIE, montantTtc: 0, montantTva: null }, CONTEXTE)).toBe(REFUS_DES_NOTES.ttc)
+    expect(refusDeLaSaisie({ ...SAISIE, montantTtc: 0.01, montantTva: null }, CONTEXTE)).toBeNull()
+  })
+})

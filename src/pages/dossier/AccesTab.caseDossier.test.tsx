@@ -275,3 +275,23 @@ describe('AccesTab — la case « Dossier » (B6b)', () => {
     expect(faux.lignes.map((l) => l.email)).toEqual(['dirigeant@exemple.fr'])
   })
 })
+
+describe('Filet du 01/01/2027 — la case « Dossier » cochée se décoche (filet-droits#1)', () => {
+  it('cochée, seule de ses cases, elle reste active, et un clic envoie p_dossier: false par la forme à neuf', async () => {
+    faux.lignes = [{ ...accesNeuf('m1', 'client@exemple.fr'), droit_dossier: true }]
+    ouvrir()
+    await screen.findByText('client@exemple.fr')
+    await waitFor(() => expect(laCase('Dossier', 'client@exemple.fr').disabled).toBe(false))
+    expect(laCase('Dossier', 'client@exemple.fr').checked).toBe(true)
+    act(() => { fireEvent.click(laCase('Dossier', 'client@exemple.fr')) })
+    expect(faux.appels).toEqual([{
+      nom: 'changer_droits_acces',
+      args: {
+        p_membership_id: 'm1', p_ventes: null, p_banque: null, p_caisse: null, p_comptes: null,
+        p_achats: null, p_frais: null, p_documents: null, p_dossier: false,
+      },
+    }])
+    await act(async () => { faux.liberer.forEach((l) => l()) })
+    await waitFor(() => expect(laCase('Dossier', 'client@exemple.fr').checked).toBe(false))
+  })
+})

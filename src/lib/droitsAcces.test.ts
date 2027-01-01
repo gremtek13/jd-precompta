@@ -2482,3 +2482,25 @@ describe('ceQueDonneUnAccesSousLesModules', () => {
     expect(ceQueDonneUnAccesSousLesModules(false, false, true)).toBe(ceQueDonneUnAcces(false))
   })
 })
+
+describe('Filet du 01/01/2027 — la case « Dossier » garde ses deux gestes (filet-droits#1)', () => {
+  // Aucun état du dossier ne garde « Dossier » : ce qui la retient tient aux AUTRES cases de l'accès
+  // (`refusDeLaCaseDossierDansLAcces`). La décocher doit rester offerte, ou le cabinet ne retire plus la lecture du dossier.
+  const reglages: ReglageDuDossier[] = [BASCULE, { etat: 'non_bascule' }, { etat: 'illisible', motif: 'lecture refusée' }]
+  const caisses: EtatCaisseDuDossier[] = [
+    EXONERE, { etat: 'exclu', statut: 'franchise' }, { etat: 'tenue_par_le_cabinet', statut: 'redevable' },
+    { etat: 'tenue_par_le_cabinet', statut: null }, { etat: 'illisible', motif: 'lecture refusée' },
+    { etat: 'en_engagement', statut: 'exonere' }, { etat: 'mode_illisible', motif: 'le mode comptable n’est pas lisible' },
+  ]
+
+  it('trois réglages × sept états de la caisse : cocher et décocher, sans raison ni refus', () => {
+    for (const reglage of reglages) {
+      for (const caisse of caisses) {
+        const cas = `${reglage.etat} × ${caisse.etat}`
+        expect(gesteDeLaCase('dossier', reglage, caisse), cas).toEqual({ cocher: true, decocher: true, raison: null })
+        expect(refusDeLaCase('dossier', false, reglage, caisse), cas).toBeNull()
+        expect(refusDeLaCase('dossier', true, reglage, caisse), cas).toBeNull()
+      }
+    }
+  })
+})

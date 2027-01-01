@@ -998,3 +998,37 @@ describe('recevoirFactures', () => {
     expect(bilan.issues[0].statut).toBe('importee')
   })
 })
+
+// ── Filet du 01/01/2027 ─────────────────────────────────────────────────────────────────────────────────────────
+
+// La préparée n° 72 en base (drapeau levé ici seulement) : le 23505 au nom de la contrainte de l'empreinte est un doublon.
+const empreinte = vi.hoisted(() => ({ enBase: false }))
+vi.mock('./empreinteUniqueAuDossier', async (original) => ({
+  ...await original<typeof import('./empreinteUniqueAuDossier')>(),
+  get EMPREINTE_UNIQUE_AU_DOSSIER_EN_BASE() { return empreinte.enBase },
+}))
+
+describe('Filet du 01/01/2027 — le doublon de l’empreinte et le nom d’un flux sans nom', () => {
+  it('le même fichier déposé entre-temps par une autre session : un doublon, son empreinte retenue (filet-reception#1)', async () => {
+    empreinte.enBase = true
+    try {
+      etat.insertErreur = { code: '23505', message: 'duplicate key value violates unique constraint "pieces_empreinte_unique_au_dossier"' }
+      const original = xml(cii({ numero: 'F-EMPREINTE' }))
+      const contexte = ctx()
+      const f = deposer(flux(), original)
+      expect(await importerFlux(contexte, f)).toEqual({ statut: 'doublon', flux: f })
+      expect([...contexte.hashsConnus]).toEqual([await sha256(original.octets)])
+      // Ses fichiers repartent, comme sur tout refus rendu par la base.
+      expect(journal.retraits).toEqual([[journal.uploads[0].chemin, journal.uploads[1].chemin]])
+    } finally {
+      empreinte.enBase = false
+    }
+  })
+
+  it('un flux sans nom prend le numéro de sa facture, sinon son identifiant (filet-reception#2)', () => {
+    const r = lireFactureXml(cii({ numero: 'F-42' }))
+    if ('refus' in r) throw new Error(r.refus)
+    expect(nomDuFichier(flux({ id: 'abc', nom: null }), r.facture, 'xml')).toBe('facture F-42.xml')
+    expect(nomDuFichier(flux({ id: 'abc', nom: null }), null, 'xml')).toBe('facture abc.xml')
+  })
+})

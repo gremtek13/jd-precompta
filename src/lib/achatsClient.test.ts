@@ -92,3 +92,16 @@ describe('etatDeLEcheance', () => {
     expect(etatDeLEcheance('2026-11-12', '2026-11-11')).toBe('a_venir')
   })
 })
+
+describe('Filet du 01/01/2027 — la borne haute et le calendrier d’une échéance (filet-pieces-client#4)', () => {
+  const deposee = { type_piece: 'achat', source: 'upload', date_echeance: null, echeance_fixee_par: null }
+
+  it('refuse avant le clic une échéance après le 31/12/2100, comme fixer_echeance_piece, et admet ce dernier jour', () => {
+    expect(refusDeLEcheance(deposee, '2101-01-01', null, false)).toBe(REFUS_DES_ACHATS.echeanceHorsBornes)
+    expect(refusDeLEcheance(deposee, '2100-12-31', null, false)).toBeNull()
+  })
+
+  it('refuse une date qui n’existe pas au calendrier, même entre les bornes', () => {
+    expect(refusDeLEcheance(deposee, '2026-02-30', null, false)).toBe(REFUS_DES_ACHATS.echeanceHorsBornes)
+  })
+})

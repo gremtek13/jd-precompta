@@ -223,3 +223,32 @@ describe('montantEnDevise', () => {
     expect(montantEnDevise(-24.987, 'CHF')).toBe('-24,99\u00a0CHF')
   })
 })
+
+describe('Filet du 01/01/2027 — le règlement d’une pièce en devise et la borne du change', () => {
+  it('prend le sens d’une pièce jamais convertie à son montant en devise, pas au relevé (filet-hors-france#1)', () => {
+    // Une pièce déposée sans taux de la BCE : montant_ttc nul, montant_devise 24 USD. Rapprochée à la main
+    // d'un débit de -20,68 €, c'est un achat : +20,68 € ; le signe du relevé en ferait une dépense négative.
+    const sansTaux = { montant_ht: null, montant_tva: null, montant_ttc: null }
+    const achat = reglerSurMontantReel(sansTaux, 24, -20.68)!
+    expect(achat).toMatchObject({ montant_ht: null, montant_tva: null, montant_ttc: 20.68 })
+    expect(achat.taux_change).toBeCloseTo(1.16054, 5) // 24 / 20,68
+    // L'avoir jamais converti (-24 USD) sur un crédit de +20,68 € reste un avoir : -20,68 €.
+    expect(reglerSurMontantReel(sansTaux, -24, 20.68)!.montant_ttc).toBe(-20.68)
+  })
+
+  it('déduit un taux positif d’un avoir, dont le montant en devise est négatif (filet-hors-france#2)', () => {
+    // La base refuse un taux_change négatif (pieces_taux_change_positif) : l'avoir ne s'alignerait plus.
+    expect(tauxDepuisBanque(-24, 20.68)).toBeCloseTo(1.16054, 5)
+    const avoir = { montant_ht: -17.17, montant_tva: -3.43, montant_ttc: -20.60 }
+    const regle = reglerSurMontantReel(avoir, -24, 20.68)!
+    // TVA : -20,68 × 3,43 / 20,60 = -3,4433 → -3,44 ; HT : -20,68 + 3,44 = -17,24.
+    expect(regle).toMatchObject({ montant_ht: -17.24, montant_tva: -3.44, montant_ttc: -20.68 })
+    expect(regle.taux_change).toBeCloseTo(1.16054, 5)
+  })
+
+  it('tient pour plausible un écart de 5 % exactement (filet-hors-france#3)', () => {
+    // |105 - 100| / 100 = 0,05, le double exact de la borne.
+    expect(montantPlausiblePourDevise(100, -105)).toBe(true)
+    expect(montantPlausiblePourDevise(100, -105.01)).toBe(false)
+  })
+})

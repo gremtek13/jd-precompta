@@ -414,3 +414,11 @@ describe('une note de kilomètres datée après le dernier millésime du barème
     expect(detailDesKilometres(note({}))).toBeNull()
   })
 })
+
+describe('Filet du 01/01/2027 — une TVA de zéro tapée dans le formulaire', () => {
+  it('« 0 » dans « Dont TVA » part en zéro et n’est pas refusé (filet-pieces-client#1)', () => {
+    const s = saisieDuFormulaire(formulaire({ nature: 'repas', motif: 'Déjeuner', ttc: '24,50', tva: '0' }), false)
+    expect(s.montantTva).toBe(0)
+    expect(refusDeLaSaisie(s, { aujourdHui: '2026-11-11', achats: false, justificatif: null, dernierMillesime: false })).toBeNull()
+  })
+})

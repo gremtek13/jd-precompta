@@ -128,3 +128,16 @@ describe('les mots de la Vue d’ensemble', () => {
     expect(libelleDesFichesPartielles('1 ligne lue sur 2')).toContain('(1 ligne lue sur 2)')
   })
 })
+
+describe('Filet du 01/01/2027 — l’autoliquidation d’une facture à zéro ou négative', () => {
+  it('nomme sans chiffrer une facture (380) dont la pièce vaut zéro ou un montant négatif (filet-hors-france#4)', () => {
+    // Chiffrée, -50 € donnerait « TVA de -10,00 € » et 0 € une TVA de 0,00 € comptée parmi les achats chiffrés.
+    for (const montant_ttc of [-50, 0]) {
+      expect(trouves([fiche({})], [piece({ montant_ttc })])).toEqual([
+        { pieceId: 'p1', date: '2026-03-10', pays: 'IE', tvaCentimes: null, sansMontant: 'montant_non_lu' },
+      ])
+    }
+    // Le plus petit montant positif se chiffre : 0,03 € × 20 % = 0,6 centime → 1 centime.
+    expect(trouves([fiche({})], [piece({ montant_ttc: 0.03 })])[0]).toMatchObject({ tvaCentimes: 1, sansMontant: null })
+  })
+})

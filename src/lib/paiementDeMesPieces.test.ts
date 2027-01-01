@@ -474,3 +474,35 @@ describe('la correction d’un paiement depuis « Mes pièces » (C12B-Q1)', () 
     }
   })
 })
+
+describe('Filet du 01/01/2027 — le 1er janvier de la première année lue est dans la caisse', () => {
+  // La borne est « strictement avant le 01/01 de `premiere` » : le jour même se juge, il n'est jamais renvoyé au cabinet sous une
+  // phrase (« lue ici depuis le 01/01/2025 ») qui le contredirait (filet-pieces-client#2).
+  const premierJanvier = (o: OperationDuClient) => [jour({ jour: '2025-01-01', report: 100, operations: o.montant, solde: 100 + o.montant })]
+  const dossierDuPremierJanvier = (o: OperationDuClient): DossierDeLaCaisse => {
+    const r = caisseRejouee(premierJanvier(o), [o], 2025)
+    if (r.etat === null) throw new Error(r.motif)
+    return dossierDuClient({ dossier: DOSSIER, moi: MOI, aujourdhui: AUJOURDHUI }, { etat: 'lue', categorie: null }, r.etat)
+  }
+
+  it('le paiement daté du 01/01/2025 : permis, 100 € reportés moins 10 € payés', () => {
+    expect(verdictDuPaiement({ date: '2025-01-01', montant: '10' }, ACHAT, dossierRejoue(), [], 2025)).toEqual({
+      etat: 'permis', saisie: { piece_id: 'p1', date: '2025-01-01', montant: -10 }, soldeApres: 9000,
+    })
+  })
+
+  it('le retrait et la correction offerts d’un paiement daté du 01/01/2025, sans refus', () => {
+    const o = operation({ id: 'j', date: '2025-01-01', montant: -10 })
+    expect(retraitDuPaiement(o, dossierDuPremierJanvier(o), premierJanvier(o), MOI, 2025)).toEqual({ offert: true, refus: null })
+    expect(correctionDuPaiementSelon(true, o, dossierDuPremierJanvier(o), premierJanvier(o), MOI, 2025)).toEqual({ offert: true, refus: null })
+  })
+
+  it('la correction vers le 01/01/2025 : permise, la caisse du jour à 20 € et celle de l’ancien jour à 10 €', () => {
+    const sien = operation({})
+    const duCabinet = operation({ id: 'o2', piece_id: 'p4', date: '2026-03-01', montant: -10, origine: 'cabinet', cree_par: 'u-cabinet' })
+    expect(verdictDeLaCorrectionDuClientSelon(true, { date: '2025-01-01', montant: '80' }, sien, ACHAT, dossierRejoue([sien, duCabinet]),
+      joursDe([sien, duCabinet]), 2025)).toEqual({
+      etat: 'permis', saisie: { operation_id: 'o1', date: '2025-01-01', montant: -80 }, soldeApres: 2000, soldeDuJourAncien: 1000,
+    })
+  })
+})
