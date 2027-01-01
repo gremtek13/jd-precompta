@@ -832,6 +832,36 @@ describe('RevisionTab — un refus reste à l’exercice qui l’a reçu', () =>
     expect(within(volet()).getByRole('button', { name: 'Accepter sur motif' })).toBeDefined()
     expect(within(volet()).queryByText(refus)).toBeNull()
   })
+
+  // revision-ecran#1 (relecture du 01/01/2027) : la clé du panneau portait la décision courante ; la relecture qui apportait celle
+  // d'un collègue remontait le formulaire à vide, motif compris, sans la garde du volet. La décision remplacée est retenue au
+  // premier mot : la saisie reste, et le remplacement périmé se dit avant le clic.
+  it('une décision d’un collègue relue pendant la saisie ne l’efface pas, et le remplacement périmé se dit avant le clic', async () => {
+    dossier2025()
+    const motDeLaBase = 'Une autre décision a été prise sur ce compte depuis : relire avant de décider.'
+    // Le collègue a décidé entre-temps : la base refuse, et sa décision paraît à la relecture.
+    faux.reponseRpc = (nom, args) => {
+      if (nom !== 'justifier_solde') return rpcCommeLaBase(nom, args)
+      faux.tables.revision_justifications.push(decision({
+        id: 'j-collegue', compte: '512000', solde: 800, etat: 'accepte', motif: 'Motif du collègue', auteur: 'u-collegue',
+      }))
+      return Promise.resolve({ data: null, error: { message: motDeLaBase } })
+    }
+    rendre()
+    await ouvrir('512000')
+    saisirMotif('Motif de A')
+    await act(async () => { bouton('Accepter sur motif').click() })
+    expect(faux.appels).toHaveLength(1)
+    expect(await within(volet()).findByText('Motif du collègue', { exact: false })).toBeDefined()
+    expect((within(volet()).getByLabelText('Motif') as HTMLTextAreaElement).value).toBe('Motif de A')
+    expect(bouton('Justifier').disabled).toBe(true)
+    expect(bouton('Accepter sur motif').disabled).toBe(true)
+    expect(bouton('Signaler une anomalie').disabled).toBe(true)
+    expect(texte(volet())).toContain(motDeLaBase)
+    // Rien ne repart en remplaçant, sans la voir, la décision du collègue.
+    await act(async () => { bouton('Accepter sur motif').click() })
+    expect(faux.appels).toHaveLength(1)
+  })
 })
 
 // L'exercice de l'en-tête, changé écran ouvert, comme le fait la page du dossier.
