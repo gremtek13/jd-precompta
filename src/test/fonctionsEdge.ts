@@ -1880,7 +1880,7 @@ function serviceAuthentification(monde: Monde, contexte: { cle: 'publiable' | 's
       // Dans l'ordre d'`adminUserCreate` (supabase/auth) : l'adresse d'abord, puis le mot de passe, sous la règle du monde.
       // Les erreurs sont les VRAIES classes d'auth-js, celles que le SDK déployé rend : `code`, `status` et `reasons` s'y
       // lisent comme en production — 422 pour l'adresse déjà inscrite COMME pour le mot de passe refusé.
-      createUser: async (attributs: { email?: string; password?: string }) => admin('createUser', () => {
+      createUser: async (attributs: { email?: string; password?: string; email_confirm?: unknown }) => admin('createUser', () => {
         const email = String(attributs.email ?? '').toLowerCase()
         if (monde.comptes.some((c) => c.email.toLowerCase() === email)) {
           return reponseCompte(null, new AuthApiError('A user with this email address has already been registered', 422, 'email_exists'))
@@ -1895,6 +1895,9 @@ function serviceAuthentification(monde: Monde, contexte: { cle: 'publiable' | 's
         }
         const compte = { id: identifiantGenere(), email }
         monde.comptes.push(compte)
+        // L'adresse confirmée ou non à la création (`email_confirm`, filet du 01/01/2027) : créé sans elle, le compte naît non
+        // confirmé, et sa connexion se refuse (« Email not confirmed ») sans qu'aucun e-mail ne parte. Seul ce booléen se note.
+        ;(monde.notes.adressesConfirmeesALaCreation ??= []).push({ email, confirmee: attributs.email_confirm === true })
         return reponseCompte(compte, null)
       }),
       listUsers: async (options?: { page?: number; perPage?: number }) => admin('listUsers', () => {
