@@ -162,7 +162,10 @@ export function refusDuDecoupage(text: string): string | null {
 // Le signe moins typographique (U+2212), que certains tableurs écrivent à la place du trait d'union, se lit comme lui :
 // non reconnu, il rendait le montant illisible et la ligne était écartée.
 export function parseMontantBancaire(raw: string): number | null {
-  raw = raw.replace(/\u2212/g, '-')
+  // Le tiret demi-cadratin (U+2013) et le tiret numérique (U+2012) COLLÉS aux chiffres ne disent qu'un moins (R1-moins,
+  // 01/01/2027) ; séparés d'eux par un espace, ils peuvent séparer un libellé d'un montant : restés tels quels, le montant est
+  // illisible, écarté et compté, jamais deviné.
+  raw = raw.replace(/\u2212/g, '-').replace(/[\u2012\u2013](?=\d)|(?<=\d)[\u2012\u2013]/g, '-')
   let s = raw.replace(/[\s\u00a0\u202f]/g, '').replace(/\u20ac/g, '')
   if (!s) return null
 

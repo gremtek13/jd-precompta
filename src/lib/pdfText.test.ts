@@ -1,11 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PDFDocument, StandardFonts } from 'pdf-lib'
 import { MORCEAU_NON_CHARGE } from './coupureDuReseau'
 import { messageErreur } from './messageErreur'
 import {
-  extractPdfLignes, FICHIER_PDF_NON_LU, pageDuPdfIllisible, PDF_ABIME_OU_AUTRE_FICHIER, PDF_PROTEGE_PAR_UN_MOT_DE_PASSE,
-  PDF_QUI_NE_S_OUVRE_PAS,
+  extractPdfLignes, FICHIER_PDF_NON_LU, pageDuPdfIllisible, PDF_ABIME_OU_AUTRE_FICHIER, PDF_DONT_LA_LECTURE_NE_FINIT_PAS,
+  PDF_PROTEGE_PAR_UN_MOT_DE_PASSE, PDF_QUI_NE_S_OUVRE_PAS,
 } from './pdfText'
+import { DELAI_DE_LECTURE_D_UN_PDF_MS } from './delaiDeLecturePdf'
 
 // LA LECTURE D'UN RELEVÉ PDF ET SES REFUS (nl-16#1, relecture adverse du 01/01/2027). pdf.js du navigateur touche au DOM dès
 // l'import : la version hors navigateur, la même 6.2.108, le remplace, avec son VRAI `getDocument` — les refus viennent de
@@ -15,12 +16,20 @@ import {
 const banc = vi.hoisted(() => ({
   faux: null as null | (() => { destroyed: boolean }),
   taches: [] as { destroyed: boolean }[],
+  ouvriers: [] as { destroyed: boolean }[],
 }))
 vi.mock('pdfjs-dist', async () => {
   const vrai = await import('pdfjs-dist/legacy/build/pdf.mjs')
   return {
     // L'ouvrier que pdfText.ts pose vise le navigateur ; la version hors navigateur garde le sien.
     GlobalWorkerOptions: {},
+    // L'ouvrier à elle de chaque lecture (R1-pdfjs) : le vrai hors navigateur (un faux ouvrier de pdf.js), ou un faux qui dit
+    // s'il a été arrêté, avec une tâche fausse.
+    PDFWorker: function PDFWorker() {
+      const ouvrier = banc.faux ? { destroyed: false, destroy() { this.destroyed = true } } : new vrai.PDFWorker({ verbosity: 0 })
+      banc.ouvriers.push(ouvrier)
+      return ouvrier
+    },
     getDocument: (options: { data: ArrayBuffer }) => {
       const tache = banc.faux ? banc.faux() : vrai.getDocument({ ...options, verbosity: 0 })
       banc.taches.push(tache)
@@ -33,6 +42,7 @@ vi.mock('pdfjs-dist/build/pdf.worker.min.mjs?url', () => ({ default: 'ouvrier-du
 beforeEach(() => {
   banc.faux = null
   banc.taches.length = 0
+  banc.ouvriers.length = 0
 })
 
 const LECTURE_IMPOSSIBLE = 'Lecture du PDF impossible.'
@@ -82,6 +92,52 @@ describe('extractPdfLignes — la lecture', () => {
       { texte: '06/01/2026 PRLV URSSAF -517,00', xFin: 380 },
     ])
     expect(banc.taches.map((t) => t.destroyed)).toEqual([true])
+    expect(banc.ouvriers.map((o) => o.destroyed)).toEqual([true])
+  })
+})
+
+// UN PDF DONT LA LECTURE NE FINIT PAS (R1-pdfjs, 01/01/2027) : pdf.js du navigateur ne rend jamais la main sur le /W hostile d'une
+// police composite (la forme du fichier : texteDUnPdfHostile.test.ts), et l'import l'attendait sans borne, « Lecture du PDF… »
+// pour toujours. Le fichier hostile ne se charge pas ici (il gèlerait le test) : pdf.js est simulé par une promesse qui ne rend
+// jamais, sous de faux minuteurs. La tâche de chargement attend, pour se détruire, la réponse d'un ouvrier occupé : c'est
+// l'ouvrier de la lecture qui s'arrête.
+describe('extractPdfLignes — une lecture qui ne finit pas s’arrête au délai (R1-pdfjs)', () => {
+  afterEach(() => { vi.useRealTimers() })
+  const jamais = () => new Promise<never>(() => undefined)
+  function tacheQuiNeSeDetruitPas(promise: Promise<unknown>) {
+    const tache = { destroyed: false, appelee: false, promise, destroy: () => { tache.appelee = true; return jamais() } }
+    return tache
+  }
+
+  it('l’ouverture qui ne rend jamais : refusée au délai, l’ouvrier arrêté, rien de lu', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    banc.faux = () => tacheQuiNeSeDetruitPas(jamais())
+    const refus = refusDe(enPdf(new Uint8Array([37])))
+    await vi.advanceTimersByTimeAsync(DELAI_DE_LECTURE_D_UN_PDF_MS - 1)
+    expect(banc.ouvriers.map((o) => o.destroyed)).toEqual([false])
+    await vi.advanceTimersByTimeAsync(1)
+    expect(messageErreur(await refus, LECTURE_IMPOSSIBLE)).toBe(PDF_DONT_LA_LECTURE_NE_FINIT_PAS)
+    expect(banc.ouvriers.map((o) => o.destroyed)).toEqual([true])
+    expect((banc.taches[0] as { appelee?: boolean }).appelee).toBe(true)
+  })
+
+  it('une page dont le texte ne rend jamais (le /W hostile se lit avec la police) : refusée au délai de même', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    banc.faux = () => tacheQuiNeSeDetruitPas(Promise.resolve({ numPages: 1, getPage: async () => ({ getTextContent: jamais }) }))
+    const refus = refusDe(enPdf(new Uint8Array([37])))
+    await vi.advanceTimersByTimeAsync(DELAI_DE_LECTURE_D_UN_PDF_MS)
+    expect(messageErreur(await refus, LECTURE_IMPOSSIBLE)).toBe(PDF_DONT_LA_LECTURE_NE_FINIT_PAS)
+    expect(banc.ouvriers.map((o) => o.destroyed)).toEqual([true])
+  })
+
+  it('une lecture qui finit dans le délai rend ses lignes, et le minuteur s’arrête avec elle', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    banc.faux = () => tacheFausse(Promise.resolve({
+      numPages: 1, getPage: async () => ({ getTextContent: async () => ({ items: [{ str: '05/01/2026 VIR CPAM 123,45', transform: [1, 0, 0, 1, 50, 300] }] }) }),
+    }))
+    expect(await extractPdfLignes(enPdf(new Uint8Array([37])))).toEqual([{ texte: '05/01/2026 VIR CPAM 123,45', xFin: 50 }])
+    expect(vi.getTimerCount()).toBe(0)
+    expect(banc.ouvriers.map((o) => o.destroyed)).toEqual([true])
   })
 })
 
@@ -142,7 +198,8 @@ describe('extractPdfLignes — un PDF qui ne s’ouvre pas se dit en français (
   })
 
   it('chaque phrase est française, impersonnelle, et nomme un remède au vouvoiement', () => {
-    for (const phrase of [PDF_PROTEGE_PAR_UN_MOT_DE_PASSE, PDF_ABIME_OU_AUTRE_FICHIER, PDF_QUI_NE_S_OUVRE_PAS, pageDuPdfIllisible(3), FICHIER_PDF_NON_LU]) {
+    for (const phrase of [PDF_PROTEGE_PAR_UN_MOT_DE_PASSE, PDF_ABIME_OU_AUTRE_FICHIER, PDF_QUI_NE_S_OUVRE_PAS, pageDuPdfIllisible(3), FICHIER_PDF_NON_LU,
+      PDF_DONT_LA_LECTURE_NE_FINIT_PAS]) {
       expect(phrase).not.toMatch(/password|invalid|structure|error|\btu\b|\bte\b|\bton\b|\bta\b/i)
       expect(phrase).toMatch(/Essayez|choisissez-le/)
     }

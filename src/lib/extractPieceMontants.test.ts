@@ -53,6 +53,12 @@ describe('extract-piece / parseAmount (copie déployée)', () => {
     // Le signe moins typographique (U+2212) : retiré avec les lettres, il rendait « −45,20 » en +45,20.
     expect(parseAmount('\u221245,20')).toBe(-45.2)
     expect(parseAmount('45,20\u2212')).toBe(-45.2)
+    // Le tiret demi-cadratin ou numérique COLLÉ aux chiffres (R1-moins) : sauté avec les lettres, il rendait « –45,20 » positif.
+    // Séparé par un espace, il sépare (« Consultation – 45,00 € ») : le montant reste positif, comme hier.
+    expect(parseAmount('\u201345,20')).toBe(-45.2)
+    expect(parseAmount('Total : \u201245,20 €')).toBe(-45.2)
+    expect(parseAmount('45,20\u2013')).toBe(-45.2)
+    expect(parseAmount('Consultation \u2013 45,00 €')).toBe(45)
   })
 
   it('tolère les lettres que Textract laisse, contrairement à la version CSV', () => {
@@ -120,7 +126,7 @@ describe('extract-piece / parseAmount (copie déployée)', () => {
     // Le contrat que la duplication doit tenir : sur un montant écrit sans lettre, les deux copies
     // ne peuvent pas diverger.
     for (const montant of ['1 234,56', '1.234,56', '1,234.56', '1234,56', '0,00', '45,20-', '(45,20)', '-1 500,00', '20846,47',
-      '\u22121 500,00', '45,20\u2212', ...MAL_FORMES.map(([, m]) => m)]) {
+      '\u22121 500,00', '45,20\u2212', '\u2013123,45', '\u2012123,45', '45,20\u2013', ...MAL_FORMES.map(([, m]) => m)]) {
       expect(parseAmount(montant), `divergence sur « ${montant} »`).toBe(parseMontantBancaire(montant))
     }
   })

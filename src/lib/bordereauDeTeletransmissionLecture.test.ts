@@ -1,10 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PDFDocument } from 'pdf-lib'
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { bordereauFictifEnPdf, DESTINATAIRE_FICTIF, LIGNES_DU_BORDEREAU_FICTIF } from '../test/bordereauFictif'
 import {
-  LECTEUR_DES_PDF_NON_CHARGE, fragmentsDeLaPage, lireLeBordereauDeTeletransmission, type OuvrirLeBordereau, type TacheDeTextePdfJs,
+  LECTEUR_DES_PDF_NON_CHARGE, LECTURE_DU_PDF_SANS_FIN, fragmentsDeLaPage, lireLeBordereauDeTeletransmission, type OuvrirLeBordereau,
+  type TacheDeTextePdfJs,
 } from './bordereauDeTeletransmissionLecture'
+import { DELAI_DE_LECTURE_D_UN_PDF_MS } from './delaiDeLecturePdf'
+import { bordereauDansLeFichier } from './refusDesBordereauxLecture'
 
 // L'OUVERTURE DU BORDEREAU, SUR UN PDF FICTIF (conception 59, BOR1) : fabriqué par pdf-lib (src/test/bordereauFictif.ts), et
 // lu par la version de pdf.js qui tourne hors navigateur, par le même code que le navigateur.
@@ -83,6 +86,55 @@ describe('lireLeBordereauDeTeletransmission, sur un PDF fictif', () => {
     doc.addPage([595, 842])
     const r = await lireLeBordereauDeTeletransmission(new Blob([(await doc.save()).slice(0)]), ouvrirHorsNavigateur)
     expect(r).toMatchObject({ etat: 'refuse', raison: expect.stringMatching(/aucun texte/) as unknown as string })
+  })
+})
+
+// UN PDF DONT LA LECTURE NE FINIT PAS (R1-pdfjs, 01/01/2027) : le /W hostile d'une police composite gèle l'ouvrier de pdf.js (la
+// forme du fichier : texteDUnPdfHostile.test.ts), et le dépôt comme l'import l'attendaient sans borne. Le fichier hostile ne se
+// charge pas ici (il gèlerait le test) : une tâche dont la promesse ne rend jamais, et dont la destruction n'aboutit pas plus
+// (elle attend la réponse de l'ouvrier occupé), sous de faux minuteurs.
+describe('une lecture qui ne finit pas s’arrête au délai (R1-pdfjs)', () => {
+  afterEach(() => { vi.useRealTimers() })
+  const jamais = () => new Promise<never>(() => undefined)
+  function bloquee(promise: Promise<unknown>) {
+    const etat = { interrompue: false, detruite: false }
+    const ouvrir: OuvrirLeBordereau = () => ({
+      promise: promise as Promise<never>,
+      destroy: () => { etat.detruite = true; return jamais() },
+      interrompre: () => { etat.interrompue = true },
+    })
+    return { etat, ouvrir }
+  }
+
+  it('l’import d’un bordereau : l’ouverture qui ne rend jamais se refuse au délai, l’ouvrier arrêté', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const { etat, ouvrir } = bloquee(jamais())
+    const lu = lireLeBordereauDeTeletransmission(new Blob(['x']), ouvrir)
+    await vi.advanceTimersByTimeAsync(DELAI_DE_LECTURE_D_UN_PDF_MS - 1)
+    expect(etat.interrompue).toBe(false)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(await lu).toEqual({ etat: 'refuse', raison: LECTURE_DU_PDF_SANS_FIN })
+    expect(etat).toEqual({ interrompue: true, detruite: true })
+  })
+
+  it('le dépôt : une page dont le texte ne rend jamais ; au délai, « pas un bordereau », et le dépôt continue (BOR6-Q1)', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const { etat, ouvrir } = bloquee(Promise.resolve({ numPages: 3, getPage: async () => ({ getTextContent: jamais }) }))
+    const reconnu = bordereauDansLeFichier(new Blob(['x']), ouvrir)
+    await vi.advanceTimersByTimeAsync(DELAI_DE_LECTURE_D_UN_PDF_MS)
+    expect(await reconnu).toBe(false)
+    expect(etat.interrompue).toBe(true)
+  })
+
+  it('une lecture qui finit dans le délai : rendue, la tâche détruite, et le minuteur arrêté', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    let detruite = false
+    const ouvrir: OuvrirLeBordereau = () => ({
+      promise: Promise.resolve({ numPages: 1, getPage: () => Promise.reject(new Error('illisible')) }),
+      destroy: async () => { detruite = true },
+    })
+    expect(await lireLeBordereauDeTeletransmission(new Blob(['x']), ouvrir)).toEqual({ etat: 'refuse', raison: 'la page 1 du PDF ne se lit pas' })
+    expect([detruite, vi.getTimerCount()]).toEqual([true, 0])
   })
 })
 

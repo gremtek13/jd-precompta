@@ -7985,6 +7985,31 @@ describe('Relecture — import d’un relevé CSV', () => {
     expect(insere().map((l) => [l.libelle, l.montant])).toEqual([['CB PHARMACIE', -12.5]])
     expect(alertes).toEqual([expect.stringContaining('1 ligne importée, 1 à 0,00 € ignorée.')])
   })
+  // R1-colle (01/01/2027) : un signe collé à une lettre (« FRAIS-12,50 ») ne se lit plus depuis nl-19#1, et la ligne datée
+  // disparaissait de l'aperçu sans rien dire. Elle y reste, nommée, son montant vide à saisir ; sans lui, elle ne s'importe pas
+  // et se compte ; saisi, elle s'importe à ce montant.
+  it('le chemin PDF montre la ligne au montant illisible, ne l’importe pas sans montant saisi, et la compte', async () => {
+    reinitialiser()
+    faux.lignes = []
+    rendre()
+    await deposerPdf([{ texte: '05/03/2025 FRAIS-12,50', xFin: 0 }, { texte: '07/03/2025 VIR CPAM 120,00', xFin: 0 }], 1)
+    expect((screen.getByRole('textbox', { name: 'Ligne 1 : montant' }) as HTMLInputElement).value).toBe('')
+    expect(document.querySelector('[data-montants-illisibles]')?.textContent)
+      .toContain('1 ligne datée dont le montant ne se lit pas, et qu’aucune lecture ne devine : 05/03/2025 — « FRAIS-12,50 »')
+    await act(async () => { screen.getByRole('button', { name: /Importer 1 ligne/ }).click() })
+    expect(insere().map((l) => [l.libelle, l.montant])).toEqual([['VIR CPAM', 120]])
+    expect(alertes).toEqual([expect.stringContaining('1 ligne importée, 1 au montant illisible ignorée.')])
+  })
+  it('le chemin PDF importe la ligne au montant illisible à celui que le cabinet saisit', async () => {
+    reinitialiser()
+    faux.lignes = []
+    rendre()
+    await deposerPdf([{ texte: '05/03/2025 FRAIS-12,50', xFin: 0 }, { texte: '07/03/2025 VIR CPAM 120,00', xFin: 0 }], 1)
+    await act(async () => { fireEvent.change(screen.getByRole('textbox', { name: 'Ligne 1 : montant' }), { target: { value: '-12,50' } }) })
+    expect(document.querySelector('[data-montants-illisibles]')).toBeNull()
+    await act(async () => { screen.getByRole('button', { name: /Importer 2 lignes/ }).click() })
+    expect(insere().map((l) => [l.libelle, l.montant])).toEqual([['FRAIS-12,50', -12.5], ['VIR CPAM', 120]])
+  })
   // LA SAISIE D'UN NOMBRE (lib/saisieDecimale.ts, 18/12/2026) : un montant corrigé à la française part tel quel ; une saisie
   // qui se lit de deux façons retient l'import, sous sa raison, et rien ne part à sa place.
   it('le chemin PDF importe un montant corrigé à la française (« 1 234,56 »), jamais 123456', async () => {

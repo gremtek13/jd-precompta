@@ -26,6 +26,19 @@ export interface LigneExtraite {
   // ligne qui écrit le mot, avant la règle de la forme —, et nommée par l'écran, qui demande de la décocher si c'est une
   // opération. Renseigné, comme `estSolde`, en mode 'tous' seulement.
   soldeATrancher?: boolean
+  // Vrai sur une ligne datée dont la fin a la forme d'un montant qui ne se lit pas (« FRAIS-12,50 », R1-colle) : rendue, montant
+  // nul, pour que l'aperçu la montre et que l'opérateur saisisse le montant, jamais deviné ; tant qu'il reste nul, elle ne
+  // s'importe pas et se compte à part (`operationsDuPdf`). Renseigné, comme `estSolde`, en mode 'tous' seulement.
+  montantIllisible?: boolean
+}
+
+// La fin d'une ligne qui a la forme d'un montant — un dernier mot qui finit par deux décimales, un signe et la devise permis —
+// sans qu'une date (« 31.01.26 ») en soit la seule forme.
+const FIN_EN_FORME_DE_MONTANT = /(\S*\d[.,]\d{2})\)?\s*[-\u2212\u2012\u2013]?\s*(?:€|EUR)?\s*$/iu
+const DATE_SEULE = /^\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}$/
+function finEnFormeDeMontant(ligne: string): boolean {
+  const m = ligne.match(FIN_EN_FORME_DE_MONTANT)
+  return m !== null && !DATE_SEULE.test(m[1])
 }
 
 // Deux mises en page, comme pour l'import CSV :
@@ -117,7 +130,10 @@ export function parseLignesFromPdf(
   // (RELEVEPDF-AMBIGU-Q1).
   // Le signe moins typographique (« − », U+2212) est un moins partout où le tiret l'est : `parseMontantBancaire` le lit ainsi,
   // et l'expression qui l'ignorait rendait « −123,45 » positif et laissait « 45,20− » hors de toute lecture.
-  const montantRegex = /(?<![\d.,/\u2212-])(\(?(?:(?<![\p{L}\d])[-+\u2212])?(?:\d{1,3}(?:[\s.,]\d{3})*|\d+)[.,]\d{2}\)?\s*[-\u2212]?)\s*(?:€|EUR)?\s*$/iu
+  // Le tiret demi-cadratin (« – », U+2013) et le tiret numérique (« ‒ », U+2012) COLLÉS au montant aussi (R1-moins, 01/01/2027) :
+  // « PRLV –123,45 » se lisait +123,45. Séparés du montant par un espace, ils restent hors du montant, comme le trait d'union
+  // d'aujourd'hui (la règle d'un tiret isolé devant le montant, au cabinet : RELEVEPDF-TIRET-Q1).
+  const montantRegex = /(?<![\d.,/\u2212\u2012\u2013-])(\(?(?:(?<![\p{L}\d])[-+\u2212\u2012\u2013])?(?:\d{1,3}(?:[\s.,]\d{3})*|\d+)[.,]\d{2}\)?(?:\s*[-\u2212]|[\u2012\u2013])?)\s*(?:€|EUR)?\s*$/iu
 
   const periode = trouvePeriode(lignes.map((l) => l.texte).join('\n'))
 
@@ -143,7 +159,12 @@ export function parseLignesFromPdf(
     if (inclure !== 'tous' && estSolde !== (inclure === 'soldes')) continue
 
     const montantMatch = line.match(montantRegex)
-    if (!montantMatch || montantMatch.index === undefined) continue
+    const montantLu = montantMatch && montantMatch.index !== undefined ? parseMontantBancaire(montantMatch[1]) : null
+    // UNE LIGNE DATÉE AU MONTANT ILLISIBLE NE DISPARAÎT PAS (R1-colle, 01/01/2027) : depuis nl-19#1, « FRAIS-12,50 » ne se lit
+    // plus — ni +12,50 ni −12,50 —, et la ligne s'écartait sans rien dire, le relevé ne bouclant plus sans raison dite. En mode
+    // 'tous', une opération dont la fin a la forme d'un montant se rend, montant nul et marquée (`montantIllisible`).
+    const illisible = montantLu === null && inclure === 'tous' && nature === 'operation' && finEnFormeDeMontant(line)
+    if (montantLu === null && !illisible) continue
 
     let date: string | null = null
     let finDate = 0
@@ -171,19 +192,23 @@ export function parseLignesFromPdf(
     }
     if (!date) continue
 
-    const montant = parseMontantBancaire(montantMatch[1])
-    if (montant === null) continue
+    if (montantLu === null || !montantMatch || montantMatch.index === undefined) {
+      // Le texte entier après la date, le montant illisible compris : l'opérateur voit ce que la banque a imprimé.
+      const texteApresLaDate = line.slice(finDate).trim()
+      brutes.push({ ligne: { date, libelle: texteApresLaDate || 'Mouvement bancaire', montant: 0, estSolde: false, soldeATrancher: false, montantIllisible: true }, xFin })
+      continue
+    }
 
     const libelle = line.slice(finDate, montantMatch.index).trim()
-    brutes.push({ ligne: { date, libelle: libelle || 'Mouvement bancaire', montant, ...(inclure === 'tous' ? { estSolde, soldeATrancher: nature === 'a trancher' } : {}) }, xFin })
+    brutes.push({ ligne: { date, libelle: libelle || 'Mouvement bancaire', montant: montantLu, ...(inclure === 'tous' ? { estSolde, soldeATrancher: nature === 'a trancher' } : {}) }, xFin })
   }
 
   if (format === 'signe') return brutes.map((b) => b.ligne)
 
   // Deux colonnes : le signe imprimé, s'il y en a un, ne veut plus rien dire — c'est la colonne qui
-  // porte l'information.
-  const seuil = seuilDeuxColonnes(brutes.map((b) => b.xFin))
-  return brutes.map(({ ligne, xFin }) => ({
+  // porte l'information. Une ligne au montant illisible ne place pas la frontière et garde son montant nul.
+  const seuil = seuilDeuxColonnes(brutes.filter((b) => !b.ligne.montantIllisible).map((b) => b.xFin))
+  return brutes.map(({ ligne, xFin }) => (ligne.montantIllisible ? ligne : {
     ...ligne,
     montant: seuil !== null && xFin > seuil ? Math.abs(ligne.montant) : -Math.abs(ligne.montant),
   }))

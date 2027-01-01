@@ -15,6 +15,7 @@ import { DATE_DE_VALEUR_PREVUE, ECART_MAXIMAL_DE_LA_DATE_DE_VALEUR, phraseDesDat
 import { argumentsDuMode, MODE_DE_REGLEMENT_PREVU, modeDeLaFiche, type ModeDUnMouvement } from '../../lib/modeDeReglement'
 import {
   AUCUNE_DECISION, douteDeLaDerniereLigne, douteDuSens, interpreterReleve, operationsDuPdf, partagerParMultiplicite, phraseDeLOrigineDesSoldes,
+  phraseDesMontantsIllisiblesDuPdf,
   phraseDesDatesAVenir, phraseDuControleSansLesDatesAVenir, phraseDesDatesUniverselles, phraseDesEcartees, phraseDuSoldeCourant, phraseDesRecouvrements, recouvrements, refusDesLignesATrancher, refusDesTableauxSuivants, refusDuReglage, type DecisionDeSolde, type Recouvrement,
   type MouvementSigne, type ReglageDeLImport,
 } from '../../lib/importReleve'
@@ -4250,7 +4251,8 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       // en silence sur les mauvais montants.
       // Une opération à 0,00 € (un montant effacé dans l'aperçu) ou sans date s'écarte et se compte (`operationsDuPdf`).
       // Une opération datée à venir aussi, par la règle du CSV (IMPORT-FUTUR-PDF (A)) : ni au relevé, ni au contrôle.
-      const { operations, soldes: soldesDesignes, soldesDuControle: soldesDuControlePdf, soldesAuJour: soldesAuJourPdf, nulles, sansDate, operationsAVenir } = operationsDuPdf(pdfRows, aujourdHuiAParis())
+      // Une ligne au montant illisible dont le montant n'a pas été saisi s'écarte et se compte à part (R1-colle).
+      const { operations, soldes: soldesDesignes, soldesDuControle: soldesDuControlePdf, soldesAuJour: soldesAuJourPdf, nulles, sansDate, illisibles, operationsAVenir } = operationsDuPdf(pdfRows, aujourdHuiAParis())
       // REL-BQ1-Q3 (A) : la date du solde d'ouverture demandée et sans réponse retient l'import, avant toute écriture.
       if (refusConventionPdf) throw new Error(refusConventionPdf)
       if (refusDuFichierPdf) throw new Error(refusDuFichierPdf)
@@ -4312,10 +4314,11 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       onImported()
       const ignoresDites = phraseDesIgnores(aInserer, regles)
       const jumeauxDitsPdf = phraseDesJumeauxRetenus(jumeauxRetenus)
-      if (doublons > 0 || jumeauxDitsPdf || figees > 0 || alertePdf || nulles > 0 || sansDate > 0 || operationsAVenir.length > 0 || ignoresDites || suitePdf) {
+      if (doublons > 0 || jumeauxDitsPdf || figees > 0 || alertePdf || nulles > 0 || sansDate > 0 || illisibles > 0 || operationsAVenir.length > 0 || ignoresDites || suitePdf) {
         window.alert(`${accorderLeGroupe(aInserer.length, 'ligne[s] importée[s]')}${doublons > 0 ? `, ${accorderLeGroupe(doublons, 'déjà présente[s] ignorée[s]')}` : ''}`
           + `${jumeauxDitsPdf ? `, ${jumeauxDitsPdf}` : ''}`
           + `${nulles > 0 ? `, ${accorderLeGroupe(nulles, 'à 0,00 € ignorée[s]')}` : ''}${sansDate > 0 ? `, ${accorderLeGroupe(sansDate, 'sans date ignorée[s]')}` : ''}`
+          + `${illisibles > 0 ? `, ${accorderLeGroupe(illisibles, 'au montant illisible ignorée[s]')}` : ''}`
           + `${operationsAVenir.length > 0 ? `, ${accorderLeGroupe(operationsAVenir.length, 'datée[s] à venir ignorée[s]')}` : ''}`
           + `${soldesDesignes.length > 0 ? `, ${accorderLeGroupe(soldesDesignes.length, 'ligne[s] de solde écartée[s]')}` : ''}.`
           + (figees > 0 && frontiere ? `\n\n${phraseLignesFigees(figees, frontiere, false)}` : '') + alertePdf + (suitePdf ? `\n\n${suitePdf}` : '') + ignoresDites)
@@ -4793,6 +4796,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
                     .join(' ; ') + '.'}
                 </p>
               )}
+              {phraseDesMontantsIllisiblesDuPdf(pdfRows) && <p style={AVERTISSEMENT} data-montants-illisibles>{phraseDesMontantsIllisiblesDuPdf(pdfRows)}</p>}
               {recouvrementsPdf.length > 0 && <p style={AVERTISSEMENT}>{phraseDesRecouvrements(recouvrementsPdf, JUMEAUX_A_L_IMPORT_PREVUS)}</p>}
               {partagePdf && <JumeauxDuFichier jumeaux={partagePdf.jumeaux} onBasculer={basculerUnJumeau} />}
               {dansUnReleveControlePdf && <p style={AVERTISSEMENT} data-dans-un-releve-controle>{dansUnReleveControlePdf}</p>}
@@ -4816,7 +4820,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
                         </td>
                         <td data-libelle="Date"><input type="date" value={r.date} onChange={(e) => updatePdfRow(i, { date: e.target.value })} style={{ width: 135 }} /></td>
                         <td data-libelle="Libellé"><input value={r.libelle} onChange={(e) => updatePdfRow(i, { libelle: e.target.value })} style={{ width: '100%', minWidth: 180 }} /></td>
-                        <td data-libelle="Montant"><ChampNombre aria-label={`Ligne ${i + 1} : montant`} regles={MONTANT_SIGNE} value={r.montantTape ?? montantPourLaCorrection(r.montant)} onChange={(e) => updatePdfRow(i, montantCorrige(e.target.value))} style={{ width: 95 }} /></td>
+                        <td data-libelle="Montant"><ChampNombre aria-label={`Ligne ${i + 1} : montant`} regles={MONTANT_SIGNE} value={r.montantTape ?? (r.montantIllisible ? '' : montantPourLaCorrection(r.montant))} onChange={(e) => updatePdfRow(i, montantCorrige(e.target.value))} style={{ width: 95 }} /></td>
                         <td className="td-boutons"><button type="button" className="btn btn-outline btn-sm" onClick={() => removePdfRow(i)}>Retirer</button></td>
                       </tr>
                     ))}

@@ -46,7 +46,8 @@ export function fautes(texte: string, importsPermis: ReadonlySet<string>, dynami
     if (cible === null || !dynamiquesPermis.has(cible[1])) trouvees.push(`l’import dynamique de ${m[1].trim()}`)
   }
   for (const m of code.matchAll(/getDocument\s*\(\s*([^)]*)\)/g)) {
-    if (!/^\{\s*data\s*:\s*\w+\s*\}$/.test(m[1].trim())) trouvees.push('pdf.js ouvert autrement que sur des octets')
+    // L'ouvrier de la lecture (`worker`, R1-pdfjs) est un PDFWorker de l'application, servi par elle : aucune adresse.
+    if (!/^\{\s*data\s*:\s*\w+\s*(?:,\s*worker\s*:\s*\w+\s*)?\}$/.test(m[1].trim())) trouvees.push('pdf.js ouvert autrement que sur des octets')
   }
   return trouvees
 }
@@ -105,18 +106,26 @@ describe('le facturé n’a aucune sortie, et n’importe que la liste des régi
 describe('l’ouverture n’a aucune sortie, et pdf.js n’y reçoit que des octets', () => {
   const texte = readFileSync(resolve(process.cwd(), LECTURE), 'utf8')
   // `./morceauPerime` : la forme d'une erreur de chargement de pdf.js (relecture du 12/12/2026), un module sans sortie ni import.
-  const juger = (t: string) => fautes(t, new Set(['./bordereauDeTeletransmission', './morceauPerime']), IMPORTS_DYNAMIQUES_DE_LA_LECTURE)
+  // `./delaiDeLecturePdf` : le délai de la lecture (R1-pdfjs, 01/01/2027), un module dont la seule sortie est son minuteur, et qui
+  // n'importe rien (jugé ci-dessous).
+  const juger = (t: string) => fautes(t, new Set(['./bordereauDeTeletransmission', './morceauPerime', './delaiDeLecturePdf']), IMPORTS_DYNAMIQUES_DE_LA_LECTURE)
 
   it('aucune sortie ; le module pur seul importé ; pdf.js et son ouvrier seuls chargés ; `getDocument({ data: … })`', () => {
     expect(juger(texte)).toEqual([])
-    expect(texte).toContain('getDocument({ data: octets })')
+    expect(texte).toContain('getDocument({ data: octets, worker: ouvrier })')
+  })
+
+  it('le délai de la lecture n’a d’autre sortie que son minuteur, et n’importe rien', () => {
+    const delai = readFileSync(resolve(process.cwd(), 'src/lib/delaiDeLecturePdf.ts'), 'utf8')
+    expect(fautes(delai, new Set(), new Set())).toEqual(['l’horloge'])
+    expect(fautes(`${delai}\nconsole.info(1)`, new Set(), new Set())).toEqual(['un journal', 'l’horloge'])
   })
 
   it('quatre défauts plantés se voient : une adresse, une police distante, un journal de l’erreur, un autre module chargé', () => {
-    const ouvert = 'pdfjsLib.getDocument({ data: octets })'
+    const ouvert = 'pdfjsLib.getDocument({ data: octets, worker: ouvrier })'
     expect(texte).toContain(ouvert)
     expect(juger(texte.replace(ouvert, 'pdfjsLib.getDocument({ url: adresse })'))).toEqual(['une adresse donnée à pdf.js', 'pdf.js ouvert autrement que sur des octets'])
-    expect(juger(texte.replace(ouvert, 'pdfjsLib.getDocument({ data: octets, standardFontDataUrl: polices })')))
+    expect(juger(texte.replace(ouvert, 'pdfjsLib.getDocument({ data: octets, worker: ouvrier, standardFontDataUrl: polices })')))
       .toEqual(['une adresse donnée à pdf.js', 'pdf.js ouvert autrement que sur des octets'])
     const journal = texte.replace('  } catch {\n    return { etat: \'refuse\', raison: \'le bordereau n’a pas pu être lu\' }',
       '  } catch (e) {\n    console.error(e)\n    return { etat: \'refuse\', raison: \'le bordereau n’a pas pu être lu\' }')

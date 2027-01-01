@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { operationsDuPdf } from './importReleve'
+import { operationsDuPdf, phraseDesMontantsIllisiblesDuPdf } from './importReleve'
 import { parseLignesFromPdf, seuilDeuxColonnes, soldesDuPdf } from './relevePdf'
 import type { LignePdf } from './relevePdf'
 import { controlerSolde } from './soldeReleve'
@@ -163,6 +163,33 @@ describe('parseLignesFromPdf — la fin du libellé ne se colle pas au montant (
   it('fige la lecture d’aujourd’hui d’un nombre en fin de libellé suivi d’un espace (ambigu, au cabinet)', () => {
     expect(une('05/01/26 PRLV SEPA 042 123,45')[0].montant).toBe(42123.45)
     expect(une('05/01/26 CB PARIS 75 123,45')[0].montant).toBe(75123.45)
+  })
+})
+
+// LE TIRET DEMI-CADRATIN ET LE TIRET NUMÉRIQUE (R1-moins, 01/01/2027) : « PRLV –123,45 » (U+2013) se lisait +123,45 — l'expression
+// commençait le montant après le tiret qu'elle ne connaissait pas, et le débit entrait en crédit sans rien dire.
+describe('parseLignesFromPdf — le tiret demi-cadratin ou numérique collé au montant (R1-moins)', () => {
+  const une = (texte: string) => operations(releve(texte))
+
+  it('collé devant ou derrière le montant, c’est un moins', () => {
+    expect(une('05/01/26 PRLV URSSAF \u2013123,45')).toEqual([{ date: '2026-01-05', libelle: 'PRLV URSSAF', montant: -123.45 }])
+    expect(une('05/01/26 PRLV URSSAF \u2012123,45')[0].montant).toBe(-123.45)
+    expect(une('05/01/26 CB LECLERC 03/01 \u20131 234,56')[0].montant).toBe(-1234.56)
+    expect(une('05/01/26 FRAIS TENUE DE COMPTE 45,20\u2013'))
+      .toEqual([{ date: '2026-01-05', libelle: 'FRAIS TENUE DE COMPTE', montant: -45.2 }])
+  })
+
+  it('après une lettre ou un chiffre, le tiret n’est pas un moins : ni celui d’une référence, ni le montant deviné', () => {
+    expect(une('05/01/26 VIR REF\u201312 123,45')[0].montant).toBe(123.45)
+    // Le montant collé à une lettre ne se lit pas (ni +12,50 ni −12,50) : écarté du flux des opérations.
+    expect(une('05/01/26 FRAIS\u201312,50')).toEqual([])
+  })
+
+  it('séparé du montant par des espaces, le tiret se lit comme le trait d’union d’aujourd’hui (la règle au cabinet)', () => {
+    expect(une('05/01/26 VIR \u2013 123,45')[0].montant).toBe(une('05/01/26 VIR - 123,45')[0].montant)
+    expect(une('05/01/26 VIR \u2013 123,45')[0].montant).toBe(123.45)
+    // Une période « 01/01 – 31/01 » n'a pas la forme d'un montant.
+    expect(une('05/01/26 RELEVE 01/01 \u2013 31/01')).toEqual([])
   })
 })
 
@@ -383,5 +410,70 @@ describe('parseLignesFromPdf — mode « tous » (aperçu d’import)', () => {
     // traîner à `false` inviterait à s'y fier là où il ne veut rien dire.
     const lignes = releve('15/01/2025 VIR SEPA CPAM 5675,02')
     expect(parseLignesFromPdf(lignes).every((l) => l.estSolde === undefined)).toBe(true)
+  })
+})
+
+// UN MONTANT ILLISIBLE S'ÉCARTE ET SE COMPTE, JAMAIS EN SILENCE (R1-colle, 01/01/2027). Depuis nl-19#1, un signe collé à une
+// lettre (« FRAIS-12,50 ») ne se lit plus — ni +12,50 ni −12,50, à raison —, mais la ligne datée disparaissait de l'aperçu sans
+// rien dire : le relevé ne bouclait plus et rien ne disait pourquoi. Elle est rendue en mode « tous », montant nul et marqué
+// illisible, pour que l'aperçu la montre, que l'opérateur saisisse le montant à la main, et qu'`operationsDuPdf` la compte à part.
+describe('parseLignesFromPdf — une ligne datée au montant illisible (R1-colle)', () => {
+  const tous = (...textes: string[]) => parseLignesFromPdf(releve(...textes), 'signe', 'tous')
+
+  it('le signe collé à une lettre : la ligne est rendue, montant nul et marqué illisible, son texte entier en libellé', () => {
+    expect(tous('05/01/26 FRAIS-12,50', '06/01/26 FRAIS\u201312,50', '07/01/26 X 1.23.456,78')).toEqual([
+      { date: '2026-01-05', libelle: 'FRAIS-12,50', montant: 0, estSolde: false, soldeATrancher: false, montantIllisible: true },
+      { date: '2026-01-06', libelle: 'FRAIS\u201312,50', montant: 0, estSolde: false, soldeATrancher: false, montantIllisible: true },
+      { date: '2026-01-07', libelle: 'X 1.23.456,78', montant: 0, estSolde: false, soldeATrancher: false, montantIllisible: true },
+    ])
+  })
+
+  it('ni une ligne sans date, ni une date en fin de ligne, ni une ligne sans rien en forme de montant, ni un solde', () => {
+    expect(tous('FRAIS-12,50', '05/01/26 VIR REF-12', 'Relevé du 01.01.26 au 31.01.26', '05/01/26 CB 12,5%', 'SOLDE AU 31/01/26 X-1,00')).toEqual([])
+  })
+
+  it('hors du mode « tous », rien ne change : la ligne n’est pas une opération', () => {
+    expect(operations(releve('05/01/26 FRAIS-12,50'))).toEqual([])
+    expect(soldesDuPdf(releve('05/01/26 FRAIS-12,50'))).toEqual([])
+  })
+
+  it('en Débit / Crédit aussi, sans déplacer la frontière des colonnes', () => {
+    const lignes: LignePdf[] = [
+      { texte: '05/01/26 PRLV URSSAF 517,00', xFin: 400 },
+      { texte: '06/01/26 FRAIS-12,50', xFin: 900 },
+      { texte: '08/01/26 VIR CPAM 250,00', xFin: 500 },
+    ]
+    expect(parseLignesFromPdf(lignes, 'debit_credit', 'tous').map((l) => [l.montant, l.montantIllisible ?? false]))
+      .toEqual([[-517, false], [0, true], [250, false]])
+  })
+
+  it('`operationsDuPdf` la compte à part, ne l’importe pas, et le contrôle du relevé la voit manquer', () => {
+    const apercu = tous('SOLDE AU 31/12/25 100,00', '05/01/26 VIR CPAM 50,00', '06/01/26 FRAIS-12,50', 'SOLDE AU 31/01/26 137,50')
+    const lecture = operationsDuPdf(apercu, '2026-02-15')
+    expect(lecture.operations.map((o) => o.montant)).toEqual([50])
+    expect([lecture.illisibles, lecture.nulles]).toEqual([1, 0])
+    expect(controlerSolde(lecture.soldesDuControle, lecture.operations)).toMatchObject({ coherent: false })
+    // Le montant saisi à la main dans l'aperçu : la ligne s'importe, et le relevé boucle.
+    const corrige = apercu.map((l) => (l.montantIllisible ? { ...l, montant: -12.5 } : l))
+    const relu = operationsDuPdf(corrige, '2026-02-15')
+    expect([relu.operations.map((o) => o.montant), relu.illisibles]).toEqual([[50, -12.5], 0])
+    expect(controlerSolde(relu.soldesDuControle, relu.operations)).toMatchObject({ coherent: true, ecart: 0 })
+    // Cochée « solde » sans montant saisi, elle ne donne pas un solde de zéro au contrôle.
+    const cochee = operationsDuPdf(apercu.map((l) => (l.montantIllisible ? { ...l, estSolde: true } : l)), '2026-02-15')
+    expect([cochee.soldes.length, cochee.illisibles]).toEqual([2, 1])
+  })
+
+  it('l’aperçu les nomme par leur date et leur texte, accordées, et se tait quand le montant est saisi', () => {
+    expect(phraseDesMontantsIllisiblesDuPdf(tous('05/01/26 VIR CPAM 50,00', '06/01/26 FRAIS-12,50'))).toBe(
+      '1 ligne datée dont le montant ne se lit pas, et qu’aucune lecture ne devine : 06/01/2026 — « FRAIS-12,50 ». Saisissez le '
+      + 'montant à la main dans le tableau, ou retirez la ligne : tant qu’il manque, elle ne s’importe pas, et le contrôle du relevé '
+      + 'la voit manquer.')
+    const sept = tous(...[1, 2, 3, 4, 5, 6, 7].map((j) => `0${j}/01/26 FRAIS-1${j},50`))
+    const phrase = phraseDesMontantsIllisiblesDuPdf(sept) ?? ''
+    expect(phrase.startsWith('7 lignes datées dont')).toBe(true)
+    expect(phrase).toContain('05/01/2026 — « FRAIS-15,50 » ; et 2 autres. ')
+    expect(phrase).toContain('elles ne s’importent pas, et le contrôle du relevé les voit manquer.')
+    expect(phraseDesMontantsIllisiblesDuPdf(sept.map((l) => ({ ...l, montant: -1 })))).toBeNull()
+    expect(phraseDesMontantsIllisiblesDuPdf(tous('05/01/26 VIR CPAM 50,00'))).toBeNull()
   })
 })

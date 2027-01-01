@@ -592,8 +592,10 @@ export function partagerParMultiplicite<T extends MouvementSigne>(
 // `soldes` pour `soldesDuControle`. `aujourdhui` : le jour civil de Paris, lu par l'appelant, sans défaut.
 // `soldesDuControle` : les lignes de solde, celle de clôture datée après aujourd'hui ramenée au jour de l'import, comme d'un CSV
 // (IMPORT-FUTUR-Q2 (A)) ; `soldes` les garde telles que cochées, pour les compter.
-export function operationsDuPdf<T extends MouvementSigne & { estSolde?: boolean }>(lignes: readonly T[], aujourdhui: string): {
-  operations: T[]; soldes: { date: string; montant: number }[]; nulles: number; sansDate: number
+// `illisibles` : les lignes au montant illisible (`montantIllisible`, R1-colle) dont le montant n'a pas été saisi dans l'aperçu,
+// comptées à part et hors du contrôle, même cochées « solde » — un solde de zéro fausserait le contrôle.
+export function operationsDuPdf<T extends MouvementSigne & { estSolde?: boolean; montantIllisible?: boolean }>(lignes: readonly T[], aujourdhui: string): {
+  operations: T[]; soldes: { date: string; montant: number }[]; nulles: number; sansDate: number; illisibles: number
   operationsAVenir: ReleveInterprete['operationsAVenir']
   soldesDuControle: { date: string; montant: number }[]; soldesAuJour: ReleveInterprete['soldesAuJour']
 } {
@@ -602,7 +604,9 @@ export function operationsDuPdf<T extends MouvementSigne & { estSolde?: boolean 
   const operationsAVenir: ReleveInterprete['operationsAVenir'] = []
   let nulles = 0
   let sansDate = 0
+  let illisibles = 0
   for (const l of lignes) {
+    if (l.montantIllisible && (l.montant === 0 || !Number.isFinite(l.montant))) { illisibles++; continue }
     if (l.estSolde) { soldes.push({ date: l.date, montant: l.montant }); continue }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(l.date)) { sansDate++; continue }
     if (!Number.isFinite(l.montant) || l.montant === 0) { nulles++; continue }
@@ -611,9 +615,22 @@ export function operationsDuPdf<T extends MouvementSigne & { estSolde?: boolean 
   }
   const auJour = soldesAuJourDeLImport(soldes, aujourdhui)
   return {
-    operations, soldes, nulles, sansDate, operationsAVenir,
+    operations, soldes, nulles, sansDate, illisibles, operationsAVenir,
     soldesDuControle: auJour.soldes, soldesAuJour: { ramene: auJour.ramene, sansControle: auJour.sansControle },
   }
+}
+
+// Ce que l'aperçu d'un relevé PDF dit des lignes au montant illisible (R1-colle) encore sans montant saisi : chacune par sa date
+// et le texte imprimé, le remède, et l'effet sur le contrôle du relevé. Nulle quand il n'y en a pas.
+export function phraseDesMontantsIllisiblesDuPdf(lignes: readonly { date: string; libelle: string; montant: number; montantIllisible?: boolean }[]): string | null {
+  const illisibles = lignes.filter((l) => l.montantIllisible && (l.montant === 0 || !Number.isFinite(l.montant)))
+  const n = illisibles.length
+  if (n === 0) return null
+  const dites = illisibles.slice(0, 5).map((l) => `${formatDate(l.date)} — « ${l.libelle} »`)
+  const reste = n - dites.length
+  return `${accorderLeGroupe(n, 'ligne[s] datée[s]')} dont le montant ne se lit pas, et qu’aucune lecture ne devine : ${dites.join(' ; ')}`
+    + `${reste > 0 ? ` ; et ${accorder(reste, 'autre')}` : ''}. Saisissez le montant à la main dans le tableau, ou retirez la ligne : `
+    + `tant qu’il manque, ${formeDuGroupe(n, '[elle|elles] ne s’importe[nt]')} pas, et le contrôle du relevé ${formeDuGroupe(n, '[la|les]')} voit manquer.`
 }
 
 // ── Le recouvrement d'une période déjà importée ──────────────────────────────────────────────────────────────────────────

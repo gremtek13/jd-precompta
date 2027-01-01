@@ -644,7 +644,10 @@ function parseAmount(raw?: string): number | null {
   if (!raw) return null
   // Le signe moins typographique (U+2212), qu'un logiciel de facturation peut imprimer à la place du trait d'union, se
   // lit comme lui — la règle de `parseMontantBancaire` : retiré avec les lettres, il rendait un avoir en positif.
-  let s = raw.replace(/\u2212/g, "-").replace(/[\s\u00a0\u202f]/g, "").replace(/\u20ac/g, "")
+  // Le tiret demi-cadratin (U+2013) et le tiret numérique (U+2012) COLLÉS aux chiffres aussi (R1-moins) ; séparés par un espace,
+  // ils séparent un libellé du montant (« Consultation – 45,00 € ») et sont retirés avec les lettres.
+  let s = raw.replace(/\u2212/g, "-").replace(/[\u2012\u2013](?=\d)|(?<=\d)[\u2012\u2013]/g, "-")
+    .replace(/[\s\u00a0\u202f]/g, "").replace(/\u20ac/g, "")
   if (!s) return null
   // LES LETTRES AUTOUR DU NOMBRE, JAMAIS AU MILIEU (relecture du 02/12/2026) : \u00ab Total : -45,20 \u00bb garde son signe, et deux
   // nombres s\u00e9par\u00e9s par du texte (\u00ab 120,00 \u20ac TTC dont 20,00 \u20ac \u00bb, \u00ab 1 x 12,50 \u00bb) ne se soudent plus \u2014 ils ne sont pas un

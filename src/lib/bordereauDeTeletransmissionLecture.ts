@@ -1,4 +1,5 @@
 import { lireBordereauxDeTeletransmission, type FragmentDeTexte, type LectureDuBordereau, type PageDeTexte } from './bordereauDeTeletransmission'
+import { DELAI_DE_LECTURE_D_UN_PDF_MS, sousLeDelai } from './delaiDeLecturePdf'
 import { estUnMorceauPerime } from './morceauPerime'
 
 // L'OUVERTURE DU BORDEREAU DE TÉLÉTRANSMISSION, DANS LE NAVIGATEUR (conception 59, lot BOR1). Le fichier du praticien porte
@@ -28,6 +29,8 @@ export interface DocumentDeTextePdfJs {
 export interface TacheDeTextePdfJs {
   promise: Promise<DocumentDeTextePdfJs>
   destroy(): Promise<void>
+  /** Arrête l'ouvrier de pdf.js sans attendre sa réponse : la lecture abandonnée au délai (R1-pdfjs). */
+  interrompre?(): void
 }
 
 /** Ouvre des octets PDF : la tâche de pdf.js. Injectée par les tests (la version hors navigateur de pdf.js). */
@@ -39,21 +42,44 @@ export type OuvrirLeBordereau = (octets: Uint8Array) => TacheDeTextePdfJs
 export const LECTEUR_DES_PDF_NON_CHARGE = 'la lecture des PDF n’a pas pu se charger sur cet appareil (la connexion est peut-être '
   + 'coupée, ou l’application a été mise à jour) : le fichier n’est pas en cause, il se choisit de nouveau après avoir rechargé la page'
 
+// UN PDF DONT LA LECTURE NE FINIT PAS (R1-pdfjs, 01/01/2027, lib/delaiDeLecturePdf.ts) : le /W hostile d'une police composite gèle
+// l'ouvrier de pdf.js, et le dépôt ou l'import l'attendaient sans borne. Au délai, l'ouvrier s'arrête et la lecture se refuse ; au
+// dépôt, ce qui ne se lit pas ne se reconnaît pas, et le dépôt continue comme pour tout PDF qui ne s'ouvre pas (BOR6-Q1).
+export const LECTURE_DU_PDF_SANS_FIN = 'la lecture du PDF ne finit pas : elle a été arrêtée au bout d’une minute, le fichier est '
+  + 'peut-être abîmé'
+
 /** Au-delà, ce n'est plus un bordereau d'un lot (Télévitale en tient quelques dizaines de factures par page). */
 export const PAGES_MAX = 200
 
+// Un ouvrier à chaque lecture (R1-pdfjs) : `destroy()` de la tâche attend la réponse de l'ouvrier, qu'un ouvrier occupé ne donne
+// jamais ; `interrompre` l'arrête, lui.
 const ouvrirAvecPdfJs: OuvrirLeBordereau = (octets) => {
-  const tache = (async () => {
+  const ouverte = (async () => {
     const pdfjsLib = await import('pdfjs-dist')
     const { default: travailleur } = await import('pdfjs-dist/build/pdf.worker.min.mjs?url')
     pdfjsLib.GlobalWorkerOptions.workerSrc = travailleur
-    const vraie = pdfjsLib.getDocument({ data: octets })
-    return { vraie, document: (await vraie.promise) as unknown as DocumentDeTextePdfJs }
+    const ouvrier = new pdfjsLib.PDFWorker()
+    try {
+      return { ouvrier, vraie: pdfjsLib.getDocument({ data: octets, worker: ouvrier }) }
+    } catch (erreur) {
+      ouvrier.destroy()
+      throw erreur
+    }
   })()
   return {
-    promise: tache.then((t) => t.document),
+    promise: ouverte.then((o) => o.vraie.promise as unknown as Promise<DocumentDeTextePdfJs>),
     destroy: async () => {
-      try { await (await tache).vraie.destroy() } catch { /* rien à libérer */ }
+      try {
+        const { ouvrier, vraie } = await ouverte
+        await vraie.destroy()
+        ouvrier.destroy()
+      } catch { /* rien à libérer */ }
+    },
+    interrompre: () => {
+      ouverte.then(({ ouvrier, vraie }) => {
+        ouvrier.destroy()
+        vraie.destroy().catch(() => undefined)
+      }, () => undefined)
     },
   }
 }
@@ -109,36 +135,52 @@ export async function pagesDuPdf(fichier: Blob, ouvrir: OuvrirLeBordereau, optio
   } catch {
     return { etat: 'refuse', raison: 'le fichier ne s’ouvre pas comme un PDF' }
   }
+  let abandonnee = false
   try {
-    let document: DocumentDeTextePdfJs
-    try {
-      document = await tache.promise
-    } catch (erreur) {
-      return { etat: 'refuse', raison: estUnMorceauPerime(erreur) ? LECTEUR_DES_PDF_NON_CHARGE : 'le fichier ne s’ouvre pas comme un PDF' }
-    }
-    if (!Number.isInteger(document.numPages) || document.numPages < 1) return { etat: 'refuse', raison: 'le PDF n’a aucune page' }
-    if (options.pagesMax !== null && document.numPages > options.pagesMax) {
-      return { etat: 'refuse', raison: `le PDF a plus de ${options.pagesMax} pages : ce n’est pas un bordereau de lot` }
-    }
-    const pages: PageDeTexte[] = []
-    for (let numero = 1; numero <= document.numPages; numero++) {
-      let page: PageDeTexte
-      try {
-        const contenu = await (await document.getPage(numero)).getTextContent()
-        page = { fragments: fragmentsDeLaPage(contenu.items) }
-      } catch {
-        if (options.sauterLesPagesIllisibles === true) continue
-        return { etat: 'refuse', raison: `la page ${numero} du PDF ne se lit pas` }
-      }
-      pages.push(page)
-      if (options.arreterApres?.(page) === true) break
-    }
-    return { etat: 'lu', pages }
+    const issue = await sousLeDelai(lireLesPages(tache, options), DELAI_DE_LECTURE_D_UN_PDF_MS)
+    if (issue.etat === 'fini') return issue.valeur
+    abandonnee = true
+    return { etat: 'refuse', raison: LECTURE_DU_PDF_SANS_FIN }
   } catch {
     return { etat: 'refuse', raison: 'le fichier n’a pas pu être lu' }
   } finally {
-    try { await tache.destroy() } catch { /* rien à libérer */ }
+    if (abandonnee) {
+      // L'ouvrier occupé ne répond pas à la destruction de la tâche : il s'arrête, et la tâche se détruit sans qu'on l'attende.
+      try {
+        tache.interrompre?.()
+        tache.destroy().catch(() => undefined)
+      } catch { /* rien à libérer */ }
+    } else {
+      try { await tache.destroy() } catch { /* rien à libérer */ }
+    }
   }
+}
+
+async function lireLesPages(tache: TacheDeTextePdfJs, options: OptionsDesPages): Promise<PagesDuPdf> {
+  let document: DocumentDeTextePdfJs
+  try {
+    document = await tache.promise
+  } catch (erreur) {
+    return { etat: 'refuse', raison: estUnMorceauPerime(erreur) ? LECTEUR_DES_PDF_NON_CHARGE : 'le fichier ne s’ouvre pas comme un PDF' }
+  }
+  if (!Number.isInteger(document.numPages) || document.numPages < 1) return { etat: 'refuse', raison: 'le PDF n’a aucune page' }
+  if (options.pagesMax !== null && document.numPages > options.pagesMax) {
+    return { etat: 'refuse', raison: `le PDF a plus de ${options.pagesMax} pages : ce n’est pas un bordereau de lot` }
+  }
+  const pages: PageDeTexte[] = []
+  for (let numero = 1; numero <= document.numPages; numero++) {
+    let page: PageDeTexte
+    try {
+      const contenu = await (await document.getPage(numero)).getTextContent()
+      page = { fragments: fragmentsDeLaPage(contenu.items) }
+    } catch {
+      if (options.sauterLesPagesIllisibles === true) continue
+      return { etat: 'refuse', raison: `la page ${numero} du PDF ne se lit pas` }
+    }
+    pages.push(page)
+    if (options.arreterApres?.(page) === true) break
+  }
+  return { etat: 'lu', pages }
 }
 
 /** L'ouverture par défaut : pdf.js du navigateur, son ouvrier servi par l'application. */

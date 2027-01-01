@@ -49,6 +49,29 @@ describe('parseMontantBancaire', () => {
   })
 })
 
+// LE TIRET DEMI-CADRATIN ET LE TIRET NUMÉRIQUE COLLÉS AU MONTANT (R1-moins, 01/01/2027) : un traitement de texte ou un
+// générateur de relevé imprime « –123,45 » (U+2013) ou « ‒123,45 » (U+2012) à la place du trait d'union ; collés aux chiffres,
+// ils ne disent qu'un moins, comme « − » (U+2212). Séparés des chiffres par un espace, ils peuvent séparer un libellé d'un
+// montant : le montant reste illisible, écarté et compté, jamais deviné.
+describe('parseMontantBancaire — le tiret demi-cadratin ou numérique collé au montant (R1-moins)', () => {
+  it('collé devant ou derrière les chiffres, c’est un moins', () => {
+    expect(parseMontantBancaire('\u2013123,45')).toBe(-123.45)
+    expect(parseMontantBancaire('\u2012123,45')).toBe(-123.45)
+    expect(parseMontantBancaire('45,20\u2013')).toBe(-45.2)
+    expect(parseMontantBancaire('45,20\u2012')).toBe(-45.2)
+    expect(parseMontantBancaire('\u20131 234,56 €')).toBe(-1234.56)
+    expect(parseMontantBancaire('\u2212123,45')).toBe(-123.45)
+  })
+
+  it('séparé des chiffres par un espace, ou dit deux fois, le montant ne se lit pas', () => {
+    expect(parseMontantBancaire('\u2013 123,45')).toBeNull()
+    expect(parseMontantBancaire('123,45 \u2013')).toBeNull()
+    expect(parseMontantBancaire('(\u201312,50)')).toBeNull()
+    expect(parseMontantBancaire('\u2013\u201312,50')).toBeNull()
+    expect(parseMontantBancaire('01\u201302\u20132026')).toBeNull()
+  })
+})
+
 // UNE ANNÉE À TROIS CHIFFRES N'EST PAS UNE ANNÉE (relecture adverse de l'entrée des données, 02/12/2026) : l'expression
 // admettait de deux à quatre chiffres sans borne de fin — « 15/01/202 » (une cellule tronquée) rendait « 202-01-15 », qui
 // n'est pas une date ISO et faisait échouer l'insertion de tout le lot, « 15/01/20261 » le 15 janvier 2026, et « 15/01/0025 »,

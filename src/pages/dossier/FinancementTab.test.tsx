@@ -1342,6 +1342,37 @@ describe('FinancementTab — les emprunts et le relevé', () => {
     expect(modale.textContent).toMatch(/86,5\s%/)
   })
 
+  // UNE ÉCRITURE LIBRE PASSÉE AU 512 (R1-libre, 01/01/2027) : l'expert-comptable corrige la banque d'une OD, sans mouvement ni
+  // pièce (`ecriture_libre_id` seul) ; comme l'ouverture, elle passait les filtres, et ses 3 000 € se projetaient comme 500 €
+  // d'encaissements par mois. Tout ce qui passe réellement par la banque est au relevé : elle ne dit pas le rythme de l'activité.
+  function ecrituresAvecUneEcritureLibre() {
+    const mois3 = ajouterMois(premierJourDuMoisCourant(), -3).slice(0, 7)
+    return [
+      ...ecrituresDuPlan(false),
+      { date: `${mois3}-10`, sens: 'debit', montant: 3000, ligne_bancaire_id: null, piece_id: null, ecriture_libre_id: 'el-1' },
+    ]
+  }
+
+  it('le plan de trésorerie écarte de la moyenne une écriture libre passée au 512, pas du solde, et le dit (R1-libre)', async () => {
+    preparer()
+    faux.ecritures = ecrituresAvecUneEcritureLibre()
+    faux.paiements = []
+    const modale = await ouvrirLePlan('Plan de trésorerie')
+    expect(modale.textContent).toMatch(/complets : 600,00\s€ d'encaissements, 0,00\s€ de décaissements/)
+    expect(within(modale).getByText(/Ni une écriture de l’expert-comptable passée au compte de banque/)).toBeTruthy()
+    expect(within(modale).queryByText(/Ni l’ouverture d’un compte bancaire/)).toBeNull()
+    expect(screen.getByText('Trésorerie actuelle (banque)').parentElement?.textContent).toMatch(/6\s?600,00\s€/)
+  })
+
+  it('le taux d’endettement ne compte pas une écriture libre passée au 512, et le dit (R1-libre)', async () => {
+    preparer()
+    faux.ecritures = ecrituresAvecUneEcritureLibre()
+    faux.paiements = []
+    const modale = await ouvrirLePlan('Dettes & ratios bancaires')
+    expect(within(modale).getByText(/Ni une écriture de l’expert-comptable passée au compte de banque/)).toBeTruthy()
+    expect(modale.textContent).toMatch(/86,5\s%/)
+  })
+
   it('le prélèvement de la TVA reste dans le rythme des décaissements, et rien n’est dit', async () => {
     preparer()
     const mois2 = ajouterMois(premierJourDuMoisCourant(), -2).slice(0, 7)
