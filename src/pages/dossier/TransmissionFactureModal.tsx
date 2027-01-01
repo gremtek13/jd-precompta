@@ -40,7 +40,8 @@ type Props = QuiTransmet & {
   dossierId: string
   facture: FactureEmise
   // Le statut de TVA du dossier aujourd'hui : une facture d'avant A7a ne le fige pas, et les fonctions qui la transmettent le
-  // relisent ; une facture figée (`mentions_figees`) transmet le sien, et ses refus ne renvoient plus à l'onglet TVA (cii#1).
+  // relisent ; une facture figée (`mentions_figees`) transmet le sien, et ses refus disent, sous leur cause, ce qu'elle a figé
+  // et le remède qui vaut pour elle (cii#1, jourb-14#1, jourb-16#1, jourb-16#2).
   statutTva: StatutTva | null
   articleExoneration: ArticleExoneration | null
   numeroTvaAttribue: boolean

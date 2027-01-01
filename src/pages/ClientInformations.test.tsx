@@ -205,6 +205,22 @@ describe('Mes informations — un enregistrement refusé', () => {
     expect(await notes()).toBe('Première saisie, mutuelle X')
   })
 
+  // jourb-15#1 (seconde relecture du 01/01/2027) : la réponse perdue, puis la relecture refusée elle aussi (le réseau toujours coupé) —
+  // le formulaire ne disparaît pas sous « n'ont pas pu être chargées » : la saisie et « peut-être enregistrées » restent.
+  it('une réponse perdue puis une relecture refusée : la saisie, la phrase « peut-être enregistrées » et le bouton restent', async () => {
+    faux.informations = { a: null }
+    faux.ecritAvantDeCouper = true
+    await afficher()
+    const champ = (await screen.findByLabelText(/Autres informations utiles/)) as HTMLTextAreaElement
+    fireEvent.change(champ, { target: { value: 'Saisie à garder' } })
+    faux.refus = 'TypeError: Failed to fetch'
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' })) })
+    expect(await screen.findByText(INFORMATIONS_PEUT_ETRE_ENREGISTREES)).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/n’ont pas pu être chargées/)
+    expect(await notes()).toBe('Saisie à garder')
+    expect((screen.getByRole('button', { name: 'Enregistrer' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
   it('une ligne créée depuis la lecture se dit au client en le tutoyant, jamais en le vouvoyant', async () => {
     faux.informations = { a: null }
     faux.refusEcriture = { message: 'duplicate key value violates unique constraint', code: '23505' }

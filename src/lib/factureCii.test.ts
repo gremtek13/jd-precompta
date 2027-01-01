@@ -45,7 +45,7 @@ import {
   numeroAdmis,
   refusDuDestinataire,
   refusDuCii,
-  REFUS_CII_DU_STATUT_FIGE,
+  REFUS_CII_FIGES,
   numeroTvaFrancais,
   refusEmission,
   REFUS_DE_LA_CASE_DEJA_PAYEE,
@@ -55,11 +55,13 @@ import {
   siretValide,
   TAUX_ADMIS,
   type DonneesCii,
+  type DossierCii,
 } from './factureCii'
 import { MOYENS_ENCAISSEMENT } from './encaissementsFactures'
 import { lireFactureXml, lireFactureXmlDetaillee } from './factureElectronique'
 import { ceQueLaFactureImprime } from './mentionsFigeesVue'
 import { centimesDeLaLigneRemisee } from './remiseParLigne'
+import { motifExoneration } from './statutTva'
 import type { FactureEmise, StatutTva } from './types'
 
 // Depuis la racine du dépôt, d'où la suite se lance : sous jsdom, import.meta.url n'est pas une adresse de fichier.
@@ -434,32 +436,79 @@ describe('donneesDeLaFacture : la facture de la base, assemblée pour le génér
   })
 
   // cii#1 (relecture adverse du 01/01/2027) : une facture FIGÉE lit son statut, son article et sa case figés, jamais ceux du dossier ;
-  // cocher la case dans l'onglet TVA n'y change rien. Son refus nomme le seul remède, un avoir puis une nouvelle facture.
-  it('une facture figée exonérée sans numéro attribué, à un organisme public : le refus nomme l’avoir, jamais l’onglet TVA du dossier', () => {
+  // cocher la case dans l'onglet TVA n'y change rien. jourb-14#1, jourb-16#1 et jourb-16#2 (seconde relecture du même jour) : chaque
+  // refus garde sa cause, mot pour mot, dit ce qui est figé et le remède vrai pour ce cas — un avoir seulement quand le dossier a ce
+  // qui manque ; jamais un avoir d'un avoir.
+  const figeeAuPublic = (f: Partial<FactureEmise>, dossier: DossierCii = { statut_tva: 'exonere', article_exoneration: 'cgi_261_4_1', numero_tva_attribue: false }) => {
     const figee = facture(zero, {
       type_client: 'organisme_public', tiers_siren: SIREN_PUBLIC, tiers_siret: '10000020700017', mentions_figees: true,
-      statut_tva: 'exonere', article_exoneration: 'cgi_261_4_1', numero_tva_attribue: false, numero_tva_imprime: null,
+      statut_tva: 'exonere', article_exoneration: 'cgi_261_4_1', numero_tva_attribue: false, numero_tva_imprime: null, ...f,
     })
-    const d = donneesDeLaFacture(figee, zero, { statut_tva: 'exonere', article_exoneration: 'cgi_261_4_1', numero_tva_attribue: true },
-      null, SANS_ACOMPTE_CII, AUJOURD_HUI)
-    expect(refusDuCii(d)).toEqual([REFUS_CII_DU_STATUT_FIGE])
-    expect(REFUS_CII_DU_STATUT_FIGE).toMatch(/un avoir, puis une nouvelle facture/)
-    expect(REFUS_CII_DU_STATUT_FIGE).not.toContain('onglet TVA du dossier')
+    return donneesDeLaFacture(figee, zero, dossier, f.type === 'avoir' ? ORIGINE : null, SANS_ACOMPTE_CII, AUJOURD_HUI)
+  }
+
+  it('une facture figée exonérée, le dossier sans numéro de TVA : la cause G1.47 reste, et l’avoir ne se conseille que s’il en a un', () => {
+    const d = figeeAuPublic({})
+    expect(refusDuCii(d)).toEqual([REFUS_CII_FIGES.g147.facture])
+    const [refus] = refusDuCii(d)
+    expect(refus.startsWith('Le numéro de TVA intracommunautaire du dossier est nécessaire à une facture sans TVA (règle G1.47 de la DGFiP) : ')).toBe(true)
+    expect(refus).toMatch(/S’il en a un, sa case se coche dans l’onglet TVA du dossier, puis la facture se corrige par un avoir/)
+    expect(refus).toMatch(/s’il n’en a pas, rien ne la fera partir par la plateforme/)
     // Le bloc copié dans les fonctions qui transmettent dit ce qu'il disait.
     expect(refusEmission(d)).toEqual([expect.stringContaining('sa case se coche dans l’onglet TVA du dossier')])
   })
 
-  it('une facture figée sans statut de TVA : un seul refus, celui de l’avoir ; les autres refus restent', () => {
-    const figee = facture(zero, {
-      type_client: 'organisme_public', tiers_siren: SIREN_PUBLIC, tiers_siret: '10000020700017', mentions_figees: true,
-      statut_tva: null, article_exoneration: null, numero_tva_attribue: false, numero_tva_imprime: null, date_echeance: null,
-    })
-    const d = donneesDeLaFacture(figee, zero, { statut_tva: 'redevable', article_exoneration: null, numero_tva_attribue: false },
-      null, SANS_ACOMPTE_CII, AUJOURD_HUI)
+  it('une facture figée sans statut de TVA : la cause reste, une seule fois, et les autres refus aussi', () => {
+    const d = figeeAuPublic({ statut_tva: null, article_exoneration: null, date_echeance: null },
+      { statut_tva: 'redevable', article_exoneration: null, numero_tva_attribue: false })
     const refus = refusDuCii(d)
-    expect(refus.filter((r) => r === REFUS_CII_DU_STATUT_FIGE)).toHaveLength(1)
-    expect(refus.some((r) => r.includes('onglet TVA du dossier'))).toBe(false)
+    expect(refus.filter((r) => r === REFUS_CII_FIGES.statut.facture)).toHaveLength(1)
+    expect(REFUS_CII_FIGES.statut.facture.startsWith('Le statut de TVA du dossier est à préciser : ')).toBe(true)
+    expect(REFUS_CII_FIGES.statut.facture).toMatch(/Une fois le statut choisi dans l’onglet TVA du dossier, elle se corrige par un avoir, puis une nouvelle facture\.$/)
     expect(refus).toContain('La date d’échéance est à indiquer : la facture porte la date à laquelle le règlement doit intervenir (art. L441-9 du code de commerce).')
+    expect(refus).not.toContain(motifExoneration(null, null).refus)
+  })
+
+  it('une facture figée exonérée sans article : la cause de l’article reste, avec son remède', () => {
+    const d = figeeAuPublic({ article_exoneration: null, numero_tva_attribue: true, numero_tva_imprime: TVA_VENDEUR },
+      { statut_tva: 'exonere', article_exoneration: null, numero_tva_attribue: true })
+    expect(refusDuCii(d)).toEqual([REFUS_CII_FIGES.article_exonere.facture])
+    expect(REFUS_CII_FIGES.article_exonere.facture.startsWith('Le dossier est exonéré sans article d’exonération : ')).toBe(true)
+    expect(REFUS_CII_FIGES.article_exonere.facture).toMatch(/Une fois l’article choisi dans l’onglet TVA du dossier, elle se corrige par un avoir/)
+  })
+
+  it('une facture figée d’un redevable, une ligne à 0 % sans article : la cause reste, l’article ou le taux corrigé', () => {
+    const d = figeeAuPublic({ statut_tva: 'redevable', article_exoneration: null },
+      { statut_tva: 'redevable', article_exoneration: null, numero_tva_attribue: false })
+    expect(refusDuCii(d)).toContain(REFUS_CII_FIGES.article_redevable.facture)
+    expect(REFUS_CII_FIGES.article_redevable.facture.startsWith('Une ligne à 0 % d’un dossier redevable demande l’article de son exonération : ')).toBe(true)
+  })
+
+  it('l’avoir figé d’une facture figée : sa cause reste, et rien ne lui conseille un avoir', () => {
+    for (const [f, cle] of [
+      [{}, 'g147'],
+      [{ statut_tva: null, article_exoneration: null }, 'statut'],
+      [{ article_exoneration: null, numero_tva_attribue: true, numero_tva_imprime: TVA_VENDEUR }, 'article_exonere'],
+    ] as const) {
+      const d = figeeAuPublic({ type: 'avoir', numero: 'A2026-0001', date_echeance: null, ...f })
+      const refus = refusDuCii(d)
+      expect(refus, cle).toContain(REFUS_CII_FIGES[cle].avoir)
+      expect(refus.join(' '), cle).not.toMatch(/un avoir/)
+      expect(REFUS_CII_FIGES[cle].avoir, cle).toMatch(/^.* : cet avoir a figé à sa validation .*rien ne le fera partir par la plateforme\.$/)
+    }
+  })
+
+  it('chaque phrase d’une facture ou d’un avoir figés commence par la cause du refus qu’elle remplace, mot pour mot', () => {
+    const sources = [
+      motifExoneration(null, null).refus!, motifExoneration('exonere', null).refus!, motifExoneration('redevable', null).refus!,
+      refusEmission(figeeAuPublic({}))[0],
+    ]
+    for (const [cle, { facture: f, avoir }] of Object.entries(REFUS_CII_FIGES)) {
+      const source = sources.find((s) => s.startsWith(REFUS_CII_FIGES[cle as keyof typeof REFUS_CII_FIGES].cause + ' : '))
+      expect(source, cle).toBeDefined()
+      expect(f.startsWith(REFUS_CII_FIGES[cle as keyof typeof REFUS_CII_FIGES].cause + ' : '), cle).toBe(true)
+      expect(avoir.startsWith(REFUS_CII_FIGES[cle as keyof typeof REFUS_CII_FIGES].cause + ' : '), cle).toBe(true)
+    }
   })
 
   it('une facture d’avant A7a (non figée) garde le renvoi à l’onglet TVA : le dossier y fait foi', () => {

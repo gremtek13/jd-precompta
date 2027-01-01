@@ -35,7 +35,7 @@ import { FICHES_LIEES_PREVUES, contactNomme, type ContactNomme, type FicheLiee }
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
 import { issueDUneCreationCoupee, phraseDeLaCreationCoupee } from '../../lib/creationCoupee'
-import { VERSION_LUE_DES_FICHES_PREVUE, avecLaVersionLue, estLaFicheChangee, phraseDeLaFicheRelue } from '../../lib/versionLueDesFiches'
+import { VERSION_LUE_DES_FICHES_PREVUE, avecLaVersionLue, estLaFicheChangee, phraseDeLaFicheRelue, phraseDeLaFicheRelueApresUneCoupure } from '../../lib/versionLueDesFiches'
 
 // « CLIENTS » (espace client, étape A4b1 ; conception : HISTORIQUE.md, « L'ESPACE CLIENT, LOGICIEL DE GESTION DU CLIENT : LE
 // PREMIER GROUPE, LA PARITÉ, ET AU-DELÀ », §A.4) : le fichier des clients du client — la liste et ses gestes (nouveau client,
@@ -258,7 +258,9 @@ export default function ContactsVue(props: Props) {
       setFenetre(null)
       return
     }
+    // jourb-13#1 : la fenêtre se refait sur la fiche relue, et le dit à la place de la phrase de la coupure.
     setFenetre({ contact: relu })
+    setErreur(phraseDeLaFicheRelueApresUneCoupure('contact', espace))
   }
 
   // VERSART-Q1 (derrière `VERSION_LUE_DES_FICHES_PREVUE`) : la base a refusé un client changé depuis sa lecture — sinon

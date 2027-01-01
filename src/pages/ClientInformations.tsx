@@ -55,6 +55,10 @@ export default function ClientInformations() {
     if (!garderLaSaisie) setLoading(true)
     const { informations, erreur } = await chargerInformationsDossier(dossierId)
     if (!courante()) return
+    // Après une réponse perdue, une relecture refusée (le réseau toujours coupé) ne démonte pas le formulaire : la saisie et la phrase
+    // « peut-être enregistrées » restent, avec la ligne lue d'avant ; un réessai qui se heurte à sa propre écriture se dit « changées
+    // depuis », puis relit (jourb-15#1, seconde relecture du 01/01/2027).
+    if (garderLaSaisie && erreur) return
     setErreurChargement(erreur)
     setInformationsLues(informations)
     if (informations && !garderLaSaisie) {

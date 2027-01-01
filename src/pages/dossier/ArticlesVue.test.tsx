@@ -8,7 +8,7 @@ import {
 import type { AccesDuDossier } from '../../lib/auteursVentes'
 import { article } from '../../test/articles'
 import type { Article } from '../../lib/types'
-import { REFUS_DE_LA_VERSION, phraseDeLaFicheRelue } from '../../lib/versionLueDesFiches'
+import { REFUS_DE_LA_VERSION, phraseDeLaFicheRelue, phraseDeLaFicheRelueApresUneCoupure } from '../../lib/versionLueDesFiches'
 
 // « ARTICLES » (espace client, étape A2a) : la vue montée pour le cabinet et pour le client « Ventes », sous un faux client qui
 // APPLIQUE les filtres (src/test/filtresPostgrest.ts) et dont les trois fonctions de la base écrivent la table d'essai.
@@ -654,6 +654,24 @@ describe('Articles — la version lue (VERSART-Q1, sous `VERSION_LUE_DES_FICHES_
     fireEvent.click(bouton('Enregistrer'))
     await screen.findByText('Article « Article neuf » enregistré.')
     expect('version_lue' in (faux.rpcs[2].params.p_article as object)).toBe(false)
+  })
+
+  // jourb-13#1 (seconde relecture du 01/01/2027) : une modification partie sans réponse, l'article changé ailleurs entre-temps — la
+  // fenêtre se refait sur l'article relu et le DIT, jamais sous la seule phrase « peut-être enregistré ».
+  it.each(['cabinet', 'client'] as const)('jourb-13#1, %s : coupée, l’article changé ailleurs — la fenêtre repart de l’article relu et le dit', async (espace) => {
+    faux.versionLue = true
+    await monter(espace)
+    await modifier('Forfait mensuel')
+    fireEvent.change(champ('Prix hors taxes (€)'), { target: { value: '1300' } })
+    changerA3Ailleurs()
+    faux.refus.enregistrer_article = 'TypeError: Load failed'
+    fireEvent.click(bouton('Enregistrer'))
+    await vi.waitFor(() => expect(champ(espace === 'client' ? LIBELLE_DESIGNATION_ARTICLE_CLIENT : LIBELLE_DESIGNATION_ARTICLE).value)
+      .toBe('Forfait mensuel révisé'))
+    expect(screen.getByRole('alert').textContent).toBe(phraseDeLaFicheRelueApresUneCoupure('article', espace))
+    expect(screen.queryByText(/peut-être enregistré/)).toBeNull()
+    expect(champ('Prix hors taxes (€)').value).toBe('1500')
+    if (espace === 'client') expect(motsDuCabinet(screen.getByRole('alert').textContent ?? '')).toEqual([])
   })
 
   it('changé depuis sa lecture : rien ne s’écrit, la fenêtre se rouvre sur l’article relu et le dit ; reportée, la saisie part sous la version relue', async () => {

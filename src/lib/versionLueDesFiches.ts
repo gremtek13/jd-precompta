@@ -73,3 +73,20 @@ export function phraseDeLaFicheRelue(genre: GenreDeFiche, espace: 'cabinet' | 'c
     ? `${debut} Reportez-y la modification voulue, puis enregistrez.`
     : `${debut} Reporte-y la modification voulue, puis enregistre.`
 }
+
+/**
+ * Ce que l'écran dit quand une modification est partie sans réponse et que la fiche relue n'est ni celle d'avant ni la saisie
+ * envoyée (jourb-13#1, seconde relecture du 01/01/2027) : la fenêtre se refait sur la fiche relue, et le DIT — la phrase de la
+ * coupure seule laissait croire que les valeurs montrées étaient peut-être celles enregistrées par ce geste. Elle ne dit pas que
+ * quelqu'un d'autre a écrit : une valeur que la base range autrement que la saisie (des blancs retirés) y mènerait aussi.
+ */
+export function phraseDeLaFicheRelueApresUneCoupure(genre: GenreDeFiche, espace: 'cabinet' | 'client'): string {
+  const debut = genre === 'article'
+    ? 'La connexion à internet s’est coupée avant la réponse, et l’article relu n’est ni celui d’avant ni la saisie envoyée : '
+      + 'la fenêtre le montre maintenant tel qu’il est enregistré.'
+    : 'La connexion à internet s’est coupée avant la réponse, et la fiche relue de ce client n’est ni celle d’avant ni la saisie '
+      + 'envoyée : la fenêtre la montre maintenant telle qu’elle est enregistrée.'
+  return espace === 'cabinet'
+    ? `${debut} Reportez-y la modification voulue, puis enregistrez.`
+    : `${debut} Reporte-y la modification voulue, puis enregistre.`
+}

@@ -974,38 +974,49 @@ export default function FactureFormModal(props: Props) {
   const refusInterBrouillon = jugementInter.refusDeLEnregistrement
   const refusInterValidation = jugementInter.refusDeLaValidation
 
-  async function relireContacts() {
+  // Rend ce qu'elle a lu (nul sur un échec, ou quand une lecture plus récente l'a devancée) : une création coupée se juge dessus.
+  async function relireContacts(): Promise<LectureDesContacts | null> {
     const courante = commencerRelireContacts()
     try {
       const lu = await lireLesContacts(dossierId)
-      if (!courante()) return
+      if (!courante()) return null
       if (dossierAffiche.current === dossierId) setLectureContacts({ cle: dossierId, lu })
+      return lu
     } catch (e) {
-      if (!courante()) return
+      if (!courante()) return null
       if (dossierAffiche.current === dossierId) {
         setLectureContacts({ cle: dossierId, echec: e })
       }
+      return null
     }
   }
 
   // Le verrou de l'écriture du client, en `useRef` et POSÉ AVANT LE `try` : relâché dans le `finally`, APRÈS la relecture des contacts,
   // relue aussi sur un refus. Il s'efface devant l'enregistrement de la facture et devant un geste d'article, qui s'effacent devant lui.
-  async function sousVerrouContact<T>(repli: string, ecrire: () => Promise<T>, message: (ecrit: T) => string): Promise<T | null> {
+  // `surCoupure` : comme pour l'article, une création dont la réponse s'est perdue se juge sur la liste relue AVANT que le verrou ne
+  // tombe (jourb-11#1, seconde relecture du 01/01/2027 : un second clic créait un second client sans SIRET).
+  async function sousVerrouContact<T>(
+    repli: string, ecrire: () => Promise<T>, message: (ecrit: T) => string,
+    surCoupure?: (relue: LectureDesContacts | null) => void,
+  ): Promise<T | null> {
     if (gesteContactEnCours.current || gesteArticleEnCours.current || enregistrementEnCours.current) return null
     gesteContactEnCours.current = true
     setContactOccupe(true)
     setErreurContact(null)
     setMessageContact(null)
     let resultat: T | null = null
+    let coupe = false
     try {
       const ecrit = await ecrire()
       setMessageContact(message(ecrit))
       resultat = ecrit
     } catch (e) {
-      // Le refus de la base se lit sous ses mots, réécrits pour le client quand ils parlent du « dossier ».
-      setErreurContact(pourLEspace(espace, messageErreur(e, repli)))
+      // Le refus de la base se lit sous ses mots, réécrits pour le client quand ils parlent du « dossier » ; une coupure se dit.
+      coupe = estUneCoupureDuReseau(e)
+      setErreurContact(pourLEspace(espace, coupe ? refusDUnGesteDesVentes(e, repli) : messageErreur(e, repli)))
     } finally {
-      await relireContacts()
+      const relue = await relireContacts()
+      if (coupe && surCoupure) surCoupure(relue)
       gesteContactEnCours.current = false
       setContactOccupe(false)
     }
@@ -1064,11 +1075,32 @@ export default function FactureFormModal(props: Props) {
       setErreurContact(pourLEspace(espace, refus.message))
       return
     }
+    // Un client NEUF ne se refait pas à l'aveugle : le nom saisi, tel que la base le range (sans blancs aux bords), et les clients lus
+    // avant le geste. Coupée, la relecture tranche : faite, la facture prend le client relu et la fenêtre se ferme ; absente, elle
+    // reste et la saisie se refait ; non tranchée, elle se ferme sur la phrase « peut-être enregistré », dite hors d'elle.
+    const nom = saisie.nom.trim()
+    const avant = new Set(contactsEntiers.map((c) => c.id))
+    const reconnue = (c: Contact) => (c.nom ?? '').trim() === nom
     const ecrit = await sousVerrouContact(
       'Le client n’a pas pu être enregistré.',
       () => enregistrerContact(dossierId, null, saisieQuiPart(saisie)),
       // Une saisie de ce fichier n'est jamais liée : la ligne rendue porte son nom, sinon rien ne se nomme.
       (c) => (contactNomme(c) ? `Client « ${nomDansUnRefus(c.nom)} » enregistré.` : 'Client enregistré.'),
+      (relue) => {
+        const issue = issueDUneCreationCoupee(avant, relue, 1, reconnue)
+        const phrase = phraseDeLaCreationCoupee(issue, 'client', espace)
+        if (issue === 'faite') {
+          const trouve = relue?.lignes.find((c) => !avant.has(c.id) && reconnue(c)) ?? null
+          if (trouve) {
+            setContactChoisi(trouve.id)
+            setSuiviEcheance(null)
+          }
+          setErreurContact(null)
+          setMessageContact(phrase)
+          setFenetreContact(null)
+        } else if (issue === 'absente') setErreurContact(phrase)
+        else setFenetreContact(null)
+      },
     )
     if (ecrit) {
       // Le client de la facture prend le nouveau contact pour provenance ; son échéance, elle, n'a pas de délai à suivre.

@@ -50,6 +50,8 @@ const faux = vi.hoisted(() => ({
   retenirFacture: false,
   factureEnAttente: [] as (() => void)[],
   drapeau: true,
+  // jourb-11#1 : la réponse d'`enregistrer_contact` se perd — avant l'écriture (`avant`) ou après elle (`apres`).
+  coupe: null as null | 'avant' | 'apres',
 }))
 
 // Le drapeau d'export se joue dans ses DEUX états par un accesseur, lu à chaque accès (CLAUDE.md, « Tests »).
@@ -81,7 +83,9 @@ vi.mock('../../lib/supabase', async () => {
           id: `neuf-${faux.contacts.length + 1}`, dossier_id: params.p_dossier_id, genre: 'client', retire_le: null, retire_par: null,
           efface_le: null, efface_par: null, cree_par: 'u-moi', cree_le: instant, modifie_par: null, modifie_le: null, ...(params.p_contact as object),
         }
+        if (faux.coupe === 'avant') return { data: null, error: { message: 'TypeError: Failed to fetch' } }
         faux.contacts = [...faux.contacts, ecrit]
+        if (faux.coupe === 'apres') return { data: null, error: { message: 'TypeError: Failed to fetch' } }
         return { data: ecrit, error: null }
       },
       from: (table: string) => {
@@ -219,6 +223,7 @@ beforeEach(() => {
   faux.retenirFacture = false
   faux.factureEnAttente = []
   faux.drapeau = true
+  faux.coupe = null
 })
 
 afterEach(() => {
@@ -817,6 +822,52 @@ describe.each(['cabinet', 'client'] as const)('Un client dans la facture — « 
     await act(async () => { fireEvent.click(within(screen.getByRole('dialog', { name: 'Nouveau client' })).getByRole('button', { name: 'Enregistrer' })) })
     expect(ecritures()).toHaveLength(2)
     expect(provenance()).toBe('Nouvelle société')
+  })
+
+  // jourb-11#1 (seconde relecture du 01/01/2027) : un client sans SIRET, un particulier, dont la réponse se perd — la base a pu l'écrire,
+  // et un second clic en créait un second. La liste relue tranche, comme pour l'article (articles#1).
+  const particulierALaMain = () => clientALaMain({ siren: '', siret: '', type: 'non_assujetti' })
+
+  it('jourb-11#1 : une réponse perdue APRÈS l’insertion ferme la fenêtre, la facture prend le client relu, aucun second appel', async () => {
+    await particulierALaMain()
+    const fenetre = await ouvrirLaSaisie()
+    faux.coupe = 'apres'
+    await act(async () => { fireEvent.click(within(fenetre).getByRole('button', { name: 'Enregistrer' })) })
+    expect(ecritures()).toHaveLength(1)
+    expect(screen.queryByRole('dialog', { name: 'Nouveau client' })).toBeNull()
+    expect(screen.getByText('La connexion à internet s’est coupée avant la réponse, mais la liste relue montre le client : il est enregistré.')
+      .getAttribute('role')).toBe('status')
+    expect(provenance()).toBe('Nouvelle société')
+    expect(boutons('Enregistrer ce client')).toHaveLength(0)
+    expect(faux.contacts.filter((c) => c.nom === 'Nouvelle société')).toHaveLength(1)
+    expect(screen.queryByText(/Failed to fetch/)).toBeNull()
+  })
+
+  it('jourb-11#1 : une réponse perdue AVANT l’insertion laisse la fenêtre ouverte, la saisie se refait', async () => {
+    await particulierALaMain()
+    const fenetre = await ouvrirLaSaisie()
+    faux.coupe = 'avant'
+    await act(async () => { fireEvent.click(within(fenetre).getByRole('button', { name: 'Enregistrer' })) })
+    const ouverte = screen.getByRole('dialog', { name: 'Nouveau client' })
+    expect(within(ouverte).getByRole('alert').textContent).toMatch(/ne montre pas ce client : il n’est pas enregistré/)
+    expect(provenance()).toBeNull()
+    faux.coupe = null
+    await act(async () => { fireEvent.click(within(ouverte).getByRole('button', { name: 'Enregistrer' })) })
+    expect(ecritures()).toHaveLength(2)
+    expect(faux.contacts.filter((c) => c.nom === 'Nouvelle société')).toHaveLength(1)
+    expect(provenance()).toBe('Nouvelle société')
+  })
+
+  it('jourb-11#1 : une réponse perdue que la relecture ne tranche pas (liste lue en partie) ferme la fenêtre sur « peut-être enregistré »', async () => {
+    await particulierALaMain()
+    const fenetre = await ouvrirLaSaisie()
+    faux.coupe = 'apres'
+    faux.muetApres = 1
+    await act(async () => { fireEvent.click(within(fenetre).getByRole('button', { name: 'Enregistrer' })) })
+    expect(ecritures()).toHaveLength(1)
+    expect(screen.queryByRole('dialog', { name: 'Nouveau client' })).toBeNull()
+    expect(screen.getByText(/est peut-être enregistré/)).toBeTruthy()
+    expect(provenance()).toBeNull()
   })
 
   it('UN verrou : trois clics du même rendu, une seule écriture ; tout grisé pendant ; relâché après la relecture', async () => {

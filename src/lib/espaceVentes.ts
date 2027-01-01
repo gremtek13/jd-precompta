@@ -114,13 +114,65 @@ export const REECRITURES_CLIENT: readonly { de: string; vers: string }[] = [
   { de: 'Rouvrez cette fenêtre.', vers: 'Rouvre cette fenêtre.' },
   { de: 'relisez-la avant de recommencer', vers: 'relis-la avant de recommencer' },
   { de: 'relisez-les avant de recommencer', vers: 'relis-les avant de recommencer' },
-  // lib/factureCii.ts, `refusDuCii` : une facture figée ne se corrige pas dans l'onglet TVA (cii#1), plus longue que les phrases
-  // qu'elle remplace.
+  // lib/factureCii.ts, `refusDuCii` (`REFUS_CII_FIGES`) : une facture ou un avoir figés ne se corrigent pas dans l'onglet TVA
+  // (cii#1) ; chaque phrase garde sa cause (jourb-14#1, jourb-16#1, jourb-16#2). Le statut n'est « à préciser » que dans le premier
+  // cas : dans les autres, il est connu.
   {
-    de: 'Cette facture a figé à sa validation le statut de TVA du dossier, son article d’exonération et son numéro de TVA : '
-      + 'l’onglet TVA n’y change plus rien. Elle se corrige par un avoir, puis une nouvelle facture, une fois l’onglet TVA réglé.',
-    vers: 'Cette facture a figé à sa validation ton statut de TVA, ton article d’exonération et ton numéro de TVA : elle se corrige '
-      + 'par un avoir, puis une nouvelle facture, une fois que ton cabinet a précisé ton statut de TVA.',
+    de: 'Le statut de TVA du dossier est à préciser : cette facture a figé à sa validation l’absence de statut, et l’onglet TVA '
+      + 'n’y change plus rien. Une fois le statut choisi dans l’onglet TVA du dossier, elle se corrige par un avoir, puis une '
+      + 'nouvelle facture.',
+    vers: 'Ton statut de TVA est à préciser : cette facture a figé à sa validation l’absence de statut. Une fois que ton cabinet '
+      + 'l’a précisé, elle se corrige par un avoir, puis une nouvelle facture.',
+  },
+  {
+    de: 'Le statut de TVA du dossier est à préciser : cet avoir a figé à sa validation l’absence de statut, et l’onglet TVA n’y '
+      + 'change plus rien : rien ne le fera partir par la plateforme.',
+    vers: 'Ton statut de TVA est à préciser : cet avoir a figé à sa validation l’absence de statut, et rien ne le fera partir '
+      + 'par la plateforme.',
+  },
+  {
+    de: 'Le dossier est exonéré sans article d’exonération : cette facture a figé à sa validation l’absence d’article, et '
+      + 'l’onglet TVA n’y change plus rien. Une fois l’article choisi dans l’onglet TVA du dossier, elle se corrige par un avoir, '
+      + 'puis une nouvelle facture.',
+    vers: 'Ton activité est exonérée sans article d’exonération : cette facture a figé à sa validation l’absence d’article. Une '
+      + 'fois que ton cabinet l’a précisé, elle se corrige par un avoir, puis une nouvelle facture.',
+  },
+  {
+    de: 'Le dossier est exonéré sans article d’exonération : cet avoir a figé à sa validation l’absence d’article, et l’onglet '
+      + 'TVA n’y change plus rien : rien ne le fera partir par la plateforme.',
+    vers: 'Ton activité est exonérée sans article d’exonération : cet avoir a figé à sa validation l’absence d’article, et rien '
+      + 'ne le fera partir par la plateforme.',
+  },
+  {
+    de: 'Une ligne à 0 % d’un dossier redevable demande l’article de son exonération : cette facture a figé à sa validation ses '
+      + 'lignes et l’absence d’article, et l’onglet TVA n’y change plus rien. Elle se corrige par un avoir, puis une nouvelle '
+      + 'facture, l’article choisi dans l’onglet TVA du dossier ou le taux corrigé.',
+    vers: 'Une ligne à 0 % d’une société redevable demande l’article de son exonération : cette facture a figé à sa validation '
+      + 'ses lignes et l’absence d’article. Elle se corrige par un avoir, puis une nouvelle facture, une fois l’article précisé '
+      + 'par ton cabinet ou le taux corrigé.',
+  },
+  {
+    de: 'Une ligne à 0 % d’un dossier redevable demande l’article de son exonération : cet avoir a figé à sa validation ses '
+      + 'lignes et l’absence d’article, et l’onglet TVA n’y change plus rien : rien ne le fera partir par la plateforme.',
+    vers: 'Une ligne à 0 % d’une société redevable demande l’article de son exonération : cet avoir a figé à sa validation ses '
+      + 'lignes et l’absence d’article, et rien ne le fera partir par la plateforme.',
+  },
+  {
+    de: 'Le numéro de TVA intracommunautaire du dossier est nécessaire à une facture sans TVA (règle G1.47 de la DGFiP) : '
+      + 'cette facture a figé à sa validation que le dossier n’en a pas, et l’onglet TVA n’y change plus rien. S’il en a un, sa '
+      + 'case se coche dans l’onglet TVA du dossier, puis la facture se corrige par un avoir et une nouvelle facture ; s’il n’en '
+      + 'a pas, rien ne la fera partir par la plateforme : un avoir et une nouvelle facture se heurteraient au même refus.',
+    vers: 'Le numéro de TVA intracommunautaire de ton activité est nécessaire à une facture sans TVA (règle G1.47 de la DGFiP) : '
+      + 'cette facture a figé à sa validation que ton activité n’en a pas. Si elle en a un, ton cabinet l’indique, puis la facture '
+      + 'se corrige par un avoir et une nouvelle facture ; si elle n’en a pas, rien ne la fera partir par la plateforme : un '
+      + 'avoir et une nouvelle facture se heurteraient au même refus.',
+  },
+  {
+    de: 'Le numéro de TVA intracommunautaire du dossier est nécessaire à une facture sans TVA (règle G1.47 de la DGFiP) : '
+      + 'cet avoir a figé à sa validation que le dossier n’en a pas, et l’onglet TVA n’y change plus rien : rien ne le fera '
+      + 'partir par la plateforme.',
+    vers: 'Le numéro de TVA intracommunautaire de ton activité est nécessaire à une facture sans TVA (règle G1.47 de la DGFiP) : '
+      + 'cet avoir a figé à sa validation que ton activité n’en a pas, et rien ne le fera partir par la plateforme.',
   },
   // lib/factureCii.ts, `refusEmission` (règle G1.47 ; copie gardée dans les deux fonctions qui transmettent).
   {

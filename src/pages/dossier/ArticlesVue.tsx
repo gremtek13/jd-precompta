@@ -19,7 +19,7 @@ import ArticleSaisieModal from './ArticleSaisieModal'
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
 import { issueDUneCreationCoupee, phraseDeLaCreationCoupee } from '../../lib/creationCoupee'
-import { VERSION_LUE_DES_FICHES_PREVUE, avecLaVersionLue, estLaFicheChangee, phraseDeLaFicheRelue } from '../../lib/versionLueDesFiches'
+import { VERSION_LUE_DES_FICHES_PREVUE, avecLaVersionLue, estLaFicheChangee, phraseDeLaFicheRelue, phraseDeLaFicheRelueApresUneCoupure } from '../../lib/versionLueDesFiches'
 
 // « ARTICLES » (espace client, étape A2a ; conception : HISTORIQUE.md, « L'ESPACE CLIENT, LOGICIEL DE GESTION DU CLIENT : LE
 // PREMIER GROUPE, LA PARITÉ, ET AU-DELÀ », §A.1) : le catalogue du dossier — la liste et ses gestes (nouvel article, modifier,
@@ -220,7 +220,9 @@ export default function ArticlesVue(props: Props) {
       setFenetre(null)
       return
     }
+    // jourb-13#1 : la fenêtre se refait sur la fiche relue, et le dit à la place de la phrase de la coupure.
     setFenetre({ article: relu })
+    setErreur(phraseDeLaFicheRelueApresUneCoupure('article', espace))
   }
 
   // VERSART-Q1 : la base a refusé un article changé depuis sa lecture. La fenêtre se rouvre sur l'article relu, s'il est dans une

@@ -1160,23 +1160,66 @@ export const REFUS_CII_D_UNE_REPRISE = 'Cette facture est reprise de l’ancien 
 // Une facture validée depuis A7a fige son statut de TVA, son article d'exonération et la case du numéro de TVA (`mentions_figees`) :
 // `donneesDeLaFacture` ne lit alors que ces valeurs, jamais celles du dossier. Les refus qui renvoient à l'onglet TVA (le statut à
 // préciser, l'article manquant, la case du numéro de la règle G1.47) désignaient un remède qui ne change plus rien : le cabinet
-// cochait la case, et le même refus revenait. Sur une facture figée, ils se disent sous une seule phrase, qui nomme le seul remède :
-// un avoir, puis une nouvelle facture. Le bloc copié dans les fonctions qui transmettent ne change pas.
+// cochait la case, et le même refus revenait. Sur une facture figée, chacun se dit sous une phrase à lui (jourb-14#1, jourb-16#1,
+// jourb-16#2, seconde relecture du même jour) : sa CAUSE mot pour mot, ce que la facture a figé, et le remède vrai pour ce cas —
+// un avoir puis une nouvelle facture une fois l'onglet TVA réglé, sauf pour la règle G1.47 quand le dossier n'a pas de numéro, où
+// rien ne la fera partir par la plateforme ; un AVOIR figé (il reprend les valeurs de sa facture quand elle les a figées) ne se
+// voit jamais conseiller un avoir. Le bloc copié dans les fonctions qui transmettent ne change pas.
 
-export const REFUS_CII_DU_STATUT_FIGE = 'Cette facture a figé à sa validation le statut de TVA du dossier, son article '
-  + 'd’exonération et son numéro de TVA : l’onglet TVA n’y change plus rien. Elle se corrige par un avoir, puis une nouvelle '
-  + 'facture, une fois l’onglet TVA réglé.'
+const FIGE_SANS_EFFET = 'et l’onglet TVA n’y change plus rien'
+const FIGE_AVOIR = `${FIGE_SANS_EFFET} : rien ne le fera partir par la plateforme.`
+
+export const REFUS_CII_FIGES = {
+  statut: {
+    cause: 'Le statut de TVA du dossier est à préciser',
+    facture: 'Le statut de TVA du dossier est à préciser : cette facture a figé à sa validation l’absence de statut, '
+      + `${FIGE_SANS_EFFET}. Une fois le statut choisi dans l’onglet TVA du dossier, elle se corrige par un avoir, puis une `
+      + 'nouvelle facture.',
+    avoir: `Le statut de TVA du dossier est à préciser : cet avoir a figé à sa validation l’absence de statut, ${FIGE_AVOIR}`,
+  },
+  article_exonere: {
+    cause: 'Le dossier est exonéré sans article d’exonération',
+    facture: 'Le dossier est exonéré sans article d’exonération : cette facture a figé à sa validation l’absence d’article, '
+      + `${FIGE_SANS_EFFET}. Une fois l’article choisi dans l’onglet TVA du dossier, elle se corrige par un avoir, puis une `
+      + 'nouvelle facture.',
+    avoir: `Le dossier est exonéré sans article d’exonération : cet avoir a figé à sa validation l’absence d’article, ${FIGE_AVOIR}`,
+  },
+  article_redevable: {
+    cause: 'Une ligne à 0 % d’un dossier redevable demande l’article de son exonération',
+    facture: 'Une ligne à 0 % d’un dossier redevable demande l’article de son exonération : cette facture a figé à sa validation '
+      + `ses lignes et l’absence d’article, ${FIGE_SANS_EFFET}. Elle se corrige par un avoir, puis une nouvelle facture, l’article `
+      + 'choisi dans l’onglet TVA du dossier ou le taux corrigé.',
+    avoir: 'Une ligne à 0 % d’un dossier redevable demande l’article de son exonération : cet avoir a figé à sa validation ses '
+      + `lignes et l’absence d’article, ${FIGE_AVOIR}`,
+  },
+  g147: {
+    cause: 'Le numéro de TVA intracommunautaire du dossier est nécessaire à une facture sans TVA (règle G1.47 de la DGFiP)',
+    facture: 'Le numéro de TVA intracommunautaire du dossier est nécessaire à une facture sans TVA (règle G1.47 de la DGFiP) : '
+      + `cette facture a figé à sa validation que le dossier n’en a pas, ${FIGE_SANS_EFFET}. S’il en a un, sa case se coche dans `
+      + 'l’onglet TVA du dossier, puis la facture se corrige par un avoir et une nouvelle facture ; s’il n’en a pas, rien ne la '
+      + 'fera partir par la plateforme : un avoir et une nouvelle facture se heurteraient au même refus.',
+    avoir: 'Le numéro de TVA intracommunautaire du dossier est nécessaire à une facture sans TVA (règle G1.47 de la DGFiP) : '
+      + `cet avoir a figé à sa validation que le dossier n’en a pas, ${FIGE_AVOIR}`,
+  },
+} as const
 
 const renvoieALOngletTva = (refus: string) => refus.includes('l’onglet TVA du dossier')
 
+/** La phrase d'un refus d'une facture ou d'un avoir figés qui renvoyait à l'onglet TVA ; un refus inconnu reste le sien. */
+function refusFige(refus: string, type: FactureCii['type']): string {
+  if (!renvoieALOngletTva(refus)) return refus
+  const phrases = Object.values(REFUS_CII_FIGES).find((p) => refus.startsWith(`${p.cause} : `))
+  if (!phrases) return refus
+  return type === 'avoir' ? phrases.avoir : phrases.facture
+}
+
 /** Ce qui empêche de transmettre : une facture reprise, sous ses mots ; sinon le jugement des fonctions (`refusEmission`), dont les
- *  renvois à l'onglet TVA se disent, sur une facture figée, sous le seul remède qui vaille (`REFUS_CII_DU_STATUT_FIGE`). */
+ *  renvois à l'onglet TVA se disent, sur une facture figée, sous leur cause et le remède qui vaut pour elle (`REFUS_CII_FIGES`). */
 export function refusDuCii(d: DonneesCii): string[] {
   if (estUneFactureReprise(d.facture)) return [REFUS_CII_D_UNE_REPRISE]
   const refus = refusEmission(d)
-  if (d.facture.mentions_figees !== true || !refus.some(renvoieALOngletTva)) return refus
-  const premier = refus.findIndex(renvoieALOngletTva)
-  return refus.flatMap((r, i) => (i === premier ? [REFUS_CII_DU_STATUT_FIGE] : renvoieALOngletTva(r) ? [] : [r]))
+  if (d.facture.mentions_figees !== true) return refus
+  return [...new Set(refus.map((r) => refusFige(r, d.facture.type)))]
 }
 
 // ── Mentions imprimées ─────────────────────────────────────────────────────────────────────────────────────────────

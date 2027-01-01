@@ -12,7 +12,7 @@ import {
 import type { AccesDuDossier } from '../../lib/auteursVentes'
 import { contact } from '../../test/contacts'
 import type { ArticleExoneration, Contact } from '../../lib/types'
-import { phraseDeLaFicheRelue } from '../../lib/versionLueDesFiches'
+import { phraseDeLaFicheRelue, phraseDeLaFicheRelueApresUneCoupure } from '../../lib/versionLueDesFiches'
 
 // « CLIENTS » (espace client, étape A4b1) : la vue montée pour le cabinet et pour le client « Ventes », sous un faux client qui
 // APPLIQUE les filtres (src/test/filtresPostgrest.ts) et dont les quatre fonctions de la base écrivent la table d'essai.
@@ -1549,6 +1549,9 @@ describe('Clients — une création dont la réponse se perd', () => {
     faux.refus.enregistrer_contact = COUPURE
     fireEvent.click(bouton('Enregistrer'))
     await vi.waitFor(() => expect(champ(LIBELLE_NOM_CONTACT).value).toBe('Association Fictive renommée'))
+    // jourb-13#1 : la fenêtre refaite sur la fiche relue le DIT, à la place de la phrase de la coupure.
+    expect(screen.getByRole('alert').textContent).toBe(phraseDeLaFicheRelueApresUneCoupure('contact', 'cabinet'))
+    expect(screen.queryByText(/peut-être enregistré/)).toBeNull()
     expect(screen.queryByText(phraseDeLaFicheRelue('contact', 'cabinet'))).toBeNull()
     delete faux.refus.enregistrer_contact
     saisir('Délai de paiement (jours, de 0 à 60)', '45')
