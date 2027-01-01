@@ -179,6 +179,25 @@
 -- le lisent sous le numéro, comme hier. Genre « …7 » : la préparée 49 en base (son corps porte la phrase neuve, lue sans son apostrophe : le source la double) ; sans elle,
 -- une ligne dit qu'ils attendent (EN ATTENTE) ; « …7h », l'étape d'hier qu'elle remplace (le client sans « Ventes » sous le
 -- numéro), ne se joue que sans elle.
+--
+-- REVU LE 01/01/2027 : L'ANNÉE DE L'ESSAI. Sa garde le disait impossible hors de 2026 (« les dates de l'essai sont à
+-- avancer »). Ses dates restent écrites dans leurs années de RÉFÉRENCE — 2026, l'année de ses caisses (ouvertures,
+-- opérations, mouvements, pièces et factures, du 1er janvier au 21 mars), 2025, l'exercice que ses dossiers figés
+-- valident et les à-nouveaux d'avant — et se jouent DÉCALÉES sur l'année qui précède celle du jour à Paris
+-- (`annee_de_l_essai`) : un exercice entièrement passé quel que soit le jour, le 1er janvier compris (une opération de
+-- caisse ne se date pas dans l'avenir, et le 01/01/2027 une date de mars de l'année en cours l'était), et clos, que la
+-- validation accepte ; « demain » reste le lendemain du jour à Paris. 2026 devient cette année-là, 2025 et 2024 les deux
+-- d'avant, dans la requête, l'attendu et le libellé de chaque étape (une année de quatre chiffres entre deux
+-- non-chiffres — une date, « le 15/03/2026 », un exercice, un numéro de facture « F2026-0001 » ; le « 30 février » reste
+-- un jour qui n'existe pas), avant que les identifiants y entrent ; la facture de `{FACTURE}` se date du 1er mars de
+-- cette année-là, et le dossier du client n'a pas d'à-nouveaux après son 3 mars. Tout au long de 2027 le décalage est
+-- nul et l'essai se joue tel qu'il est écrit. Le banc de lib/caisse.ts (src/test/essaiCaisse.ts) rejoue les étapes
+-- telles qu'elles sont écrites, à son jour fixe de 2026. Joué le 01/01/2027 sur une copie de la réplique (352
+-- migrations), au jour réel (01/01/2027) et sous six horloges (libfaketime : 31/12/2027, 01/01/2028, 29/02/2028,
+-- 31/12/2029 — l'année de l'essai bissextile —, 15/01/2030, 15/06/2031) : 695 justes, 0 en faute ; de même quand le
+-- client a aussi un accès à `test`, comme en production. Deux mutations d'`enregistrer_operation_caisse` mordent, au
+-- jour réel et sous l'horloge du 01/03/2029 : l'ouverture jugée un jour plus tôt (15), la frontière de la validation
+-- exclue (16, 16b).
 do $essai$
 declare
   chef uuid := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
@@ -191,6 +210,10 @@ declare
   dossier_test uuid := '001c7ed7-c23b-4590-901e-693489f8af24';
   dossier_client uuid; cabinet uuid;
   demain text := to_char((now() at time zone 'Europe/Paris')::date + 1, 'YYYY-MM-DD');
+  -- L'année de l'essai (l'en-tête) : celle qui précède le jour à Paris, et le décalage de ses années de référence.
+  annee_de_l_essai constant integer := extract(year from (now() at time zone 'Europe/Paris'))::integer - 1;
+  decalage constant integer := annee_de_l_essai - 2026;
+  champ integer; rang integer; reference integer;
   declencheurs text := 'operations_caisse_jamais_negative, lignes_bancaires_caisse_jamais_negative_insertion, '
     || 'lignes_bancaires_caisse_jamais_negative_modification, lignes_bancaires_caisse_jamais_negative_suppression, '
     || 'encaissements_factures_caisse_jamais_negative_insertion, encaissements_factures_caisse_jamais_negative_modification, '
@@ -199,7 +222,7 @@ declare
   immediat text := 'set constraints ' || declencheurs || ' immediate';
   differe text := 'set constraints ' || declencheurs || ' deferred';
   facture text := $f$jsonb_build_object('tiers_nom', 'ESSAI', 'tiers_siret', '12345678900012', 'emetteur_nom', 'ESSAI',
-    'montant_ht', 1000, 'montant_tva', 200, 'montant_ttc', 1200, 'date_emission', '2026-03-01', 'nature_operation', 'services'),
+    'montant_ht', 1000, 'montant_tva', 200, 'montant_ttc', 1200, 'date_emission', '$f$ || to_char(make_date(annee_de_l_essai, 3, 1), 'YYYY-MM-DD') || $f$', 'nature_operation', 'services'),
     jsonb_build_array(jsonb_build_object('designation', 'x', 'quantite', 1, 'prix_unitaire_ht', 1000, 'taux_tva', 20)), true$f$;
   ids jsonb;
   etapes text[];
@@ -251,7 +274,7 @@ begin
   select m.dossier_id into dossier_client from memberships m join dossiers d on d.id = m.dossier_id
    where m.user_id = client and d.mode_comptable = 'tresorerie'
      and not exists (select 1 from exercices_valides v where v.dossier_id = d.id)
-     and not exists (select 1 from a_nouveaux a where a.dossier_id = d.id and a.date > date '2026-03-03')
+     and not exists (select 1 from a_nouveaux a where a.dossier_id = d.id and a.date > make_date(annee_de_l_essai, 3, 3))
    order by m.dossier_id limit 1;
   select cabinet_id into cabinet from dossiers where id = dossier_test;
   if dossier_client is null or cabinet is null
@@ -260,9 +283,8 @@ begin
      or not exists (select 1 from dossiers d where d.id = dossier_client and d.cabinet_id = cabinet)
      or exists (select 1 from cabinet_admins where user_id = client)
      or exists (select 1 from cabinet_admins where user_id = autre_compte) or exists (select 1 from super_admins where user_id = autre_compte)
-     or exists (select 1 from dossiers where id::text like 'ca155e00-%')
-     or extract(year from (now() at time zone 'Europe/Paris'))::int <> 2026 then
-    raise exception 'ESSAI_IMPOSSIBLE : jeu de départ introuvable, dossier jetable déjà présent, ou l''année n''est plus 2026 (les dates de l''essai sont à avancer)';
+     or exists (select 1 from dossiers where id::text like 'ca155e00-%') then
+    raise exception 'ESSAI_IMPOSSIBLE : jeu de départ introuvable, ou dossier jetable déjà présent';
   end if;
 
   ids := jsonb_build_object('CAB', cabinet, 'DC', dossier_client, 'CHEF', chef, 'CLIENT', client, 'AUTRE_COMPTE', autre_compte,
@@ -2654,6 +2676,16 @@ begin
           continue;
         end if;
         genre := left(genre, -1);
+      end if;
+      -- Les années de référence décalées sur l'année de l'essai (l'en-tête), dans le libellé, la requête et l'attendu : la plus
+      -- récente d'abord quand l'essai avance, la plus ancienne d'abord s'il recule — une année décalée ne l'est jamais deux fois.
+      if decalage <> 0 then
+        foreach champ in array array[2, 4, 6] loop
+          for rang in 0..2 loop
+            reference := case when decalage > 0 then 2026 - rang else 2024 + rang end;
+            etape[champ] := regexp_replace(etape[champ], '(?<![0-9])' || reference || '(?![0-9])', (reference + decalage)::text, 'g');
+          end loop;
+        end loop;
       end if;
       s := etape[4];
       for cle, valeur in select key, value from jsonb_each_text(ids) loop

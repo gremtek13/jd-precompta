@@ -19,6 +19,22 @@
 -- JETABLES du cabinet du dossier `test` (préfixe `e55c0701`), dans un bloc qui s'annule entièrement à la fin. Les
 -- verdicts voyagent dans un réglage LOCAL à la transaction (`essai.retrait_paiement_personnel`) : hors de l'outil
 -- d'exécution, le fichier se joue en UNE transaction (`psql -1`). Aucune instruction de suppression.
+--
+-- REVU LE 01/01/2027 : L'ANNÉE DE L'ESSAI. Sa garde le disait impossible hors de 2026 (« les dates de l'essai sont à
+-- avancer »). Ses dates restent écrites dans leurs années de RÉFÉRENCE — 2026, où se paient les échéances, 2025,
+-- l'exercice que V valide — et se jouent DÉCALÉES sur l'année qui précède celle du jour à Paris (`annee_de_l_essai`) :
+-- un exercice entièrement passé quel que soit le jour, le 1er janvier compris (une date de l'année en cours y serait
+-- presque toujours à venir), et clos, que la validation accepte. 2026 devient cette année-là, 2025 celle d'avant, dans
+-- la requête, l'attendu et le libellé de chaque étape (une année de quatre chiffres entre deux non-chiffres), avant que
+-- les identifiants y entrent ; tout au long de 2027 le décalage est nul et l'essai se joue tel qu'il est écrit. Le
+-- dossier du client, qui reçoit une échéance de l'année de l'essai, ne doit pas avoir cet exercice validé (la garde le
+-- dit) ; il est le premier dossier du client hors du dossier `test`, auquel la production lui donne aussi un accès (relu
+-- le 01/01/2027 : quatre accès, aucun exercice validé), et qui rendait l'essai impossible là-bas. Joué le 01/01/2027 sur
+-- une copie de la réplique (352 migrations), au jour réel (01/01/2027) et sous six horloges (libfaketime : 31/12/2027,
+-- 01/01/2028, 29/02/2028, 31/12/2029 — l'année de l'essai bissextile —, 15/01/2030, 15/06/2031) : 24 justes, 0 en
+-- faute ; de même quand le client a aussi un accès à `test`, comme en production (le texte d'avant : ESSAI_IMPOSSIBLE).
+-- Deux mutations de `retirer_paiement_personnel_cotisation` mordent, au jour réel et sous l'horloge du 01/03/2029 : la
+-- date du paiement jugée loin de la frontière (7), l'échéance jugée loin d'elle (8).
 do $essai$
 declare
   chef uuid := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
@@ -26,6 +42,10 @@ declare
   inconnu uuid := gen_random_uuid();
   dossier_test uuid := '001c7ed7-c23b-4590-901e-693489f8af24';
   dossier_client uuid; cabinet uuid;
+  -- L'année de l'essai (l'en-tête) : celle qui précède le jour à Paris, et le décalage de ses années de référence.
+  annee_de_l_essai constant integer := extract(year from (now() at time zone 'Europe/Paris'))::integer - 1;
+  decalage constant integer := annee_de_l_essai - 2026;
+  champ integer; rang integer; reference integer;
   ids jsonb;
   etapes text[];
   etape text[];
@@ -34,13 +54,16 @@ declare
   avant text; apres text;
   verdicts jsonb := '[]'::jsonb;
 begin
-  select m.dossier_id into dossier_client from memberships m where m.user_id = client order by m.dossier_id limit 1;
+  select m.dossier_id into dossier_client from memberships m
+   where m.user_id = client and m.dossier_id <> dossier_test order by m.dossier_id limit 1;
   select cabinet_id into cabinet from dossiers where id = dossier_test;
-  if dossier_client is null or cabinet is null or dossier_client = dossier_test
+  if dossier_client is null or cabinet is null
      or not exists (select 1 from super_admins where user_id = chef)
-     or not exists (select 1 from cabinet_admins where user_id = chef and cabinet_id = cabinet and role = 'comptable_en_chef')
-     or extract(year from (now() at time zone 'Europe/Paris'))::int <> 2026 then
-    raise exception 'ESSAI_IMPOSSIBLE : jeu de départ introuvable (ou l''année n''est plus 2026 : les dates de l''essai sont à avancer)';
+     or not exists (select 1 from cabinet_admins where user_id = chef and cabinet_id = cabinet and role = 'comptable_en_chef') then
+    raise exception 'ESSAI_IMPOSSIBLE : jeu de départ introuvable';
+  end if;
+  if exists (select 1 from exercices_valides v where v.dossier_id = dossier_client and v.annee = annee_de_l_essai) then
+    raise exception 'ESSAI_IMPOSSIBLE : l''exercice % du dossier du client est validé : l''échéance que l''essai y pose se refuserait', annee_de_l_essai;
   end if;
 
   ids := jsonb_build_object('CAB', cabinet, 'DC', dossier_client)
@@ -124,6 +147,16 @@ begin
 
   begin
     foreach etape slice 1 in array etapes loop
+      -- Les années de référence décalées sur l'année de l'essai (l'en-tête), dans le libellé, la requête et l'attendu : la plus
+      -- récente d'abord quand l'essai avance, la plus ancienne d'abord s'il recule — une année décalée ne l'est jamais deux fois.
+      if decalage <> 0 then
+        foreach champ in array array[2, 4, 6] loop
+          for rang in 0..2 loop
+            reference := case when decalage > 0 then 2026 - rang else 2024 + rang end;
+            etape[champ] := regexp_replace(etape[champ], '(?<![0-9])' || reference || '(?![0-9])', (reference + decalage)::text, 'g');
+          end loop;
+        end loop;
+      end if;
       s := etape[4];
       for cle, valeur in select key, value from jsonb_each_text(ids) loop
         s := replace(s, '{' || cle || '}', valeur);

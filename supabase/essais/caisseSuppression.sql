@@ -63,11 +63,28 @@
 -- (genre « …9h », joués sans elle seulement) laissent la place à 5 et 6, sous ses mots, et à 6b, le versement dont le
 -- classement est retiré d'abord, qui se supprime (genre « …9 », joués avec elle seulement) ; une ligne dit ce qui attend, ou
 -- ce qui est remplacé. Le contrôle 10 retire le classement de son mouvement avant de le supprimer, dans les deux états.
+--
+-- REVU LE 01/01/2027 : L'ANNÉE DE L'ESSAI. Sa garde le disait impossible hors de 2026. Ses dates restent écrites dans
+-- leur année de RÉFÉRENCE, 2026 — l'ouverture de S au 1er janvier, ses opérations et ses mouvements de mars — et se
+-- jouent DÉCALÉES sur l'année qui précède celle du jour à Paris (`annee_de_l_essai`) : un exercice entièrement passé
+-- quel que soit le jour, le 1er janvier compris (une opération de caisse ne se date pas dans l'avenir, et le 01/01/2027
+-- une date de mars de l'année en cours l'était). 2026 devient cette année-là (2025 et 2024 les deux d'avant, s'il en
+-- paraît), dans la requête, l'attendu et le libellé de chaque étape (une année de quatre chiffres entre deux
+-- non-chiffres), avant que les identifiants y entrent ; tout au long de 2027 le décalage est nul et l'essai se joue tel
+-- qu'il est écrit. Rien du jeu de départ n'y reçoit de date : ses dossiers sont jetables. Joué le 01/01/2027 sur une
+-- copie de la réplique (352 migrations), au jour réel (01/01/2027) et sous six horloges (libfaketime : 31/12/2027,
+-- 01/01/2028, 29/02/2028, 31/12/2029 — l'année de l'essai bissextile —, 15/01/2030, 15/06/2031) : 39 justes, 0 en faute.
+-- Deux mutations mordent, au jour réel et sous l'horloge du 01/03/2029 : `premier_jour_negatif_de_la_caisse` sans le
+-- jour de l'ouverture (23 en faute, dès 1), `garder_operation_caisse` qui laisse supprimer une opération (2).
 do $essai$
 declare
   chef uuid := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
   dossier_test uuid := '001c7ed7-c23b-4590-901e-693489f8af24';
   cabinet uuid;
+  -- L'année de l'essai (l'en-tête) : celle qui précède le jour à Paris, et le décalage de ses années de référence.
+  annee_de_l_essai constant integer := extract(year from (now() at time zone 'Europe/Paris'))::integer - 1;
+  decalage constant integer := annee_de_l_essai - 2026;
+  champ integer; rang integer; reference integer;
   declencheurs text := 'operations_caisse_jamais_negative, lignes_bancaires_caisse_jamais_negative_insertion, '
     || 'lignes_bancaires_caisse_jamais_negative_modification, lignes_bancaires_caisse_jamais_negative_suppression, '
     || 'encaissements_factures_caisse_jamais_negative_insertion, encaissements_factures_caisse_jamais_negative_modification, '
@@ -104,9 +121,8 @@ begin
   select cabinet_id into cabinet from dossiers where id = dossier_test;
   if cabinet is null or not exists (select 1 from super_admins where user_id = chef)
      or not exists (select 1 from cabinet_admins where user_id = chef and cabinet_id = cabinet and role = 'comptable_en_chef')
-     or exists (select 1 from dossiers where id::text like 'ca155e00-0000-4000-9%')
-     or extract(year from (now() at time zone 'Europe/Paris'))::int <> 2026 then
-    raise exception 'ESSAI_IMPOSSIBLE : jeu de départ introuvable, dossier jetable déjà présent, ou l''année n''est plus 2026';
+     or exists (select 1 from dossiers where id::text like 'ca155e00-0000-4000-9%') then
+    raise exception 'ESSAI_IMPOSSIBLE : jeu de départ introuvable, ou dossier jetable déjà présent';
   end if;
 
   ids := jsonb_build_object('CAB', cabinet, 'CHEF', chef,
@@ -342,6 +358,16 @@ begin
         genre := left(genre, -1);
       end if;
       etape[1] := genre;
+      -- Les années de référence décalées sur l'année de l'essai (l'en-tête), dans le libellé, la requête et l'attendu : la plus
+      -- récente d'abord quand l'essai avance, la plus ancienne d'abord s'il recule — une année décalée ne l'est jamais deux fois.
+      if decalage <> 0 then
+        foreach champ in array array[2, 4, 6] loop
+          for rang in 0..2 loop
+            reference := case when decalage > 0 then 2026 - rang else 2024 + rang end;
+            etape[champ] := regexp_replace(etape[champ], '(?<![0-9])' || reference || '(?![0-9])', (reference + decalage)::text, 'g');
+          end loop;
+        end loop;
+      end if;
       s := etape[4];
       for cle, valeur in select key, value from jsonb_each_text(ids) loop
         s := replace(s, '{' || cle || '}', valeur);
