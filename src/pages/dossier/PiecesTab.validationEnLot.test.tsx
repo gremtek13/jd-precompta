@@ -102,7 +102,7 @@ vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ monCabinetId: 'c
 vi.mock('../../lib/doublonsTexte', () => ({ chargerDoublonsDeTexte: async () => [] }))
 vi.mock('../../lib/texteOcr', () => ({
   piecesAvecTexteOcr: async () => ({ avecTexte: new Set<string>(), erreur: null }),
-  texteOcrDeLaPiece: async () => null,
+  texteOcrDeLaPiece: async () => ({ texte: null, erreur: null }),
   texteOcrExploitable: (texte: string | null | undefined) => texte?.trim() || null,
 }))
 

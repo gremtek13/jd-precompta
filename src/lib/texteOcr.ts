@@ -165,9 +165,10 @@ async function presenceTexteOcr(
   }
 }
 
-// Le texte d'une seule pièce, chargé à la demande. Null quand il n'a jamais été enregistré — cas
-// normal pour toute pièce déposée avant que ce texte ne soit conservé.
-export async function texteOcrDeLaPiece(pieceId: string): Promise<string | null> {
+// Le texte d'une seule pièce, chargé à la demande. `texte` nul sans erreur quand il n'a jamais été
+// enregistré — cas normal pour toute pièce déposée avant que ce texte ne soit conservé ; une lecture
+// refusée le DIT par `erreur` (purges#1) : l'écran qui confondait les deux restait sur « Chargement… ».
+export async function texteOcrDeLaPiece(pieceId: string): Promise<{ texte: string | null; erreur: string | null }> {
   return texteOcrDe({ type: 'piece', id: pieceId })
 }
 
@@ -187,11 +188,16 @@ export async function lireTexteOcrDuDocument(
   return { texte: texteOcrExploitable(data?.texte), erreur: error ? messageErreur(error) : null }
 }
 
-async function texteOcrDe(cible: CibleTexteOcr): Promise<string | null> {
-  const { data } = await supabase
-    .from('piece_textes_ocr')
-    .select('texte')
-    .eq(colonneDe(cible), cible.id)
-    .maybeSingle()
-  return texteOcrExploitable(data?.texte)
+async function texteOcrDe(cible: CibleTexteOcr): Promise<{ texte: string | null; erreur: string | null }> {
+  try {
+    const { data, error } = await supabase
+      .from('piece_textes_ocr')
+      .select('texte')
+      .eq(colonneDe(cible), cible.id)
+      .maybeSingle()
+    if (error) return { texte: null, erreur: messageErreur(error, 'la lecture n’a pas abouti.') }
+    return { texte: texteOcrExploitable(data?.texte), erreur: null }
+  } catch (e) {
+    return { texte: null, erreur: messageErreur(e, 'la lecture n’a pas abouti.') }
+  }
 }

@@ -66,12 +66,7 @@ import { describe, expect, it } from 'vitest'
 const EXCEPTIONS: Record<string, { nombre: number; raison: string }> = {
   // `context/AuthContext.tsx` n'est plus dispensé (14/12/2026) : la lecture d'`is_super_admin` lit son erreur, se refait une fois et
   // se dit (COUP-Q4 (A)).
-  'lib/texteOcr.ts': {
-    nombre: 1,
-    raison:
-      'c’est le chemin d’AFFICHAGE du texte lu. Son jumeau destructeur `lireTexteOcrDuDocument` — ' +
-      'celui dont dépend la suppression d’un document — rend bien son erreur, et c’est lui qui compte',
-  },
+  // `lib/texteOcr.ts` n'est plus dispensé (01/01/2027, purges#1) : le texte lu d'une pièce rend son erreur, que l'écran dit.
   'pages/ClientHome.tsx': {
     nombre: 2,
     raison:
