@@ -136,10 +136,13 @@ function PageDuDossier() {
   // Le filtre de Banque qu'un point de la Vue d'ensemble désigne (VUE-Q3 (A), lib/filtreDeBanqueDemande.ts) : gardé de même,
   // avec son dossier, pris une fois par l'onglet Banque.
   const [filtreDemande, setFiltreDemande] = useState<FiltreDeBanqueDemande | null>(null)
-  const [detectingNaf, setDetectingNaf] = useState(false)
-  // Le verrou de la détection, posé avant le premier `await` (l'appel à SIRENE) : la mise à jour retient la version du dossier
-  // (VERS-Q2), et un second envoi du même rendu, parti de la même version, serait refusé après que le premier l'a changée.
-  const detectionEnCours = useRef(false)
+  // Les dossiers dont la détection SIRENE est en cours : la page ne se remonte pas d'un dossier à l'autre, et « Détection… » ne se
+  // dit, bouton grisé, que sur le dossier pour lequel elle part (lens-attentes-sans-numero#1).
+  const [detectionsEnVol, setDetectionsEnVol] = useState<readonly string[]>([])
+  // Le verrou de la détection, par dossier, posé avant le premier `await` (l'appel à SIRENE) : la mise à jour retient la version
+  // du dossier (VERS-Q2), et un second envoi du même rendu, parti de la même version, serait refusé après que le premier l'a
+  // changée ; celle d'un dossier quitté ne retient pas le bouton du dossier ouvert.
+  const detectionEnCours = useRef(new Set<string>())
   // Ce que la détection n'a pas pu faire, dit À CÔTÉ du bouton (relecture du 12/12/2026 : une fenêtre `window.alert` bloquait
   // l'écran et disparaissait au premier clic). Gardé avec le dossier pour lequel elle a échoué : la page ne se remonte pas d'un
   // dossier à l'autre, et l'échec de l'un ne se dit pas sur l'autre.
@@ -401,11 +404,11 @@ function PageDuDossier() {
   // automatiquement à la création d'un nouveau dossier) — un clic explicite, pas automatique au
   // chargement, pour ne jamais appeler une API externe sans que le cabinet l'ait demandé.
   async function detecterProfession() {
-    if (!dossier?.siret || detectionEnCours.current) return
-    detectionEnCours.current = true
-    setDetectingNaf(true)
-    setEchecDeLaDetection(null)
+    if (!dossier?.siret || detectionEnCours.current.has(dossier.id)) return
     const dossierDetecte = dossier.id
+    detectionEnCours.current.add(dossierDetecte)
+    setDetectionsEnVol((avant) => [...avant, dossierDetecte])
+    setEchecDeLaDetection(null)
     const dire = (message: string) => setEchecDeLaDetection({ dossierId: dossierDetecte, message })
     try {
       const infos = await rechercherCodeNaf(dossier.siret)
@@ -439,10 +442,12 @@ function PageDuDossier() {
     } catch (err) {
       dire(messageErreur(err, 'La profession n’a pas pu être enregistrée.'))
     } finally {
-      detectionEnCours.current = false
-      setDetectingNaf(false)
+      detectionEnCours.current.delete(dossierDetecte)
+      setDetectionsEnVol((avant) => avant.filter((id) => id !== dossierDetecte))
     }
   }
+
+  const detectionEnVol = !!dossier && detectionsEnVol.includes(dossier.id)
 
   // "Cockpit" du dossier : avatar, nom, identifiants et réglages en pastilles, sélecteur d'exercice à
   // droite (partagé entre onglets, voir AnneeContext) — un seul bloc d'en-tête plutôt qu'un titre
@@ -490,8 +495,8 @@ function PageDuDossier() {
               </span>
             )}
             {dossier && dossier.siret && !dossier.code_naf && (
-              <button type="button" className="btn btn-outline btn-sm" onClick={detecterProfession} disabled={detectingNaf}>
-                {detectingNaf ? 'Détection…' : 'Détecter la profession (SIRET)'}
+              <button type="button" className="btn btn-outline btn-sm" onClick={detecterProfession} disabled={detectionEnVol}>
+                {detectionEnVol ? 'Détection…' : 'Détecter la profession (SIRET)'}
               </button>
             )}
             {dossier && echecDeLaDetection !== null && echecDeLaDetection.dossierId === dossier.id && (

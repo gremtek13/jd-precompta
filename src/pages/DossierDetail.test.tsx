@@ -676,10 +676,12 @@ vi.mock('../lib/branding', () => ({ useCabinetBranding: () => null }))
 vi.mock('../lib/theme', () => ({ useTheme: () => ({ theme: 'light', toggleTheme: () => {} }) }))
 // La recherche publique d'un SIRET (lib/sirene.ts) : aucun appel réseau, une profession fictive, les appels comptés.
 // `introuvable` : l'annuaire ne rend rien (réseau indisponible, SIRET inconnu).
-const sirene = vi.hoisted(() => ({ appels: 0, introuvable: false }))
+// `porte` : la réponse attend quand le test la pose (la détection d'un dossier quitté encore en cours).
+const sirene = vi.hoisted(() => ({ appels: 0, introuvable: false, porte: null as Promise<void> | null }))
 vi.mock('../lib/sirene', () => ({
   rechercherCodeNaf: async () => {
     sirene.appels += 1
+    await sirene.porte
     return sirene.introuvable ? null : { codeNaf: '86.23Z', libelleNaf: 'Pratique dentaire' }
   },
 }))
@@ -760,6 +762,7 @@ beforeEach(() => {
   faux.versions = 0
   sirene.appels = 0
   sirene.introuvable = false
+  sirene.porte = null
   faux.valides = {}
   faux.retenuesValides = {}
   faux.erreurValides = null
@@ -1346,6 +1349,23 @@ describe('Page d’un dossier — la profession détectée retient la version du
     expect(screen.queryByTestId('echec-de-la-detection')).toBeNull()
     expect(faux.dossiers.d1).toMatchObject({ code_naf: '86.23Z' })
     alerte.mockRestore()
+  })
+
+  it('la détection SIRENE du dossier quitté ne grise pas le bouton du dossier ouvert (lens-attentes-sans-numero#1)', async () => {
+    let ouvrir = () => {}
+    sirene.porte = new Promise<void>((r) => { ouvrir = r })
+    await afficher('/dossiers/d1/tva')
+    await act(async () => { fireEvent.click(detecter()) })
+    expect(screen.getByRole('button', { name: 'Détection…' })).toBeTruthy()
+    await allerAuDossier('Bravo Santé')
+    expect(titre()).toBe('Bravo Santé')
+    expect((detecter() as HTMLButtonElement).disabled).toBe(false)
+    expect(screen.queryByRole('button', { name: 'Détection…' })).toBeNull()
+    // Le bouton du dossier ouvert répond : sa détection part, sans attendre celle du dossier quitté.
+    await act(async () => { fireEvent.click(detecter()) })
+    expect(sirene.appels).toBe(2)
+    sirene.porte = null
+    await act(async () => { ouvrir() })
   })
 
   it('l’échec d’un dossier ne se dit pas sur un autre : la page ne se remonte pas', async () => {
