@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  cleDesOperationsVues, lireLesOperationsVues, operationsMontreesParLOnglet, phraseDesSaisiesDuClient, retenirLesOperationsVues,
-  saisiesDuClientNonVues,
+  cleDesOperationsVues, exerciceOuLesSaisiesSeVoient, lireLesOperationsVues, operationsMontreesParLOnglet, phraseDesSaisiesDuClient,
+  retenirLesOperationsVues, saisiesDuClientNonVues,
 } from './caisseDuClientAuCabinet'
 
 // CE QUE LE CLIENT A SAISI DANS SA CAISSE, DIT AU CABINET (ligne 26.6, étape C11). Ce qui se garde : seule l'origine que la
@@ -53,6 +53,19 @@ describe('les saisies du client dans sa caisse', () => {
     expect(operationsMontreesParLOnglet(ops, 'sans_date').map((o) => o.id)).toEqual(['a', 'b', 'c'])
   })
 
+  it('l’exercice où les saisies non vues se voient : inchangé si l’affiché les montre, le seul autre, sinon « Toutes » (diff-3#1)', () => {
+    const de2026 = { date: '2026-03-01', retire_le: null }
+    const de2027 = { date: '2027-01-10', retire_le: null }
+    const retiree2025 = { date: '2025-06-01', retire_le: '2026-01-02T00:00:00Z' }
+    expect(exerciceOuLesSaisiesSeVoient([de2026, retiree2025], 2026)).toBeUndefined()
+    expect(exerciceOuLesSaisiesSeVoient([de2027], 2026)).toBe(2027)
+    expect(exerciceOuLesSaisiesSeVoient([de2027, retiree2025], 2026)).toBe(2027)
+    expect(exerciceOuLesSaisiesSeVoient([de2026, de2027], 2026)).toBe('toutes')
+    expect(exerciceOuLesSaisiesSeVoient([{ date: '2025-02-01', retire_le: null }, de2027], 2026)).toBe('toutes')
+    for (const annee of ['toutes', 'sans_date', undefined] as const) expect(exerciceOuLesSaisiesSeVoient([de2027], annee)).toBeUndefined()
+    expect(exerciceOuLesSaisiesSeVoient([], 2026)).toBeUndefined()
+  })
+
   it('une mémoire illisible, ou un stockage qui lève, vaut « aucune » ; retenir ne lève jamais', () => {
     for (const brute of ['pas du JSON', '{"a":1}', '[1,2]', '["a b"]', `["${'x'.repeat(65)}"]`]) {
       memoire.set(cleDesOperationsVues('d1'), brute)
@@ -69,7 +82,9 @@ describe('les saisies du client dans sa caisse', () => {
   it('la phrase dit le nombre, d’où vient la mémoire, et que la saisie compte déjà ; rien quand il n’y a rien ; aux mots du cabinet, vouvoyé (NEUF, 02/12/2026)', () => {
     expect(phraseDesSaisiesDuClient(0, { etat: 'aucune' })).toBeNull()
     expect(phraseDesSaisiesDuClient(1, { etat: 'retenues', ids: new Set() }))
-      .toBe('1 opération de caisse saisie par le client depuis votre dernière visite de l’onglet Caisse sur ce navigateur : elle compte déjà, marquée « par le client ».')
+      .toBe('1 opération de caisse saisie par le client que l’onglet Caisse ne vous a pas encore montrée sur ce navigateur : elle compte déjà, marquée « par le client ».')
+    expect(phraseDesSaisiesDuClient(2, { etat: 'retenues', ids: new Set() }))
+      .toBe('2 opérations de caisse saisies par le client que l’onglet Caisse ne vous a pas encore montrées sur ce navigateur : elles comptent déjà, marquées « par le client ».')
     expect(phraseDesSaisiesDuClient(3, { etat: 'aucune' }))
       .toBe('3 opérations de caisse saisies par le client, que ce navigateur ne vous a pas encore montrées dans l’onglet Caisse : elles comptent déjà, marquées « par le client ».')
     // Le point se lit dans la Vue d'ensemble du CABINET : jamais le tutoiement de l'espace client.

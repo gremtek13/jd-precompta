@@ -45,7 +45,8 @@ import AvisDuRegimeSpecialBnc from './AvisDuRegimeSpecialBnc'
 import { useDernierChangementDeRib } from '../../lib/changementDeRibLecture'
 import { PAIEMENT_PAR_LA_CAISSE_EXPORTE } from '../../lib/paiementParLaCaisse'
 import {
-  LIBELLE_OUVRIR_LA_CAISSE, NOM_DU_POINT_DES_SAISIES, lireLesOperationsVues, phraseDesSaisiesDuClient, saisiesDuClientNonVues,
+  LIBELLE_OUVRIR_LA_CAISSE, NOM_DU_POINT_DES_SAISIES, exerciceOuLesSaisiesSeVoient, lireLesOperationsVues, phraseDesSaisiesDuClient,
+  saisiesDuClientNonVues,
 } from '../../lib/caisseDuClientAuCabinet'
 import { chercherLesBordereauxDeposes } from '../../lib/bordereauxDeposesLecture'
 import {
@@ -441,9 +442,11 @@ function VueDEnsemble({
   // pour CE dossier ; la mémoire du navigateur relue au rendu (l'onglet Caisse l'écrit quand il montre la caisse).
   const caisseLue = lecture.caisse
   const vues = lireLesOperationsVues(dossierId)
-  const phraseDesSaisies = caisseLue.enBase && caisseLue.complete && caisseLue.dossierId === dossierId
-    ? phraseDesSaisiesDuClient(saisiesDuClientNonVues(caisseLue.lignes, vues).length, vues)
-    : null
+  const saisiesNonVues = caisseLue.enBase && caisseLue.complete && caisseLue.dossierId === dossierId
+    ? saisiesDuClientNonVues(caisseLue.lignes, vues) : null
+  const phraseDesSaisies = saisiesNonVues === null ? null : phraseDesSaisiesDuClient(saisiesNonVues.length, vues)
+  // Le bouton ouvre la caisse sous l'exercice qui les montre : l'onglet ne retient « vue » qu'une saisie qu'il montre (diff-3#1).
+  const exerciceDesSaisies = saisiesNonVues === null ? undefined : exerciceOuLesSaisiesSeVoient(saisiesNonVues, exerciceDeLEntete?.annee)
 
   // Liste de points (Paramétrage / Travail à effectuer) : même présentation pour les deux, un compteur
   // séparé par groupe plutôt qu'un total unique mélangeant leurs natures (voir audit ergonomie). Les
@@ -563,7 +566,7 @@ function VueDEnsemble({
           <section className="avis-rib span-12" aria-label={NOM_DU_POINT_DES_SAISIES}>
             <span className="check-dot check-neutre" aria-hidden="true" />
             <p className="avis-rib-phrase">{phraseDesSaisies}</p>
-            <button type="button" className="btn btn-outline btn-sm" onClick={() => onNavigate('caisse')}>{LIBELLE_OUVRIR_LA_CAISSE}</button>
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => allerALExercice(exerciceDesSaisies, 'caisse')}>{LIBELLE_OUVRIR_LA_CAISSE}</button>
           </section>
         )}
         <div className="span-3">

@@ -3641,7 +3641,38 @@ describe('ChecklistTab — les saisies du client dans sa caisse', () => {
       dossierId, enBase: true, complete: true, motif: null, lignes: [operation('oc1', 'client'), operation('oc2', 'client')],
     })
     monter()
-    expect((await screen.findByText(POINT)).textContent).toMatch(/^1 opération de caisse saisie par le client depuis votre dernière visite/)
+    expect((await screen.findByText(POINT)).textContent).toMatch(/^1 opération de caisse saisie par le client que l’onglet Caisse ne vous a pas encore montrée sur ce navigateur/)
+  })
+
+  // diff-3#1 : l'onglet ne retient « vue » qu'une saisie de l'exercice affiché (caisse-tab#1). En janvier 2027, sous 2026, la saisie
+  // du client datée de 2027 revenait à chaque visite, sous une phrase qui disait « depuis votre dernière visite » : le bouton
+  // mène désormais à l'exercice où elle se voit, et la phrase ne parle plus de visite.
+  function Exercice() {
+    const { annee } = useAnnee()
+    return <output aria-label="exercice de l’en-tête">{String(annee)}</output>
+  }
+  it('une saisie d’un autre exercice : le bouton ouvre la caisse sous son exercice, sans parler de « dernière visite »', async () => {
+    localStorage.setItem('jd-precompta-caisse-vue-dossier-de-test', JSON.stringify(['oc1']))
+    poser({ lignes: [ligne({ id: 'a-traiter', statut: 'non_rapprochee', piece_id: null, cotisation_id: null })] })
+    caisseDuTest.lecture = (dossierId) => ({
+      dossierId, enBase: true, complete: true, motif: null,
+      lignes: [operation('oc1', 'client'), { ...operation('oc2027', 'client'), date: '2027-01-10' }],
+    })
+    const onNavigate = vi.fn()
+    render(
+      <AvecExercicesValides annees={[]}>
+        <AnneeProvider defaut={2026}>
+          <Exercice />
+          <ChecklistTab premiereAnneeTenueLue={undefined} premiereAnneeTenue={null} codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={onNavigate} />
+        </AnneeProvider>
+      </AvecExercicesValides>,
+    )
+    const point = (await screen.findByText(POINT)).closest('section') as HTMLElement
+    expect(within(point).getByText(POINT).textContent).not.toMatch(/dernière visite/)
+    expect(screen.getByLabelText('exercice de l’en-tête').textContent).toBe('2026')
+    await act(async () => { fireEvent.click(within(point).getByRole('button', { name: 'Ouvrir la caisse' })) })
+    expect(screen.getByLabelText('exercice de l’en-tête').textContent).toBe('2027')
+    expect(onNavigate).toHaveBeenCalledWith('caisse')
   })
 
   it('toutes vues, ou aucune du client : rien ; lue en partie : rien non plus', async () => {

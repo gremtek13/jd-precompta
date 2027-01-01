@@ -68,10 +68,22 @@ export function retenirLesOperationsVues(dossierId: string, operations: readonly
 }
 
 /** Les opérations saisies par le client que ce navigateur n'a pas vues dans l'onglet Caisse (retirées comprises). */
-export function saisiesDuClientNonVues(
-  operations: readonly Pick<OperationCaisse, 'id' | 'origine'>[], vues: OperationsVues,
-): Pick<OperationCaisse, 'id' | 'origine'>[] {
+export function saisiesDuClientNonVues<T extends Pick<OperationCaisse, 'id' | 'origine'>>(operations: readonly T[], vues: OperationsVues): T[] {
   return operations.filter((o) => o.origine === 'client' && (vues.etat === 'aucune' || !vues.ids.has(o.id)))
+}
+
+/**
+ * L'exercice sous lequel l'onglet Caisse montre les saisies non vues (diff-3#1) : l'onglet ne retient « vue » qu'une saisie qu'il
+ * montre (`operationsMontreesParLOnglet`), et une saisie d'un autre exercice que celui affiché revenait sans fin. `undefined` :
+ * l'exercice affiché les montre toutes, il ne change pas ; un seul autre exercice : celui-là ; plusieurs : « Toutes ».
+ */
+export function exerciceOuLesSaisiesSeVoient(
+  nonVues: readonly Pick<OperationCaisse, 'date' | 'retire_le'>[], annee: number | 'toutes' | 'sans_date' | undefined,
+): number | 'toutes' | undefined {
+  if (annee === undefined || annee === 'toutes' || annee === 'sans_date') return undefined
+  if (operationsMontreesParLOnglet(nonVues, annee).length === nonVues.length) return undefined
+  const exercices = new Set(nonVues.filter((o) => o.retire_le === null).map((o) => anneeDe(o.date)))
+  return exercices.size === 1 ? [...exercices][0] : 'toutes'
 }
 
 /** La phrase du point, ou rien quand il n'y a rien à dire. */
@@ -79,7 +91,7 @@ export function phraseDesSaisiesDuClient(nombre: number, vues: OperationsVues): 
   if (nombre === 0) return null
   const quoi = nombre === 1 ? '1 opération de caisse saisie par le client' : `${nombre} opérations de caisse saisies par le client`
   return vues.etat === 'retenues'
-    ? `${quoi} depuis votre dernière visite de l’onglet Caisse sur ce navigateur : elle${nombre === 1 ? '' : 's'} compte${nombre === 1 ? '' : 'nt'} déjà, marquée${nombre === 1 ? '' : 's'} « par le client ».`
+    ? `${quoi} que l’onglet Caisse ne vous a pas encore montrée${nombre === 1 ? '' : 's'} sur ce navigateur : elle${nombre === 1 ? '' : 's'} compte${nombre === 1 ? '' : 'nt'} déjà, marquée${nombre === 1 ? '' : 's'} « par le client ».`
     : `${quoi}, que ce navigateur ne vous a pas encore montrée${nombre === 1 ? '' : 's'} dans l’onglet Caisse : elle${nombre === 1 ? '' : 's'} compte${nombre === 1 ? '' : 'nt'} déjà, marquée${nombre === 1 ? '' : 's'} « par le client ».`
 }
 
