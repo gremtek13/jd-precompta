@@ -14,10 +14,12 @@
 --      au cabinet sous les siens ; la correction d'un paiement de cette pièce non plus ; son retrait, si ;
 --   3. CE QUI RESTE PAYABLE : une pièce dont le relevé a payé puis défait le paiement (un rejet), une pièce payée en partie pour
 --      son reste, une pièce à valider au-delà (le montant lu peut être faux), une pièce au montant non lu ;
---   4. UNE PIÈCE VALIDÉE payée en partie par le relevé ne se paie pas au-delà de son reste : 22023, aux mots de chacun.
+--   4. UNE PIÈCE VALIDÉE payée en partie par le relevé ne se paie pas au-delà de son reste : 22023, aux mots de chacun ;
+--   5. UN AVOIR D'ACHAT RAPPROCHÉ ne se paie pas davantage (23514), et la lecture de « Mes pièces » ne le rend pas : l'écran l'offre,
+--      la base le refuse après le clic (la limite dite dans src/lib/especesSurUnePieceRegleeParLeReleve.ts).
 --
 -- Un dossier jetable du cabinet du dossier `test` (préfixe `c0c0e740-0000-4000-8`), en trésorerie, exonéré, une caisse ouverte à
--- 500 € au 1er janvier 2026, son compte principal ; le compte client d'essai y a un accès « Caisse » et « Dossier ». Chaque étape
+-- 500 € au 1er janvier 2026, son compte principal ; le compte client d'essai y a un accès « Caisse », « Dossier » et « Achats ». Chaque étape
 -- sème ses pièces et ses mouvements (le propriétaire, hors de la RLS), puis fait son geste sous la RLS de son compte, et s'annule.
 -- Le bilan : une ligne par étape, `ok` vrai partout.
 \set ON_ERROR_STOP on
@@ -64,8 +66,9 @@ begin
   begin
     insert into dossiers (id, nom, cabinet_id, mode_comptable, statut_tva) values (d::uuid, 'ESSAI 74', cabinet, 'tresorerie', 'exonere');
     insert into comptes_bancaires (id, dossier_id, libelle, principal) values (b::uuid, d::uuid, 'Compte principal', true);
-    insert into memberships (user_id, dossier_id, role, email, droit_caisse, droit_dossier)
-      values (client::uuid, d::uuid, 'client', 'essai-74@example.test', true, true);
+    -- « Achats » aussi : la lecture de « Mes pièces » (`achats_regles_par_le_releve`, étape 16) l'exige avec « Dossier ».
+    insert into memberships (user_id, dossier_id, role, email, droit_caisse, droit_dossier, droit_achats)
+      values (client::uuid, d::uuid, 'client', 'essai-74@example.test', true, true, true);
     insert into a_nouveaux (dossier_id, date, compte, compte_origine, libelle, sens, montant, source_nom, source_empreinte) values
       (d::uuid, '2026-01-01', '530000', '530000', 'Caisse', 'debit', 500, 'balance.csv', repeat('c', 64)),
       (d::uuid, '2026-01-01', '101000', '101000', 'Capital', 'credit', 500, 'balance.csv', repeat('c', 64));
@@ -129,7 +132,16 @@ begin
           || $q$insert into operations_caisse (id, dossier_id, genre, date, montant, piece_id, origine, cree_par)
                 values ('c0c0e740-0000-4000-8700-000000000001', '{D}', 'paiement', '2026-03-02', -100, '{P}', 'client', '{CLIENT}');$q$,
         'client', $q$select (retirer_operation_caisse('{D}', 'c0c0e740-0000-4000-8700-000000000001')).retire_le is not null$q$,
-        'OK', 'true')
+        'OK', 'true'),
+      -- L'AVOIR D'ACHAT (relecture adverse du 26/12/2026, preparees-72-74#1) : 8 bis juge la valeur absolue du TTC, et refuse un
+      -- avoir que le relevé a remboursé ; la lecture de « Mes pièces » (`achats_regles_par_le_releve`, `montant_ttc > 0`) ne le
+      -- rend pas, l'écran l'offre donc avant le clic — la LIMITE dite en tête de src/lib/especesSurUnePieceRegleeParLeReleve.ts.
+      (15, '15. le client : un avoir d''achat rapproché (le remboursement de 100 € au relevé) ne se paie pas par la caisse (23514)',
+        replace(replace(replace(piece, '{S}', 'validee'), '{M}', '-100'), 'essai.pdf', 'avoir.pdf') || replace(rapproche, '{M}', '100'),
+        'client', replace(payer, '{M}', '100'), '23514', client_reglee),
+      (16, '16. le client : la lecture de « Mes pièces » ne rend pas cet avoir d''achat rapproché (le refus n''est dit qu''après le clic)',
+        replace(replace(replace(piece, '{S}', 'validee'), '{M}', '-100'), 'essai.pdf', 'avoir.pdf') || replace(rapproche, '{M}', '100'),
+        'client', $q$select coalesce(array_length(achats_regles_par_le_releve('{D}'), 1), 0)::text$q$, 'OK', '0')
     ) as x(rang, etape, semis, qui, geste, code, attendu)
     loop
       v_code := 'OK';

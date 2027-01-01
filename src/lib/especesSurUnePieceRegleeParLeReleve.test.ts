@@ -91,6 +91,20 @@ describe('l’état et le refus, sur une pièce', () => {
     expect(motifDesReglementsDuReleve(r)).toBeNull()
   })
 
+  // La LIMITE de l'écran (relecture adverse du 26/12/2026, preparees-72-74#1) : la lecture ne rend jamais un avoir d'achat, que
+  // la section 8 bis juge sur la valeur absolue de son TTC. Offert avant le clic, refusé par la base après : c'est dit en tête du
+  // module, et l'essai le rejoue (étape « avoir d'achat rapproché »). Si la lecture venait à rendre les avoirs, ce test tombe.
+  it('un avoir d’achat : jamais dans la lecture, donc offert avant le clic — la base le refuse après, et le module le dit', () => {
+    const avoir = { id: 'p-avoir', type_piece: 'achat' as const }
+    expect(especesRefuseesParLeReleve(avoir, reglementsDuReleveDeMesPieces(true, lue([]), 'd1'))).toBeNull()
+    const lecture = readFileSync('supabase/schema/20261208052854_achats_regles_par_le_releve.sql', 'utf8')
+    expect(lecture).toContain("p.type_piece = 'achat' and p.montant_ttc > 0")
+    expect(lecture).toContain('un avoir ne l\'\'est jamais')
+    expect(PREPAREE).toContain('round(abs(v_ttc) - abs(v_releve), 2) <= least(abs(v_ttc) * 0.02, 5)')
+    expect(readFileSync('src/lib/especesSurUnePieceRegleeParLeReleve.ts', 'utf8')).toMatch(/ni un AVOIR D'ACHAT[\s\S]*refuse APRÈS le clic/)
+    expect(ESSAI).toContain('avoir d\'\'achat rapproché')
+  })
+
   it('« non demandés » de la lecture commune : sans objet', () => {
     expect(reglementsDuReleveDeMesPieces(true, { dossierId: 'd1', lecture: { etat: 'non_demandes' } }, 'd1')).toEqual({ etat: 'sans_objet' })
   })
