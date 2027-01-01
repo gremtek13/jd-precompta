@@ -191,7 +191,9 @@ export default function AssistantTab({ dossierId, dossierNom, onFermer, nomDuVol
     e.preventDefault()
     const texte = input.trim()
     // Une question que la fonction couperait ne part pas : la réponse porterait sur son seul début (lib/assistantDuNavigateur.ts).
-    if (!texte || !conversationId || filRetenu || refusDeLaQuestion(texte) !== null) return
+    // Ni avant le retour de l'historique (assistant-ecran#1) : la règle du bouton, que la touche Entrée contournait — la question
+    // partait, facturée et écrite, puis la lecture revenue l'effaçait de l'écran, sa réponse avec elle.
+    if (!texte || !conversationId || chargement || filRetenu || refusDeLaQuestion(texte) !== null) return
     // Posé avant le `try` : dedans, le `return` du deuxième envoi sortirait par le `finally` et relâcherait le verrou du
     // premier, encore en cours.
     if (envoiEnCours.current) return
