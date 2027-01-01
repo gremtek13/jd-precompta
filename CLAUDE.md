@@ -86,12 +86,11 @@ janvier 2027 ; « Dossier fictif de démonstration » (`de305000`, restauré le 
   au compte (`lib/dossiersOuverts.ts`, `admin_du_dossier`), jamais un dossier lu par un seul accès client, dont
   l'adresse directe le dit → « LA LISTE D'UN MEMBRE DE L'ÉQUIPE NE MONTRE QUE LES DOSSIERS QUE LE CABINET LUI OUVRE ».
   Côté cabinet, la barre nomme le cabinet dès que la lecture de sa charte revient, logo ou non ; avant, « JD Precompta » ; le
-  client garde le nom avec le logo seul (`lib/nomDeLaCoque.ts`, NEUF3-Q4 (A)) → « NEUF3-Q2, Q4 ET Q5 ».
-- **Le bouton « Retour »** (`lib/historiqueNavigation.ts`, 16/11/2026) : la coque note les emplacements VISITÉS depuis son
-  montage, sous la clé du routeur ; « Retour » fait `navigate(-n)` vers l'entrée d'avant au chemin différent, jamais
-  `history.length`, jamais vers `/retour-banque` ; absent quand rien ne précède. Barre du haut du téléphone, tête du
-  panneau central sur ordinateur ; il ne consulte pas la garde du panneau → « LE BOUTON « RETOUR » DE LA COQUE, DANS LES
-  DEUX ESPACES ».
+  client garde le nom avec le logo seul (`lib/nomDeLaCoque.ts`) → « NEUF3-Q2, Q4 ET Q5 ».
+- **Le bouton « Retour »** (`lib/historiqueNavigation.ts`) : la coque note les emplacements VISITÉS depuis son montage, sous la clé du
+  routeur ; « Retour » fait `navigate(-n)` vers l'entrée d'avant au chemin différent, jamais `history.length`, jamais vers
+  `/retour-banque` ; absent quand rien ne précède. Barre du haut du téléphone, tête du panneau central sur ordinateur ; il ne
+  consulte pas la garde du panneau → « LE BOUTON « RETOUR » DE LA COQUE, DANS LES DEUX ESPACES ».
 - **Le panneau de droite** (`components/PanneauDroit.tsx`) : rendu par PORTAIL, un seul contenu désigné par son nom ;
   `fermer()` ne ferme que s'il occupe encore le volet ; vide, l'emplacement n'existe pas (`:empty`). Sous 1 280 px il se
   superpose ; sur mobile, carte flottante. **Garde de sortie** (`useGardePanneau`) : `ouvrir()` et `fermer()` la
@@ -99,79 +98,88 @@ janvier 2027 ; « Dossier fictif de démonstration » (`de305000`, restauré le 
   (`HashRouter` n'a pas de bloqueur).
 - **Volets redimensionnables** (`lib/largeurVolets.ts`) : le panneau central garde 560 px ; une largeur n'est retenue
   qu'après un vrai glissé ; la poignée de droite vit AVANT l'emplacement (sinon `:empty` mentirait).
-- **La fiche d'une pièce** (`FichePiece.tsx`) suit la liste AFFICHÉE, est clée par pièce ; une réponse pour une pièce
-  quittée ne déplace rien ; « Remplacer la part » s'ouvre sur le genre et les valeurs de la part en place (`saisieDeLaPartEnPlace`), la clé de la section de la part est à elle (`FichePiece.factureRecue.test.tsx`) → « LA FICHE D'UNE PIÈCE : LA CLÉ DE LA PART GARDÉE, « REMPLACER LA PART » SUR SON GENRE ». **Le rapprochement d'un mouvement** (`FicheMouvement.tsx`) justifie la pièce proposée par les
-  signaux mesurés et dit ce que la banque ne confirme pas ; à égalité, aucune proposée ; l'onglet retient l'IDENTIFIANT
-  et relit la ligne ; le choix à la main ne part qu'au clic sur « Associer ».
-- **La fiche d'un document** (`FicheDocument.tsx`, onglet Documents administratifs, 16/11/2026) : le clic sur une ligne
-  l'ouvre dans le volet, au lieu du fichier ; elle suit la liste affichée, est clée par document, n'offre que les gestes
-  de la ligne, plus le choix du sous-dossier (DOCF-Q1, la fiche seule, parmi les sous-dossiers du dossier lus en entier),
-  chacun la fonction de l'onglet, et se ferme quand son document part. L'aperçu d'un fichier, commun aux
-  deux fiches : `components/ApercuDuFichier.tsx` → « LA FICHE D'UN DOCUMENT DANS LE PANNEAU DE DROITE ». Le sous-dossier
-  d'un document ou d'une pièce tenu dans son dossier, en base : en production depuis le 27/11/2026 (257, par l'outil ;
-  `sous_dossier_dans_son_dossier`, DOCF-Q1-B, `SOUS_DOSSIER_DANS_SON_DOSSIER_PREVU` levé) → « DOCF-Q1-B : LE SOUS-DOSSIER TENU DANS SON DOSSIER, EN BASE ».
-- **Les onglets d'un dossier se chargent à leur première visite** (`lazy`, 07/12/2026) : la limite et le `Suspense` entourent les seuls
-  onglets, les gardes de la page restent hors du morceau ; l'onglet de l'adresse part avec la page, par la route (`pages/dossier/chargeursDesOnglets.ts`, seule table des imports) ; un test qui monte la page les charge d'avance (`src/test/ongletsDuDossier.ts`) ; les pages d'`App.tsx` de même (`pages/chargeursDesPages.ts`), celle de l'adresse demandée dès le rôle lu ; la coque n'importe d'un gros module que des feuilles sans import (`lib/*Drapeau.ts`, `lib/droitsAccesParDossier.ts`), le morceau d'entrée à 181 Ko gzip au lieu de 417 (`coqueSansModuleLourd.test.ts`) ; l'accueil du client de même, ses ventes en morceau paresseux (`accueilSansModuleLourd.test.ts`, suivi des imports `src/test/importsStatiques.ts`) → « ONZIÈME VAGUE »
-  → « LES ONGLETS D'UN DOSSIER CHARGÉS À LEUR PREMIÈRE VISITE ».
+- **La fiche d'une pièce** (`FichePiece.tsx`) suit la liste AFFICHÉE, est clée par pièce ; une réponse pour une pièce quittée ne
+  déplace rien ; « Remplacer la part » s'ouvre sur le genre et les valeurs de la part en place (`saisieDeLaPartEnPlace`), la clé de la
+  section de la part est à elle → « LA FICHE D'UNE PIÈCE : LA CLÉ DE LA PART GARDÉE, « REMPLACER LA PART » SUR SON GENRE ». **Le
+  rapprochement d'un mouvement** (`FicheMouvement.tsx`) justifie la pièce proposée par les signaux mesurés et dit ce que la banque ne
+  confirme pas ; à égalité, aucune proposée ; l'onglet retient l'IDENTIFIANT et relit la ligne ; le choix à la main ne part qu'au clic
+  sur « Associer ».
+- **La fiche d'un document** (`FicheDocument.tsx`, onglet Documents administratifs) : le clic sur une ligne l'ouvre dans le volet, au
+  lieu du fichier ; elle suit la liste affichée, est clée par document, n'offre que les gestes de la ligne, plus le choix du
+  sous-dossier (parmi les sous-dossiers du dossier lus en entier ; tenu dans son dossier en base, `sous_dossier_dans_son_dossier`),
+  chacun la fonction de l'onglet, et se ferme quand son document part. L'aperçu d'un fichier, commun aux deux fiches :
+  `components/ApercuDuFichier.tsx` → « LA FICHE D'UN DOCUMENT DANS LE PANNEAU DE DROITE ».
+- **Les onglets d'un dossier se chargent à leur première visite** (`lazy`) : la limite et le `Suspense` entourent les seuls onglets,
+  les gardes de la page restent hors du morceau ; l'onglet de l'adresse part avec la page, par la route
+  (`pages/dossier/chargeursDesOnglets.ts`, seule table des imports) ; un test qui monte la page les charge d'avance
+  (`src/test/ongletsDuDossier.ts`) ; les pages d'`App.tsx` de même (`pages/chargeursDesPages.ts`), celle de l'adresse demandée dès le
+  rôle lu ; la coque n'importe d'un gros module que des feuilles sans import (`lib/*Drapeau.ts`, `lib/droitsAccesParDossier.ts`), le
+  morceau d'entrée à 181 Ko gzip (`coqueSansModuleLourd.test.ts`) ; l'accueil du client de même, ses ventes en morceau paresseux
+  (`accueilSansModuleLourd.test.ts`, suivi des imports `src/test/importsStatiques.ts`) → « LES ONGLETS D'UN DOSSIER CHARGÉS À LEUR
+  PREMIÈRE VISITE ».
 - **Une page ne se remonte pas d'un dossier à l'autre** (`DossierDetail` reste monté) : sous `AnneeProvider key={id}`,
   ou clé par dossier, ou gardant ce qu'il lit AVEC l'identifiant lu. Côté client, `<Outlet key>` dans la coque → « LA
   BARRE LATÉRALE A ROUVERT UNE COURSE ».
 - **Hébergement** : GitHub Pages, publié par `deploy.yml` à chaque push sur `main` (Node 22, `npm test` puis
-  `npm ci && npm run build`) ; domaine `compta.jdarnis.fr` (`public/CNAME`, d'où `base: '/'`).
-  Le dépôt est PUBLIC ; son passage en privé est préparé, pas fait (16/12/2026) : `docs/passage-en-prive.md` (Pages payant, les minutes
-  de test comptées, `deployer-fonction.yml` à la place de la ligne d'import) → « LE PASSAGE DU DÉPÔT EN PRIVÉ, PRÉPARÉ ».
+  `npm ci && npm run build`) ; domaine `compta.jdarnis.fr` (`public/CNAME`, d'où `base: '/'`). Le dépôt est PUBLIC ; son passage en
+  privé est préparé, pas fait : `docs/passage-en-prive.md` (Pages payant, les minutes de test comptées, `deployer-fonction.yml` à la
+  place de la ligne d'import) → « LE PASSAGE DU DÉPÔT EN PRIVÉ, PRÉPARÉ ».
 - **Backend Supabase** : projet `jd-precompta`, id `mztayrhfgtsfjqighlue`, eu-west-1 — distinct de `jd-factu`.
 - **Migrations** : uniquement par l'outil MCP `apply_migration`, jamais par `execute_sql`. Consulter l'état réel
   (`list_tables`, `execute_sql`) plutôt que supposer. `supabase/schema/` porte un EXPORT, pas la source de vérité. Après
   toute migration : y ajouter son fichier et rejouer les trois contrôles de `supabase/schema/README.md` (dérive, socle,
   inventaire).
-- **Edge Functions** (`supabase/functions/`, Deno, déployées par MCP `deploy_edge_function`) :
-  - `agent-comptable` — assistant IA (Bedrock), v79 depuis le 20/12/2026, au commit `3bb83223`, plafond de coût mensuel par cabinet, compté sur un
-    journal que la fonction écrit seule, après chaque appel au modèle (ASSIST-Q1 (A), `consommations_de_l_assistant` en production depuis le 29/11/2026,
-    sans policy ni droit d'API ; `CONSOMMATION_TENUE_PAR_LA_FONCTION` levée, jumelle de `lib/consommationDeLAssistant.ts`), l'appel qui ne rend pas
-    son décompte à sa borne supérieure, une tentative par appel (ASSIST1-Q1 (A), confirmé par ASSIST1Q1-Q1 et Q2), aucun appel engagé après 120 s de question, 504 (ASSIST1Q1-Q3 (A), déployé le 29/11/2026, v69), le plafond relu avant chaque appel de plus, 402 ou 503 (ASSIST2-Q1 (A), déployé le 02/12/2026, v71) → « ASSIST-Q1 : LE JOURNAL DE CONSOMMATION », « ASSIST-Q1 EN PRODUCTION » ; aucun
-    nom de cabinet (`cabinetEnDur.test.ts`), la TVA selon `lib/statutTva.ts` (`agentComptableConsigne.test.ts`) ; devant
-    un dossier basculé, une garde provisoire (VF9a), que VF9c a levée — elle ne ferme plus qu'une source des ventes
-    illisible → « VF9A, LA GARDE PROVISOIRE DE L'ASSISTANT DEVANT UN DOSSIER BASCULÉ », « VF9C, LES POINTS ET LES OUTILS
-    DE L'ASSISTANT » ; une pièce de vente, de tout dossier, sans son client — ni tiers, ni fichier, ni libellé —, par le
-    seul passage du bloc PIÈCES DE VENTE (VF9C-Q1) → « VF9C-Q1, AUCUN CLIENT D'UNE PIÈCE DE VENTE AU MODÈLE » ; par le
-    même passage, la ligne d'un crédit du relevé sous la date et le montant du mouvement, jamais qui a payé, et une
-    ligne rattachée à rien sans libellé ; un débit garde le sien (VF9CQ1), sauf celui qui rend ou défait l'argent d'un
-    client, nommé de même (VF9CQ1B) → « VF9CQ1, NI LE LIBELLÉ D'UN CRÉDIT NI CELUI D'UNE ÉCRITURE RATTACHÉE À RIEN AU
-    MODÈLE », « VF9CQ1B, LE DÉBIT QUI REND OU DÉFAIT L'ARGENT D'UN CLIENT, SOUS SA DATE ET SON MONTANT » ; dans un dossier de
-    santé (la règle de la section, copiée : `sectionAssuranceMaladieCopie.test.ts`), une pièce « autre » sans tiers ni fichier,
-    et la ligne d'une pièce sur un crédit sous le mouvement (PATIENT-Q3 (A), déployé le 02/12/2026, v71) → « PATIENT-Q3 ET GARD-Q2 » ; la recherche
-    par tiers de `lister_pieces`, en santé parmi les achats et notes de frais seuls, dite au modèle, partout littérale (« * » refusé ;
-    SECU5-Q1 (B), déployé le 03/12/2026, v72) → « SECU5-Q1 (B) » ; sa copie des cotisations jugée comme la n° 59, au centime, sur les seules lignes propres au mouvement (`agentComptableCotisation.test.ts`), déployée (v79).
+- **Edge Functions** (`supabase/functions/`, Deno, déployées par MCP `deploy_edge_function` ; leurs versions et commits
+  déployés : HISTORIQUE.md, la dernière entrée de redéploiement) :
+  - `agent-comptable` — l'assistant IA (Bedrock) : un plafond de coût mensuel par cabinet, compté sur un journal que la fonction écrit
+    seule après chaque appel au modèle (`consommations_de_l_assistant`, sans policy ni droit d'API ; jumelle
+    `lib/consommationDeLAssistant.ts`), l'appel qui ne rend pas son décompte à sa borne supérieure, une tentative par appel, aucun
+    appel engagé après 120 s de question (504), le plafond relu avant chaque appel de plus (402 ou 503) → « ASSIST-Q1 EN PRODUCTION » ;
+    aucun nom de cabinet (`cabinetEnDur.test.ts`), la TVA selon `lib/statutTva.ts` (`agentComptableConsigne.test.ts`) ; devant un
+    dossier basculé, elle ne ferme qu'une source des ventes illisible → « VF9C, LES POINTS ET LES OUTILS DE L'ASSISTANT » ; aucun
+    client d'une pièce de vente au modèle — ni tiers, ni fichier, ni libellé —, par le seul bloc PIÈCES DE VENTE ; la ligne d'un
+    crédit du relevé sous la date et le montant du mouvement, jamais qui a payé, une ligne rattachée à rien sans libellé ; un débit
+    garde le sien, sauf celui qui rend ou défait l'argent d'un client, nommé de même → « VF9C-Q1, AUCUN CLIENT D'UNE PIÈCE DE VENTE AU
+    MODÈLE », « VF9CQ1B, LE DÉBIT QUI REND OU DÉFAIT L'ARGENT D'UN CLIENT, SOUS SA DATE ET SON MONTANT » ; dans un dossier de santé (la
+    règle de la section, copiée : `sectionAssuranceMaladieCopie.test.ts`), une pièce « autre » sans tiers ni fichier, et la ligne d'une
+    pièce sur un crédit sous le mouvement → « PATIENT-Q3 ET GARD-Q2 » ; la recherche par tiers de `lister_pieces`, en santé parmi les
+    achats et notes de frais seuls, dite au modèle, partout littérale (« * » refusé) → « SECU5-Q1 (B) » ; sa copie des cotisations
+    jugée comme en base, au centime, sur les seules lignes propres au mouvement (`agentComptableCotisation.test.ts`).
   - `create-cabinet`, `delete-cabinet` (super-admin) ; `create-team-member`, `create-client-access` ; les trois retirent le compte
-    qu'elles viennent de CRÉER, jamais un compte repris, quand l'écriture qui suit est refusée (EDGE-Q3 (A), déployées le 02/12/2026 au commit `bb4100e8`).
-  - `extract-piece` — OCR (Textract) puis citation des champs ; réservée à un compte RATTACHÉ et à `receive-email` (clé
-    secrète en `apikey`) ; le corps lu sous la borne de la lecture (10 Mio, 413), jamais en entier avant elle ; préparé, un plafond
-    par compte et par jour de Paris (500, 429 `plafond`, 503 sans compteur, avant Textract ; EDGE-Q1 (A),
-    `PLAFOND_DES_LECTURES_DIRECTES_EN_BASE` levé avec la migration, en production depuis le 03/12/2026, 282 ; déployée le 03/12/2026, v56, au commit `d38022de`) → « 02/12/2026 — EDGE-Q1, EDGE-Q2 ET PATIENT-Q2 ». L'échéancier d'un avis lit ses dates à venir (`dateDuCalendrier`, 25/12/2026, `edgeEcheancierDUnAvis.test.ts` ; déployée le 26/12/2026, v61, au commit `2e8b410c`) → « 25/12/2026 ». Il ne propose ni total, ni solde, ni date limite, ni date d'édition : le libellé lu sur la ligne de la date, le reste à payer de l'Urssaf nul ou négatif tu, deux années d'en-tête ou un mois qui recule tus, ni zéro ni doublon ; CARMF et CARCDSF en date numérique ou en « € » tues, à vérifier sur le premier avis réel (`edgeFormesDesAvisDeCotisation.test.ts`) → « LES FORMES DES AVIS DE COTISATIONS LUES PAR EXTRACT-PIECE ».
-  - `receive-email` (webhook Resend, par dossier ; au-delà de `PLAFOND_DES_LECTURES_PAR_JOUR` (100) pièces jointes lues par
-    dossier et par jour de Paris, ou sur un compte illisible, la pièce jointe se dépose sans lecture, RECEP-Q1 ; le fichier
-    déposé ne se retire que sur un refus rendu par la base, le retrait vérifié, ce qui reste compté, DEPOT-EDGE-Q1,
-    déployée le 01/12/2026, v31, avec `plateforme-agreee`, v17, au commit `19a73d70` ; préparée, chaque pièce jointe réservée en base
-    avant son téléchargement, un rejeu rendant 200 sans rien refaire, un dépôt échoué repris après quatre minutes, EDGE-Q2 (A),
-    `RECEPTIONS_RESERVEES_EN_BASE` levé avec la même migration, 282 ; déployée le 03/12/2026, v34, au même commit ; v38 le 20/12/2026, au commit `3bb83223` : l'écart d'une photo HEIC, chaque lecture sous un délai et une borne, un échec passager rendu 503 pour que Resend rejoue, consigné au-delà de 22 h, `npm:resend@6.50.0` épinglé, puis la dernière tentative consignée, 401 et 403 de Resend passagers, un fichier sans réponse retiré → « DIXIÈME VAGUE », « ONZIÈME VAGUE » ; v39 depuis le 24/12/2026, au commit `72b1ab79` : un relevé OFX ou QIF reçu rangé en relevé bancaire, sans lecture, PRATOFX-Q2 (A)) ; `send-email` (facture : le cabinet et le client « Ventes », trente
-    e-mails par dossier et par jour de Paris pour un client ; relance de pièces : le cabinet seul ; relance d'une
-    facture en retard : le cabinet et le client « Ventes » (MEG3-Q3), dans le même plafond) ; l'e-mail d'une facture qu'une plateforme a reçue (transmission « déposée » ou
-    « acceptée ») dit que la facture électronique seule fait foi, toute autre à l'octet comme hier (FE-023, déployée le 05/12/2026, v18,
-    au commit `105b7b10`) → « FE-023 » ; une facture figée et sa
-    relance nomment la dénomination figée (`lib/nomDeLEmetteur.ts`, copié, FACT-Q2), l'e-mail d'un avoir cite sa facture,
-    lue en base (FACT-Q3) → « FACT-Q1 À Q3 ET DEUX DURCISSEMENTS DES EDGE FUNCTIONS ».
-  - `superpdp-credentials`, `superpdp-sync`, `superpdp-emit` — Super PDP ; le client « Ventes » relie et transmet, la
-    réception reste au cabinet ; un identifiant de la liste qui n'est pas un entier exact s'écarte et se compte.
-  - `proposer-categorie` (sur un clic, rien d'écrit ; une pièce de vente refusée en 422 avant toute dépense, le bouton absent de sa
-    fiche, PATIENT-Q1 (A), déployée le 02/12/2026, v6) ; `evaluer-extraction` (harnais de MESURE, facturé dans une fenêtre
-    datée seulement) ; `taux-change-bce`, réservée à un compte RATTACHÉ comme `extract-piece` (son bloc APPELANT
-    recopié, ligne 23.4) → « TAUX-CHANGE-BCE CONTRÔLE SON APPELANT (LIGNE 23.4) ».
-  - `banque-connexion` (Enable Banking, bac à sable) et `plateforme-agreee` (la plateforme du CLIENT : rend les
-    factures, dépose, relève les statuts) RENDENT, l'écran importe ; le secret d'une connexion ne revient jamais au
-    navigateur, ni ne part vers une adresse changée sans être ressaisi. `recevoir_achat` ne retire ses fichiers que sur un
-    refus rendu par la base, le retrait vérifié (bloc `retraitDuDepot`, copié de `lib/retraitDuDepot.ts`, DEPOT-EDGE-Q1,
-    déployée le 01/12/2026, v17) ; `plateforme-agreee` (v18) et `superpdp-emit` (v20) redéployées le 02/12/2026 au commit `0f861387` (FE2) ; le 04/12/2026, onze fonctions redéployées au commit `3206ef96` pour leurs textes vouvoyés (`agent-comptable` v73, `extract-piece` v57, `send-email` v17, `plateforme-agreee` v19, `superpdp-emit` v21, `superpdp-sync` v14, `banque-connexion` v6, `create-client-access` v23, `create-cabinet` v10, `create-team-member` v15, `delete-cabinet` v7) → « DEPOT-EDGE-Q1 : LES EDGE FUNCTIONS NE RETIRENT QUE SUR UN REFUS RENDU ».
+    qu'elles viennent de CRÉER, jamais un compte repris, quand l'écriture qui suit est refusée.
+  - `extract-piece` — OCR (Textract) puis citation des champs ; réservée à un compte RATTACHÉ et à `receive-email` (clé secrète en
+    `apikey`) ; le corps lu sous la borne de la lecture (10 Mio, 413), jamais en entier avant elle ; un plafond par compte et par jour
+    de Paris (500, 429 `plafond`, 503 sans compteur, avant Textract ; `lectures_directes_d_extract_piece`) → « 02/12/2026 — EDGE-Q1,
+    EDGE-Q2 ET PATIENT-Q2 ». L'échéancier d'un avis lit ses dates à venir (`dateDuCalendrier`, `edgeEcheancierDUnAvis.test.ts`) ; il ne
+    propose ni total, ni solde, ni date limite, ni date d'édition : le libellé lu sur la ligne de la date, le reste à payer de l'Urssaf
+    nul ou négatif tu, deux années d'en-tête ou un mois qui recule tus, ni zéro ni doublon ; CARMF et CARCDSF en date numérique ou en
+    « € » tues, à vérifier sur le premier avis réel (`edgeFormesDesAvisDeCotisation.test.ts`) → « LES FORMES DES AVIS DE COTISATIONS
+    LUES PAR EXTRACT-PIECE ».
+  - `receive-email` (webhook Resend, par dossier) : au-delà de `PLAFOND_DES_LECTURES_PAR_JOUR` (100) pièces jointes lues par dossier et
+    par jour de Paris, ou sur un compte illisible, la pièce jointe se dépose sans lecture ; le fichier déposé ne se retire que sur un
+    refus rendu par la base, le retrait vérifié, ce qui reste compté ; chaque pièce jointe réservée en base avant son téléchargement
+    (`receptions_reservees`), un rejeu rendant 200 sans rien refaire, un dépôt échoué repris après quatre minutes ; l'écart d'une photo
+    HEIC, chaque lecture sous un délai et une borne, un échec passager rendu 503 pour que Resend rejoue, consigné au-delà de 22 h,
+    `npm:resend@6.50.0` épinglé, la dernière tentative consignée, 401 et 403 de Resend passagers, un fichier sans réponse retiré ; un
+    relevé OFX ou QIF reçu rangé en relevé bancaire, sans lecture → « DEPOT-EDGE-Q1 : LES EDGE FUNCTIONS NE RETIRENT QUE SUR UN REFUS
+    RENDU », « DIXIÈME VAGUE », « ONZIÈME VAGUE ».
+  - `send-email` (facture : le cabinet et le client « Ventes », trente e-mails par dossier et par jour de Paris pour un client ; relance
+    de pièces : le cabinet seul ; relance d'une facture en retard : le cabinet et le client « Ventes », dans le même plafond) ; l'e-mail
+    d'une facture qu'une plateforme a reçue (transmission « déposée » ou « acceptée ») dit que la facture électronique seule fait foi,
+    toute autre à l'octet comme hier → « FE-023 » ; une facture figée et sa relance nomment la dénomination figée
+    (`lib/nomDeLEmetteur.ts`, copié), l'e-mail d'un avoir cite sa facture, lue en base → « FACT-Q1 À Q3 ET DEUX DURCISSEMENTS DES EDGE
+    FUNCTIONS ».
+  - `superpdp-credentials`, `superpdp-sync`, `superpdp-emit` — Super PDP ; le client « Ventes » relie et transmet, la réception reste
+    au cabinet ; un identifiant de la liste qui n'est pas un entier exact s'écarte et se compte.
+  - `proposer-categorie` (sur un clic, rien d'écrit ; une pièce de vente, ou « autre » en santé, refusée en 422 avant toute dépense, le
+    bouton absent de sa fiche) ; `evaluer-extraction` (harnais de MESURE, facturé dans une fenêtre datée seulement) ;
+    `taux-change-bce`, réservée à un compte RATTACHÉ comme `extract-piece` (son bloc APPELANT recopié) → « TAUX-CHANGE-BCE CONTRÔLE SON
+    APPELANT (LIGNE 23.4) ».
+  - `banque-connexion` (Enable Banking, bac à sable) et `plateforme-agreee` (la plateforme du CLIENT : rend les factures, dépose,
+    relève les statuts) RENDENT, l'écran importe ; le secret d'une connexion ne revient jamais au navigateur, ni ne part vers une
+    adresse changée sans être ressaisi ; `recevoir_achat` ne retire ses fichiers que sur un refus rendu par la base, le retrait vérifié
+    (bloc `retraitDuDepot`, copié de `lib/retraitDuDepot.ts`) → « DEPOT-EDGE-Q1 : LES EDGE FUNCTIONS NE RETIRENT QUE SUR UN REFUS
+    RENDU ».
 
 ## Stack technique
 
