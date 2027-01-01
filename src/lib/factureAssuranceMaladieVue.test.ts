@@ -187,3 +187,12 @@ describe('les mots', () => {
     }
   })
 })
+
+describe('Filet du 01/01/2027 — un organisme du régime 99 (SLM) s’importe', () => {
+  it('filet-facture-am#1 : un bordereau d’un organisme SLM se range au régime 99, et la vue ne le refuse pas avant le clic', () => {
+    const r = pret(factureDesBordereaux([bordereau({ organisme: { code: '751', libelle: 'SLM - VILLE FICTIVE' } })],
+      { aujourdHui: AUJOURDHUI, regimesChoisis: [] }))
+    expect(r.agregats.filter((a) => a.part === 'obligatoire')).toEqual([expect.objectContaining({ regime: 99, caisse: 751, montantCentimes: 4580 })])
+    expect(refusAvantLEnvoiDuFacture(r, AUJOURDHUI)).toBeNull()
+  })
+})

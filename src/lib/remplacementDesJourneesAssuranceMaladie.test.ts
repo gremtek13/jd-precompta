@@ -216,3 +216,24 @@ describe('les mots de l’écran', () => {
     for (const t of textes) expect(t).not.toMatch(/\ben base\b/)
   })
 })
+
+describe('Filet du 01/01/2027 — le remplacement voit chaque colonne qui diffère, seule', () => {
+  it.each([
+    ['filet-etat-am#1 : les régularisations seules', { montant_centimes: 4550, regularisations_centimes: -500, nombre_de_factures: 2 },
+      { montant_centimes: 4550, regularisations_centimes: -800, nombre_de_factures: 2 }],
+    ['filet-etat-am#2 : le nombre de factures seul', { montant_centimes: 4550, regularisations_centimes: 0, nombre_de_factures: 2 },
+      { montant_centimes: 4550, regularisations_centimes: 0, nombre_de_factures: 3 }],
+    ['le montant seul', { montant_centimes: 4550, regularisations_centimes: 0, nombre_de_factures: 2 },
+      { montant_centimes: 4600, regularisations_centimes: 0, nombre_de_factures: 2 }],
+  ])('%s : la journée se remplace', (_nom, base, fichier) => {
+    const enBase = [paiement({ id: 'p1', ...base })]
+    const imp = importDe([sansId(paiement(fichier))])
+    const r = remplacementDesJournees(imp, enBase, new Set())
+    expect(r.journees).toEqual([{
+      journee: '2026-11-02', totalEnBase: 4550, totalApres: fichier.montant_centimes, remplaces: 1, ajoutes: 0, gardes: 0, associee: false,
+    }])
+    expect(r.paiementsLus).toEqual(['p1'])
+    expect(r.remplaces).toEqual(['p1'])
+    expect(refusDuRemplacementAvantLEnvoi(imp, JOUR, r)).toBeNull()
+  })
+})

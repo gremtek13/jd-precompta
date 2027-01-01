@@ -348,3 +348,46 @@ describe('le canari : aucune chaîne d’une ligne de facture dans le résultat'
       .toEqual(['creeLe', 'lot', 'nombreDeFactures', 'organisme', 'securise', 'totaux'])
   })
 })
+
+describe('Filet du 01/01/2027 — le bordereau de télétransmission', () => {
+  const refuse = (o: Options) => raison(lireBordereauxDeTeletransmission([page(lignesDuBordereau(o))]))
+  const creeLe = (d: string) => lus(lireBordereauxDeTeletransmission([page(lignesDuBordereau({ entete: { lot: `Lot : 42 créé le ${d}` } }))]))[0].creeLe
+
+  it('filet-bordereau#1 : un lot créé le dernier jour d’un mois se lit ; le lendemain du dernier jour se refuse', () => {
+    expect(creeLe('30/11/2026')).toBe('2026-11-30')
+    expect(creeLe('31/12/2026')).toBe('2026-12-31')
+    expect(creeLe('31/01/2027')).toBe('2027-01-31')
+    expect(creeLe('29/02/2028')).toBe('2028-02-29')
+    expect(creeLe('31/10/2026')).toBe('2026-10-31')
+    expect(refuse({ entete: { lot: 'Lot : 42 créé le 31/11/2026' } })).toMatch(/date de création ne se lit pas/)
+    expect(refuse({ entete: { lot: 'Lot : 42 créé le 29/02/2027' } })).toMatch(/date de création ne se lit pas/)
+  })
+
+  it('filet-bordereau#2 : la colonne « Mutuelle » se confronte à la somme des lignes, même quand l’assuré compense', () => {
+    const [t, c, m, a] = [somme(FACTURES, 0), somme(FACTURES, 1), somme(FACTURES, 2), somme(FACTURES, 3)]
+    // 472 355 = 449 031 + 23 324 + 0 : la ligne de total tient seule, mais la mutuelle des lignes fait 22 089.
+    expect([t, c, m + a, 0]).toEqual([472355, 449031, 23324, 0])
+    expect(refuse({ totaux: [t, c, m + a, 0] })).toMatch(/colonne « Mutuelle » diffère du total imprimé/)
+    expect(refuse({ totaux: [t, c, m - 100, a + 100] })).toMatch(/colonne « Mutuelle » diffère du total imprimé/)
+  })
+
+  describe('filet-bordereau#3 : une page qui suit, sous le même lot, ne change aucun champ de l’en-tête', () => {
+    const entiere = lignesDuBordereau()
+    const indiceTotal = entiere.findIndex((l) => l.startsWith('TOTAL'))
+    const premiere = [...entiere.slice(0, indiceTotal - 1), '18/11/2026', '1/2', 'Réalisé par Televitale']
+    const fin = entiere.slice(indiceTotal - 1)
+    const reprise = (de: string, vers: string) => {
+      const entete = entiere.slice(0, 9)
+      expect(entete.some((l) => l.includes(de))).toBe(true)
+      return [...entete.map((l) => l.replace(de, vers)), ...fin]
+    }
+    it.each([
+      ['l’organisme', ': 999 - CPAM', ': 998 - CPAM', /organisme destinataire : deux valeurs différentes/],
+      ['la date de création seule', 'créé le 09/11/2026', 'créé le 10/11/2026', /numéro du lot et sa date de création : deux valeurs différentes/],
+      ['la mention « sécurisé »', 'LOT NON SECURISE', 'LOT SECURISE', /lot sécurisé.*deux valeurs différentes/],
+    ])('%s change en page 2 : refus', (_nom, de, vers, attendu) => {
+      expect(lus(lireBordereauxDeTeletransmission([page(premiere), page(reprise(de, de))]))).toEqual([ATTENDU])
+      expect(raison(lireBordereauxDeTeletransmission([page(premiere), page(reprise(de, vers))]))).toMatch(attendu)
+    })
+  })
+})

@@ -286,3 +286,27 @@ describe('une batterie tirée d’une graine : les égalités du compte tiennent
     }
   })
 })
+
+describe('Filet du 01/01/2027 — le dû contre le payé, à ses bornes', () => {
+  it('filet-facture-am#2 : une fenêtre qui finit le jour même se compte ; le lendemain est « à venir »', () => {
+    const e = entrees([lot('2026-01-05', 1_000)], [paiement('2026-01-12', 1_000)], {
+      aujourdHui: '2026-03-31',
+      fenetre: { du: '2026-01-02', au: '2026-03-31' },
+      paye: { imports: { complete: true, lignes: [{ periode_du: '2026-01-02', periode_au: '2026-03-31' }] }, paiements: { complete: true, lignes: [paiement('2026-01-12', 1_000)] } },
+    })
+    expect(compte(e)).toMatchObject({ situationAu: '2026-03-31', joursDepuisLaSituation: 0, total: { resteEstimeCentimes: 0 } })
+    expect(duContrePaye({ ...e, fenetre: { du: '2026-01-02', au: '2026-04-01' } })).toEqual({ etat: 'fenetre_invalide', raison: 'a_venir' })
+  })
+
+  it('filet-facture-am#3 : les bornes des tranches, à 30 et à 90 jours tout juste', () => {
+    // Au 15 avril : le 16 mars a 30 jours, le 17 mars 29, le 15 janvier 90 (16 + 28 + 31 + 15), le 14 janvier 91.
+    const r = compte(ouverte(entrees([lot('2026-03-16', 1_000), lot('2026-03-17', 500), lot('2026-01-15', 300), lot('2026-01-14', 200)], [])))
+    expect(r.situationAu).toBe('2026-04-15')
+    expect(r.lignes[0].tranches).toEqual({ sept_jours_au_plus: 0, de_8_a_30_jours: 1_500, de_31_a_90_jours: 300, plus_de_90_jours: 200 })
+  })
+
+  it('filet-facture-am#4 : la journée comptable du jour même de la création d’un lot le paie', () => {
+    const [l] = compte(ouverte(entrees([lot('2026-02-10', 5_000)], [paiement('2026-02-10', 5_000)]))).lignes
+    expect(l).toMatchObject({ resteEstimeCentimes: 0, payeImputeCentimes: 5_000, payeSansLotEnFaceCentimes: 0, plusAncienLotOuvert: null })
+  })
+})

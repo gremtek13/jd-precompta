@@ -118,6 +118,11 @@ describe('refusDeLImportDuFacture redit la forme que la base exige, dans son ord
     }, R.doublonLot],
     ['un total dont la part est hors de la liste', avec(['agregats', 0, 'part'], 'forfait'), R.total],
     ['une part obligatoire sans son régime', avec(['agregats', 0, 'regime'], null), R.total],
+    // Filet du 01/01/2027 (filet-facture-am#1) : les bornes du régime que la base admet, 0 à 99 (le SLM au régime 99).
+    ['une part obligatoire au régime 99, la borne haute de la base', avec(['agregats', 0, 'regime'], 99), null],
+    ['une part obligatoire au régime 0, la borne basse de la base', avec(['agregats', 0, 'regime'], 0), null],
+    ['une part obligatoire au régime 100', avec(['agregats', 0, 'regime'], 100), R.total],
+    ['une part obligatoire au régime -1', avec(['agregats', 0, 'regime'], -1), R.total],
     ['une part obligatoire sous un organisme complémentaire', avec(['agregats', 0, 'organisme_complementaire'], 12345678), R.total],
     ['une part complémentaire sous une caisse', avec(['agregats', 1, 'caisse'], 691), R.total],
     ['une part complémentaire sous son organisme', avec(['agregats', 1, 'organisme_complementaire'], 9_999_999_999), null],

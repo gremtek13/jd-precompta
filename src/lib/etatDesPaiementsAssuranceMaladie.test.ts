@@ -181,3 +181,14 @@ describe('le canari : la sortie n’a que des dates, des entiers et les mots de 
     expect(textes.filter((t) => !permis.test(t))).toEqual([])
   })
 })
+
+describe('Filet du 01/01/2027 — l’état des paiements', () => {
+  it('filet-etat-am#3 : un état de la journée comptable du jour même se range, comme la base l’admet', () => {
+    const r = rangerLesEtatsDesPaiements([etat({ journee: JOUR })], JOUR)
+    expect(r.ecartes).toEqual([])
+    expect(r.ranges).toBe(1)
+    expect(r.paiements).toEqual([{ date_journee_comptable: '2026-11-27', regime: 1, caisse: 349, organisme_complementaire: null,
+      part: 'obligatoire', montant_centimes: 2_310, regularisations_centimes: 0, nombre_de_factures: 1 }])
+    expect(refusDeLImport(importDesEtats(r), JOUR)).toBeNull()
+  })
+})
