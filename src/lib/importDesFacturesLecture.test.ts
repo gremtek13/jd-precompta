@@ -69,13 +69,18 @@ beforeEach(() => {
       { id: 'd2', siret: null, mode_comptable: 'tresorerie', ventes_par_les_factures: false, ventes_par_les_factures_depuis: null, reprise_des_factures_le: null },
     ],
     factures_emises: [
-      { id: 'f1', dossier_id: 'd1', numero: 'FA-1', statut: 'importee', type: 'facture', date_emission: '2025-10-01' },
-      { id: 'f2', dossier_id: 'd1', numero: 'F2026-000000001', statut: 'validee', type: 'facture', date_emission: '2026-11-06' },
-      { id: 'f3', dossier_id: 'd1', numero: null, statut: 'brouillon', type: 'facture', date_emission: null },
-      { id: 'f9', dossier_id: 'd2', numero: 'FA-1', statut: 'importee', type: 'facture', date_emission: '2025-10-01' },
+      { id: 'f1', dossier_id: 'd1', numero: 'FA-1', statut: 'importee', type: 'facture', date_emission: '2025-10-01', montant_ttc: 120 },
+      { id: 'f2', dossier_id: 'd1', numero: 'F2026-000000001', statut: 'validee', type: 'facture', date_emission: '2026-11-06', montant_ttc: 50 },
+      { id: 'f3', dossier_id: 'd1', numero: null, statut: 'brouillon', type: 'facture', date_emission: null, montant_ttc: null },
+      { id: 'f4', dossier_id: 'd1', numero: 'AV-1', statut: 'importee', type: 'avoir', date_emission: '2025-10-05', montant_ttc: -20.5 },
+      { id: 'f9', dossier_id: 'd2', numero: 'FA-1', statut: 'importee', type: 'facture', date_emission: '2025-10-01', montant_ttc: 120 },
     ],
-    imports_factures: [{ id: 'l1', dossier_id: 'd1', format: 'cii', fichier_sha256: null, importe_le: '2026-11-10T10:00:00Z', nombre_factures: 1 }],
-    factures_importees: [{ facture_id: 'f1', dossier_id: 'd1', import_id: 'l1', rang: 1, fichier_sha256: 'a'.repeat(64), fichier_chemin: 'chemin' }],
+    imports_factures: [{ id: 'l1', dossier_id: 'd1', format: 'cii', fichier_sha256: null, importe_le: '2026-11-10T10:00:00Z', nombre_factures: 2 }],
+    factures_importees: [
+      { facture_id: 'f1', dossier_id: 'd1', import_id: 'l1', rang: 1, fichier_sha256: 'a'.repeat(64), fichier_chemin: 'chemin', encaisse_avant_reprise: 30.25, origine_id: null },
+      { facture_id: 'f4', dossier_id: 'd1', import_id: 'l1', rang: 2, fichier_sha256: null, fichier_chemin: null, encaisse_avant_reprise: 0, origine_id: 'f1' },
+      { facture_id: 'f9', dossier_id: 'd2', import_id: 'l9', rang: 1, fichier_sha256: null, fichier_chemin: null, encaisse_avant_reprise: 0, origine_id: null },
+    ],
   }
 })
 
@@ -84,10 +89,14 @@ describe('la lecture de l’état', () => {
     const l = await lireLEtatDeLImport('d1')
     expect(l).toEqual({ etat: 'lue', lue: {
       dossierId: 'd1', modeComptable: 'tresorerie', bascule: true, basculeLe: '2026-11-05', repriseLe: '2026-11-01', siren: '123456782',
-      numeros: ['FA-1', 'F2026-000000001'], reprises: [{ numero: 'FA-1', type: 'facture', date_emission: '2025-10-01' }],
+      numeros: ['FA-1', 'F2026-000000001', 'AV-1'], validees: ['F2026-000000001'],
+      reprises: [
+        { numero: 'FA-1', type: 'facture', date_emission: '2025-10-01', ttc_centimes: 12000, encaisse_centimes: 3025, origine_numero: null },
+        { numero: 'AV-1', type: 'avoir', date_emission: '2025-10-05', ttc_centimes: -2050, encaisse_centimes: 0, origine_numero: 'FA-1' },
+      ],
       empreintes: ['a'.repeat(64)],
-      lots: [{ id: 'l1', format: 'cii', importe_le: '2026-11-10T10:00:00Z', nombre_factures: 1,
-        factures: [{ facture_id: 'f1', numero: 'FA-1', rang: 1, fichier_chemin: 'chemin' }] }],
+      lots: [{ id: 'l1', format: 'cii', importe_le: '2026-11-10T10:00:00Z', nombre_factures: 2,
+        factures: [{ facture_id: 'f1', numero: 'FA-1', rang: 1, fichier_chemin: 'chemin' }, { facture_id: 'f4', numero: 'AV-1', rang: 2, fichier_chemin: null }] }],
     } })
   })
   it('sans bascule, aucun jour de bascule ; sans SIRET, aucun SIREN', async () => {
@@ -104,8 +113,15 @@ describe('la lecture de l’état', () => {
     faux.muetApres = 1
     expect(await lireLEtatDeLImport('d1')).toMatchObject({ etat: 'illisible', motif: expect.stringMatching(/^les factures du dossier/) })
     faux.muetApres = Infinity
-    faux.tables.imports_factures[0].nombre_factures = 2
+    faux.tables.imports_factures[0].nombre_factures = 3
     expect(await lireLEtatDeLImport('d1')).toMatchObject({ etat: 'illisible', motif: 'un import n’a pas rendu toutes ses factures' })
+    faux.tables.imports_factures[0].nombre_factures = 2
+    // Un TTC ou un encaissé qui ne s'écrit pas au centime, ou non rendu : l'étape 7 ne se redirait pas juste.
+    faux.tables.factures_emises[0].montant_ttc = 120.005
+    expect(await lireLEtatDeLImport('d1')).toMatchObject({ etat: 'illisible', motif: expect.stringMatching(/le montant ou l’encaissé/) })
+    faux.tables.factures_emises[0].montant_ttc = 120
+    delete faux.tables.factures_importees[0].encaisse_avant_reprise
+    expect(await lireLEtatDeLImport('d1')).toMatchObject({ etat: 'illisible', motif: expect.stringMatching(/le montant ou l’encaissé/) })
   })
 })
 
@@ -128,6 +144,22 @@ describe('les gestes', () => {
     faux.rendu = { data: null, error: { message: 'La facture reprise FA-1 a un encaissement : son import ne se retire plus.' } }
     expect(await retirerLImport('d1', LOT, true, true)).toEqual({ ok: false, erreur: 'La facture reprise FA-1 a un encaissement : son import ne se retire plus.' })
     expect(faux.retires).toHaveLength(1)
+  })
+
+  // sql-10#1 (relecture du 01/01/2027) : un retrait dont la réponse se perd a peut-être été fait ; rien ne se retire du stockage
+  // (une issue inconnue), et l'issue rend le lot et le nombre de ses originaux, que l'écran confronte à la liste relue.
+  it('retirer, la réponse perdue : « peut-être fait », rien ne part du stockage, le lot et ses originaux rendus', async () => {
+    faux.rendu = { data: null, error: { message: 'TypeError: Failed to fetch' } }
+    expect(await retirerLImport('d1', LOT, true, true)).toEqual({
+      ok: false, coupe: true, lotId: 'l1', deposes: 1,
+      erreur: 'La connexion à internet s’est coupée avant la réponse : le retrait est peut-être fait, et son original n’a pas été retiré du stockage. Relisez la liste une fois le réseau revenu, avant de recommencer.',
+    })
+    expect(faux.retires).toEqual([])
+    // Sans original (drapeau baissé ou lot sans fichier) : rien à compter.
+    expect(await retirerLImport('d1', LOT, false, true)).toEqual({
+      ok: false, coupe: true, lotId: 'l1', deposes: 0,
+      erreur: 'La connexion à internet s’est coupée avant la réponse : le retrait est peut-être fait. Relisez la liste une fois le réseau revenu, avant de recommencer.',
+    })
   })
 
   it('importer : la fonction seule, le lot sans fichier ni identifiant quand les originaux ne se déposent pas', async () => {

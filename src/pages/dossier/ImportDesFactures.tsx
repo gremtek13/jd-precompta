@@ -9,8 +9,8 @@ import { NATURES, TRANSMISSIONS, TYPES_CLIENT, type TransmiseePar } from '../../
 import {
   CSV_A_VENIR, ENCAISSE_AU_PRORATA, IMPORT_DES_FACTURES_OFFERT, LIBELLES_FORMAT, LIBELLES_NATURE, LIBELLES_TRANSMISSION,
   LIBELLES_TYPE_CLIENT, ORIGINAUX_PAS_ENCORE_GARDES, avisDuDecoupage, bilanDesImports, choixVides, confirmationDeLaDateDeReprise,
-  confirmationDesImports, confirmationDuRetrait, fichiersDUnImport, jjmmaaaa, jugerLeLot, originauxSansFacture,
-  phraseDesOriginauxSansFacture, premierDuMois, refusDeLaDateDeReprise,
+  confirmationDesImports, confirmationDuRetrait, fichiersDUnImport, jjmmaaaa, jourDeLImport, jugerLeLot, originauxSansFacture,
+  phraseDesOriginauxDUnRetraitCoupe, phraseDesOriginauxSansFacture, premierDuMois, refusDeLaDateDeReprise,
   refusDuDossier, REGLES_D_UN_MONTANT_REPRIS, titreDUnImport, type ChoixSaisis, type FichierLu, type IssueDUnImport, type LectureDeLImport, type LotLu,
 } from '../../lib/importDesFacturesVue'
 import {
@@ -158,7 +158,13 @@ export default function ImportDesFactures({ dossierId, onChange }: Props) {
     setEnCours(true)
     const dossierEcrit = dossierId
     try {
-      await finir(dossierEcrit, await retirerLImport(dossierEcrit, lot, ORIGINAUX_DES_IMPORTS_PREVUS, estChef))
+      const issue = await retirerLImport(dossierEcrit, lot, ORIGINAUX_DES_IMPORTS_PREVUS, estChef)
+      if (issue.ok || !issue.coupe) { await finir(dossierEcrit, issue); return }
+      // La réponse perdue (sql-10#1) : la liste relue dit si le lot est parti, et avec lui ce qui désignait ses originaux.
+      const relue = await relire(dossierEcrit)
+      if (dossierAffiche.current !== dossierEcrit) return
+      const restes = phraseDesOriginauxDUnRetraitCoupe(issue, relue)
+      setAvis({ dossierId: dossierEcrit, erreur: restes ? `${issue.erreur} ${restes}` : issue.erreur, fait: null })
     } finally {
       retraitEnCours.current = false
       setEnCours(false)
@@ -315,7 +321,7 @@ export default function ImportDesFactures({ dossierId, onChange }: Props) {
                         )}
                         {f.lue.type === 'facture' && (
                           <label>
-                            Encaissé avant la reprise (€)
+                            Encaissé avant la reprise, net des remboursements (€)
                             <ChampNombre regles={REGLES_D_UN_MONTANT_REPRIS} value={c.encaisse} onChange={(e) => changer(f.cle, { encaisse: e.target.value })} />
                           </label>
                         )}
@@ -407,7 +413,7 @@ export default function ImportDesFactures({ dossierId, onChange }: Props) {
                 <tbody>
                   {etat.lots.map((lot) => (
                     <tr key={lot.id}>
-                      <td>{jjmmaaaa(lot.importe_le.slice(0, 10))}</td>
+                      <td>{jourDeLImport(lot)}</td>
                       <td>{lot.format in LIBELLES_FORMAT ? LIBELLES_FORMAT[lot.format as keyof typeof LIBELLES_FORMAT] : lot.format.toUpperCase()}</td>
                       <td>
                         {lot.factures.map((f) => (

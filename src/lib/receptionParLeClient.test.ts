@@ -56,6 +56,26 @@ describe('releverMaPlateforme', () => {
     expect(b.echecs).toEqual(['Facture sans date de réception : La plateforme ne répond pas.'])
   })
 
+  // achats-client#1 (relecture du 01/01/2027) : un refus DÉFINITIF de la fonction ne revient pas à la relève suivante.
+  it('un refus définitif (trop_lourd, pas_un_achat) ne se promet pas à la relève suivante ; un échec passager, si', async () => {
+    const { a } = appels([ok(page({ flux: [flux({ id: 'lourd' }), flux({ id: 'flux' }), flux({ id: 'panne' })] }))], {
+      lourd: ko('L’original dépasse la taille admise.', { definitif: true, raison: 'trop_lourd' }),
+      flux: ko('La plateforme ne décrit pas ce flux comme une facture d’achat qu’on sait lire.', { definitif: true, raison: 'pas_un_achat' }),
+      panne: ko('La plateforme ne répond pas.'),
+    })
+    const b = await releverMaPlateforme(a)
+    expect(b).toMatchObject({ definitifs: 2 })
+    expect(b.echecs).toHaveLength(3)
+    expect(phrasesDuBilan(b)).toEqual([
+      '1 facture n’a pas pu être reçue cette fois ; elle reviendra à la relève suivante.',
+      '2 factures ne se reçoivent pas par la relève : ton cabinet les verra par sa propre réception.',
+    ])
+    const seule = await releverMaPlateforme(appels([ok(page({ flux: [flux({ id: 'lourd' })] }))], {
+      lourd: ko('L’original dépasse la taille admise.', { definitif: true, raison: 'trop_lourd' }),
+    }).a)
+    expect(phrasesDuBilan(seule)).toEqual(['1 facture ne se reçoit pas par la relève : ton cabinet la verra par sa propre réception.'])
+  })
+
   it('continue au cours de la même relève depuis le point que la page rend possible, et s’arrête quand il n’avance plus', async () => {
     const { a, listes } = appels([
       ok(page({ complete: false, jusqua: '2026-11-01T10:00:00.000Z', motif: 'plus de 100' })),
@@ -105,7 +125,7 @@ describe('les mots de la relève', () => {
   })
 
   it('s’accordent au nombre, et disent qu’il n’y avait rien', () => {
-    const vide = { recues: 0, sansLisible: 0, dejaLa: 0, doublons: 0, auCabinet: 0, autreEntreprise: 0, enAttente: 0, rejetees: 0, ecartees: 0, echecs: [], interruption: null, complete: true, motif: null }
+    const vide = { recues: 0, sansLisible: 0, dejaLa: 0, doublons: 0, auCabinet: 0, autreEntreprise: 0, enAttente: 0, rejetees: 0, ecartees: 0, echecs: [], definitifs: 0, interruption: null, complete: true, motif: null }
     expect(phrasesDuBilan(vide)).toEqual(['Ta plateforme n’a aucune facture d’achat à recevoir.'])
     expect(phrasesDuBilan({ ...vide, recues: 1 })[0]).toBe('1 facture reçue : elle arrive chez ton cabinet, à valider.')
     expect(phrasesDuBilan({ ...vide, recues: 2, sansLisible: 2 })[0])

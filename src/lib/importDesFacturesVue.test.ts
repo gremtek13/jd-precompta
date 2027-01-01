@@ -12,8 +12,10 @@ import {
   FACTURES_PAR_LOT_MAX,
   sortDesOriginaux,
   jugerLeLot,
+  jourDeLImport,
   originauxSansFacture,
   phraseDesOriginauxSansFacture,
+  phraseDesOriginauxDUnRetraitCoupe,
   refusDeLaDateDeReprise,
   refusDuDossier,
   IMPORT_EN_ENGAGEMENT,
@@ -21,7 +23,9 @@ import {
   IMPORT_SANS_DATE_DE_REPRISE,
   type ChoixSaisis,
   type EtatDeLImport,
+  type FactureRepriseEnBase,
   type FichierLu,
+  type LectureDeLImport,
 } from './importDesFacturesVue'
 import type { FactureRepriseLue } from './lectureDesFacturesReprises'
 
@@ -32,7 +36,7 @@ import type { FactureRepriseLue } from './lectureDesFacturesReprises'
 
 const etat = (o: Partial<EtatDeLImport> = {}): EtatDeLImport => ({
   dossierId: 'd1', modeComptable: 'tresorerie', bascule: true, basculeLe: '2026-11-05', repriseLe: '2026-11-01',
-  siren: '123456782', numeros: ['F2026-000000001'], reprises: [], empreintes: [], lots: [], ...o,
+  siren: '123456782', numeros: ['F2026-000000001'], validees: [], reprises: [], empreintes: [], lots: [], ...o,
 })
 
 const facture = (o: Partial<FactureRepriseLue> = {}): FactureRepriseLue => ({
@@ -46,6 +50,10 @@ const facture = (o: Partial<FactureRepriseLue> = {}): FactureRepriseLue => ({
 
 const fichier = (cle: string, lue: FactureRepriseLue | string[], sha = cle.padEnd(64, '0')): FichierLu => ({
   cle, nom: `${cle}.xml`, taille: 1000, fichier: new File(['<x/>'], `${cle}.xml`), sha256: sha, lecture: Array.isArray(lue) ? { refus: lue } : { lue }, original: null,
+})
+
+const reprise = (o: Partial<FactureRepriseEnBase> = {}): FactureRepriseEnBase => ({
+  numero: 'FA-2025/118', type: 'facture', date_emission: '2025-11-20', ttc_centimes: 18000, encaisse_centimes: 0, origine_numero: null, ...o,
 })
 
 const remplis = (o: Partial<ChoixSaisis> = {}): ChoixSaisis => ({ ...choixVides(), type_client: 'assujetti', transmise_par: 'pdf', encaisse: '0', ...o })
@@ -165,7 +173,7 @@ describe('le jugement du lot', () => {
       ht_centimes: -5000, tva_centimes: -1000, ttc_centimes: -6000, lignes: [{ designation: 'Geste', quantite: -1, prix_unitaire_ht: 50, taux_tva: 20, unite: null }] })
     const sansOrigine = jugerLeLot(etat(), [fichier('v', avoir)], { v: remplis({ encaisse: '' }) }, false)
     expect(sansOrigine.fichiers[0].refus).toEqual([expect.stringMatching(/cite la facture « FA-2025\/118 », qui n’est pas une facture reprise/)])
-    const avant = jugerLeLot(etat({ reprises: [{ numero: 'FA-2025/118', type: 'facture', date_emission: '2025-12-01' }] }),
+    const avant = jugerLeLot(etat({ reprises: [reprise({ numero: 'FA-2025/118', date_emission: '2025-12-01' })] }),
       [fichier('v', avoir)], { v: remplis() }, false)
     expect(avant.fichiers[0].refus).toEqual(['Il précède la facture qu’il crédite (émise le 01/12/2025).'])
     // L'avoir déposé en premier, sa facture en second, le même jour : la facture part d'abord.
@@ -173,6 +181,73 @@ describe('le jugement du lot', () => {
     expect(lot.fichiers.map((f) => f.refus)).toEqual([[], []])
     expect(lot.imports?.[0].factures.map((f) => f.facture.numero)).toEqual(['FA-2025/118', 'AV-2025/3'])
     expect(lot.imports?.[0].factures[1].facture.encaisse_avant_reprise).toBe(0)
+  })
+
+  // L'ÉTAPE 7 D'`importer_factures` (factures-reprises#1, relecture du 01/01/2027) : les avoirs repris d'une facture ne la
+  // créditent pas de plus que son TTC, et l'encaissé avant la reprise tient dans ce qui reste, ses avoirs repris déduits.
+  const avoirDe = (numero: string, origine: string, ttc: number) => facture({ numero, type: 'avoir', origine_numero: origine,
+    date_emission: '2025-11-25', ht_centimes: -ttc, tva_centimes: 0, ttc_centimes: -ttc,
+    lignes: [{ designation: 'Geste', quantite: -1, prix_unitaire_ht: ttc / 100, taux_tva: 0, unite: null }] })
+  const facture60 = facture({ numero: 'F0012', ht_centimes: 6000, tva_centimes: 0, ttc_centimes: 6000,
+    lignes: [{ designation: 'Séance', quantite: 1, prix_unitaire_ht: 60, taux_tva: 0, unite: null }] })
+
+  it('un encaissé avant la reprise au-delà du TTC moins les avoirs repris du lot retient la facture, aux mots de la base', () => {
+    const j = jugerLeLot(etat(), [fichier('a', facture60), fichier('v', avoirDe('AV0003', 'F0012', 6000))], { a: remplis({ encaisse: '60' }), v: remplis() }, false)
+    expect(j.fichiers[0].refus).toEqual([
+      'La facture F0012 : son encaissé avant la reprise (60,00\u00a0€) dépasse ce qui reste à encaisser, ses avoirs repris déduits (0,00\u00a0€).'])
+    expect(j.fichiers[1].refus).toEqual([])
+    expect(j.imports).toBeNull()
+    // Net des remboursements (0 €), ou 20 € sur un avoir de 40 € : le lot part.
+    expect(jugerLeLot(etat(), [fichier('a', facture60), fichier('v', avoirDe('AV0003', 'F0012', 6000))], { a: remplis({ encaisse: '0' }), v: remplis() }, false).imports).not.toBeNull()
+    expect(jugerLeLot(etat(), [fichier('a', facture60), fichier('v', avoirDe('AV0003', 'F0012', 4000))], { a: remplis({ encaisse: '20' }), v: remplis() }, false).imports).not.toBeNull()
+    expect(jugerLeLot(etat(), [fichier('a', facture60), fichier('v', avoirDe('AV0003', 'F0012', 4000))], { a: remplis({ encaisse: '20,01' }), v: remplis() }, false)
+      .fichiers[0].refus).toEqual([expect.stringMatching(/^La facture F0012 : son encaissé avant la reprise \(20,01.€\) .* \(20,00.€\)\.$/)])
+  })
+
+  it('deux avoirs repris qui créditent plus que leur facture du lot retiennent la facture ; d’un import d’avant, les avoirs', () => {
+    const lot = jugerLeLot(etat(), [fichier('a', facture60), fichier('v', avoirDe('AV1', 'F0012', 4000)), fichier('w', avoirDe('AV2', 'F0012', 3000))],
+      { a: remplis(), v: remplis(), w: remplis() }, false)
+    expect(lot.fichiers.map((f) => f.refus)).toEqual([['Les avoirs repris de la facture F0012 la créditent de 70,00\u00a0€ : elle n’en porte que 60,00\u00a0€.'], [], []])
+    expect(lot.imports).toBeNull()
+    // La facture d'un import d'avant, déjà créditée de 40 € : l'avoir de ce lot de 30 € passe le TTC.
+    const avant = etat({ reprises: [reprise({ numero: 'F0012', ttc_centimes: 6000 }), reprise({ numero: 'AV1', type: 'avoir', ttc_centimes: -4000, origine_numero: 'F0012' })] })
+    const credit = jugerLeLot(avant, [fichier('w', avoirDe('AV2', 'F0012', 3000))], { w: remplis() }, false)
+    expect(credit.fichiers[0].refus).toEqual(['Les avoirs repris de la facture F0012 la créditent de 70,00\u00a0€ : elle n’en porte que 60,00\u00a0€.'])
+    // … ou son encaissé d'avant, 30 €, ne tient plus dans ce qui reste (60 − 40 − 10 = 10 €) : dit sur l'avoir.
+    const encaissee = etat({ reprises: [reprise({ numero: 'F0012', ttc_centimes: 6000, encaisse_centimes: 3000 }),
+      reprise({ numero: 'AV1', type: 'avoir', ttc_centimes: -4000, origine_numero: 'F0012' })] })
+    expect(jugerLeLot(encaissee, [fichier('w', avoirDe('AV2', 'F0012', 1000))], { w: remplis() }, false).fichiers[0].refus)
+      .toEqual(['La facture F0012 : son encaissé avant la reprise (30,00\u00a0€) dépasse ce qui reste à encaisser, ses avoirs repris déduits (10,00\u00a0€).'])
+    // Une facture d'avant que ce lot ne crédite pas ne se rejuge pas (la base ne la relit pas).
+    expect(jugerLeLot(encaissee, [fichier('a', facture())], { a: remplis() }, false).imports).not.toBeNull()
+  })
+
+  // Les refus de forme d'`importer_factures` que le fichier seul tranche (factures-reprises#2).
+  it('un numéro de la forme de l’application : sa lettre celle de son type, son année celle de sa date, son compteur de neuf chiffres au plus', () => {
+    const forme = 'Son numéro est de la forme de l’application : sa lettre est celle de son type (F, A pour un avoir), son année celle de sa date, son compteur de neuf chiffres au plus.'
+    const avoirF = avoirDe('F2025-0045', 'FA-2025/118', 6000)
+    const j = jugerLeLot(etat(), [fichier('a', facture()), fichier('v', avoirF)], { a: remplis(), v: remplis() }, false)
+    expect(j.fichiers[1].refus).toEqual([forme])
+    expect(jugerLeLot(etat(), [fichier('a', facture({ numero: 'F2025-0001', date_emission: '2024-12-30' }))], { a: remplis() }, false).fichiers[0].refus).toEqual([forme])
+    expect(jugerLeLot(etat(), [fichier('a', facture({ numero: 'F2025-0000000001' }))], { a: remplis() }, false).fichiers[0].refus).toEqual([forme])
+    expect(jugerLeLot(etat(), [fichier('a', facture({ numero: 'F2025-000000001' }))], { a: remplis() }, false).fichiers[0].refus).toEqual([])
+    expect(jugerLeLot(etat(), [fichier('a', facture()), fichier('v', avoirDe('A2025-000000003', 'FA-2025/118', 6000))], { a: remplis(), v: remplis() }, false).imports).not.toBeNull()
+  })
+
+  it('une série que l’application a déjà continuée ne se reprend pas', () => {
+    const j = jugerLeLot(etat({ validees: ['F2025-000000007', 'F2025-000000004', 'M2025-000000001'] }),
+      [fichier('a', facture({ numero: 'F2025-000000002' }))], { a: remplis() }, false)
+    expect(j.fichiers[0].refus).toEqual(['Il reprendrait la série que l’application a déjà continuée (la facture F2025-000000004) : une facture reprise précède toujours celles de l’application.'])
+    expect(jugerLeLot(etat({ validees: ['F2026-000000001'] }), [fichier('a', facture({ numero: 'F2025-000000002' }))], { a: remplis() }, false).fichiers[0].refus).toEqual([])
+  })
+
+  it('une facture au TTC nul ou négatif, un avoir au TTC positif ou nul, se refusent avant le clic', () => {
+    const negative = facture({ ht_centimes: -100, tva_centimes: 0, ttc_centimes: -100, lignes: [{ designation: 'x', quantite: -1, prix_unitaire_ht: 1, taux_tva: 0, unite: null }] })
+    expect(jugerLeLot(etat(), [fichier('a', negative)], { a: remplis() }, false).fichiers[0].refus)
+      .toContain('Une facture reprise porte un montant positif : un crédit se reprend par un avoir.')
+    const avoirPositif = facture({ numero: 'AV9', type: 'avoir', origine_numero: null, ht_centimes: 100, tva_centimes: 0, ttc_centimes: 100 })
+    expect(jugerLeLot(etat(), [fichier('v', avoirPositif)], { v: remplis() }, false).fichiers[0].refus)
+      .toContain('Un avoir repris crédite un montant : son total est négatif.')
   })
 
   it('le dossier qui retient se dit au lot', () => {
@@ -291,6 +366,12 @@ describe('les confirmations', () => {
     expect(confirmationDuRetrait(lot, false, true)).toMatch(/import du 10\/11\/2026 : ses 2 documents \(FA-1, FA-2\)/)
     expect(confirmationDuRetrait(lot, false, true)).not.toMatch(/original/)
   })
+  it('le retrait date l’import au jour de Paris, comme la base (factures-reprises#3)', () => {
+    const lot = { id: 'l1', format: 'cii', importe_le: '2026-12-31T23:30:00+00:00', nombre_factures: 1, factures: [{ facture_id: 'x', numero: 'FA-1', rang: 1, fichier_chemin: null }] }
+    expect(confirmationDuRetrait(lot, false, true)).toMatch(/^Retirer l’import du 01\/01\/2027 :/)
+    expect(jourDeLImport(lot)).toBe('01/01/2027')
+    expect(jourDeLImport({ ...lot, importe_le: '2026-07-01T21:59:00Z' })).toBe('01/07/2026')
+  })
   it('les originaux d’un lot retiré : rien drapeau baissé ; au chef, retirés après ; au membre, ils restent, et c’est dit', () => {
     const lot = { id: 'l1', format: 'cii', importe_le: '2026-11-10T10:00:00Z', nombre_factures: 2, factures: [
       { facture_id: 'x', numero: 'FA-1', rang: 1, fichier_chemin: 'd1/imports/l1/a.xml' },
@@ -314,6 +395,18 @@ describe('les originaux d’un import coupé (COUP-Q5)', () => {
     // Sans lot parti (aucun original déposé), un refus ou un passé : rien.
     expect(originauxSansFacture([{ etat: 'sans_reponse', erreur: 'x' }, { etat: 'refuse', erreur: 'y' }], { etat: 'lue', lue: etat() })).toBe(0)
   })
+  it('un retrait coupé (sql-10#1) : le lot absent de la liste relue, ses originaux restés se disent ; présent, ou la liste illisible, rien', () => {
+    const coupe = { ok: false as const, coupe: true as const, erreur: 'coupé', lotId: 'l1', deposes: 2 }
+    const lue = (lots: string[]): LectureDeLImport => ({ etat: 'lue', lue: etat({ lots: lots.map((id) => ({ id, format: 'cii', importe_le: '2026-11-10T10:00:00Z', nombre_factures: 0, factures: [] })) }) })
+    expect(phraseDesOriginauxDUnRetraitCoupe(coupe, lue([]))).toBe('Ses 2 originaux restent dans le stockage, sans ligne qui les désigne : ils partiront avec le dossier.')
+    expect(phraseDesOriginauxDUnRetraitCoupe({ ...coupe, deposes: 1 }, lue([]))).toBe('Son original reste dans le stockage, sans ligne qui le désigne : il partira avec le dossier.')
+    expect(phraseDesOriginauxDUnRetraitCoupe(coupe, lue(['l1']))).toBeNull()
+    expect(phraseDesOriginauxDUnRetraitCoupe(coupe, { etat: 'illisible', dossierId: 'd1', motif: 'x' })).toBeNull()
+    expect(phraseDesOriginauxDUnRetraitCoupe(coupe, null)).toBeNull()
+    expect(phraseDesOriginauxDUnRetraitCoupe({ ...coupe, deposes: 0 }, lue([]))).toBeNull()
+    expect(phraseDesOriginauxDUnRetraitCoupe({ ok: false }, lue([]))).toBeNull()
+  })
+
   it('la phrase, accordée ; rien à zéro ni sans liste', () => {
     expect(phraseDesOriginauxSansFacture(1)).toBe('1 fichier déposé reste sans facture ; il ne compte nulle part : le seau des ventes ne le retire pas, il partira avec le dossier.')
     expect(phraseDesOriginauxSansFacture(3)).toBe('3 fichiers déposés restent sans facture ; ils ne comptent nulle part : le seau des ventes ne les retire pas, ils partiront avec le dossier.')

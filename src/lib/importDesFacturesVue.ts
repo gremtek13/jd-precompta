@@ -11,14 +11,16 @@ import {
 } from './lectureDesFacturesReprises'
 import type { IssueDuDepot } from './bornesStockage'
 import { accorderLeGroupe } from './pluriel'
+import { dateAParis } from './format'
 import type { ModeComptable, NatureOperation, TypeClient } from './types'
 
 // L'ÉCRAN D'IMPORT DES FACTURES DE L'ANCIEN LOGICIEL (ligne 51.5, étape A8d2b), côté CABINET seul : la règle et les mots,
 // sans base ni écran. La lecture (lib/importDesFacturesLecture.ts) rend l'état du dossier et les fichiers lus ; ce module
 // les juge AVANT le clic — chaque fichier, ses refus nommés ; le lot, ses refus ; et ce qui part, dans l'ordre où la base
 // l'attend. La base juge de nouveau tout (`importer_factures`, tout ou rien) : ce module ne redit que ce qui se dit à
-// coup sûr avant l'appel (le dossier, les doublons, la date de reprise, l'avoir et sa facture), et les refus d'A8d1
-// (`formeDImport`) tels quels. Il ne journalise rien : une facture porte le nom de son client.
+// coup sûr avant l'appel (le dossier, les doublons, la date de reprise, la forme d'un numéro de l'application et sa série,
+// le signe du TTC, l'avoir et sa facture, ce que les avoirs repris créditent et l'encaissé qui tient dans ce qui reste — les
+// étapes de la base, relecture du 01/01/2027, factures-reprises#1 et #2), et les refus d'A8d1 (`formeDImport`) tels quels. Il ne journalise rien : une facture porte le nom de son client.
 //
 // CE QUE LE FICHIER NE DIT PAS EST UN CHOIX, SANS DÉFAUT (A8d1) : le type du client, la transmission (et la plateforme),
 // l'encaissé avant la reprise, et — quand le cadre BT-23 ou la date BT-8 ne les disent pas — la nature des opérations et
@@ -61,6 +63,12 @@ export interface FactureRepriseEnBase {
   numero: string
   type: 'facture' | 'avoir'
   date_emission: string
+  /** Le TTC, en centimes, dans le sens de l'application : négatif pour un avoir. */
+  ttc_centimes: number
+  /** L'encaissé avant la reprise, en centimes (0 pour un avoir). */
+  encaisse_centimes: number
+  /** Pour un avoir, le numéro de la facture reprise qu'il crédite ; nul sinon. */
+  origine_numero: string | null
 }
 
 /** L'état du dossier que l'import demande, lu EN ENTIER (sinon la lecture est « illisible » et rien ne s'offre). */
@@ -75,6 +83,8 @@ export interface EtatDeLImport {
   siren: string | null
   /** Tous les numéros des factures du dossier, validées, reprises, brouillons numérotés. */
   numeros: readonly string[]
+  /** Les numéros des factures VALIDÉES du dossier : une reprise ne continue pas une série que l'application a continuée. */
+  validees: readonly string[]
   /** Les factures reprises d'avant (un avoir de ce lot peut en citer une). */
   reprises: readonly FactureRepriseEnBase[]
   /** Les empreintes des fichiers déjà importés : celle d'un lot, celle d'une facture. */
@@ -364,6 +374,69 @@ function decouper(
   return { decoupage: ordre.map((format) => ({ format, cles: parFormat.get(format)!.cles, noms: parFormat.get(format)!.noms })), cycle: null }
 }
 
+const FORME_DE_L_APPLICATION = /^[FA][0-9]{4}-[0-9]+$/
+export const NUMERO_DE_LA_FORME_DE_L_APPLICATION = 'Son numéro est de la forme de l’application : sa lettre est celle de son type '
+  + '(F, A pour un avoir), son année celle de sa date, son compteur de neuf chiffres au plus.'
+export const FACTURE_AU_TTC_POSITIF = 'Une facture reprise porte un montant positif : un crédit se reprend par un avoir.'
+export const AVOIR_AU_TTC_NEGATIF = 'Un avoir repris crédite un montant : son total est négatif.'
+
+/**
+ * L'ÉTAPE 7 D'`importer_factures` (factures-reprises#1) : pour chaque facture du lot, et chaque facture d'avant qu'un avoir
+ * du lot crédite, les avoirs repris (de ce lot et d'avant) ne la créditent pas de plus que son TTC, et son encaissé avant la
+ * reprise tient dans ce qui reste, ses avoirs repris déduits. Le refus se dit sur le fichier de la facture, ou, quand elle
+ * est d'un import d'avant, sur chaque avoir du lot qui la crédite. Une facture que rien ne crédite ne se rejuge pas ici :
+ * `formeDImport` compare déjà son encaissé à son TTC.
+ */
+function retenirCeQueLesAvoirsCreditent(
+  etat: EtatDeLImport,
+  lues: readonly (FactureRepriseLue | null)[],
+  juges: FichierJuge[],
+  fichiers: readonly FichierLu[],
+  choix: Readonly<Record<string, ChoixSaisis>>,
+  numerosEnBase: ReadonlySet<string>,
+): void {
+  const duLot = new Map<string, { i: number; ttc: number; encaisse: number | null }>()
+  lues.forEach((l, i) => {
+    if (!l || l.type !== 'facture' || numerosEnBase.has(l.numero) || duLot.has(l.numero)) return
+    const saisi = choix[fichiers[i].cle]?.encaisse ?? ''
+    duLot.set(l.numero, { i, ttc: l.ttc_centimes, encaisse: saisi.trim() === '' ? null : centimesSaisis(saisi) })
+  })
+  const dAvant = new Map(etat.reprises.filter((r) => r.type === 'facture').map((r) => [r.numero, r]))
+  const credite = new Map<string, number>()
+  for (const r of etat.reprises) {
+    if (r.type === 'avoir' && r.origine_numero !== null) credite.set(r.origine_numero, (credite.get(r.origine_numero) ?? 0) - r.ttc_centimes)
+  }
+  const avoirsDuLot = new Map<string, number[]>()
+  lues.forEach((l, i) => {
+    if (!l || l.type !== 'avoir' || l.origine_numero === null) return
+    credite.set(l.origine_numero, (credite.get(l.origine_numero) ?? 0) - l.ttc_centimes)
+    const liste = avoirsDuLot.get(l.origine_numero) ?? []
+    liste.push(i)
+    avoirsDuLot.set(l.origine_numero, liste)
+  })
+  const retenir = (indices: readonly number[], phrase: string) => {
+    for (const i of indices) {
+      juges[i].refus.push(phrase)
+      juges[i].facture = null
+    }
+  }
+  for (const numero of new Set([...duLot.keys(), ...avoirsDuLot.keys()])) {
+    const l = duLot.get(numero)
+    const avant = l ? undefined : dAvant.get(numero)
+    if (!l && !avant) continue // l'avoir qui la cite se refuse déjà : elle n'est pas une facture reprise de ce dossier
+    const ttc = l ? l.ttc : (avant as FactureRepriseEnBase).ttc_centimes
+    const encaisse = l ? l.encaisse : (avant as FactureRepriseEnBase).encaisse_centimes
+    const cibles = l ? [l.i] : (avoirsDuLot.get(numero) ?? [])
+    const c = credite.get(numero) ?? 0
+    if (c > ttc) {
+      retenir(cibles, `Les avoirs repris de la facture ${numero} la créditent de ${euros(c)} : elle n’en porte que ${euros(ttc)}.`)
+    } else if (c > 0 && encaisse !== null && encaisse > ttc - c) {
+      retenir(cibles, `La facture ${numero} : son encaissé avant la reprise (${euros(encaisse)}) dépasse ce qui reste à encaisser, `
+        + `ses avoirs repris déduits (${euros(ttc - c)}).`)
+    }
+  }
+}
+
 /**
  * Juge les fichiers déposés et les choix du cabinet. Un fichier refusé, ou un refus du lot, retient TOUT le lot : la base
  * importe tout ou rien. Les refus de chaque fichier sont tous dits, dans l'ordre : sa lecture, ses doublons, sa date, son
@@ -398,6 +471,19 @@ export function jugerLeLot(
     if (etat.repriseLe !== null && lue.date_emission >= etat.repriseLe) {
       refus.push(`Elle est datée du ${jjmmaaaa(lue.date_emission)}, la date de reprise ou après (le ${jjmmaaaa(etat.repriseLe)}) : l’application émet les factures d’après, une facture reprise se date d’avant.`)
     }
+    // Un numéro de la forme de l'application continue sa série (`prochain_numero_facture` le lit) : la base le refuse hors de
+    // sa lettre, de son année ou de son compteur, et dans une série qu'une facture validée a déjà continuée.
+    if (FORME_DE_L_APPLICATION.test(lue.numero)) {
+      const [serie, compteur] = lue.numero.split('-')
+      if (serie[0] !== (lue.type === 'avoir' ? 'A' : 'F') || serie.slice(1) !== lue.date_emission.slice(0, 4) || compteur.length > 9) {
+        refus.push(NUMERO_DE_LA_FORME_DE_L_APPLICATION)
+      } else {
+        const continuee = etat.validees.filter((v) => v.split('-')[0] === serie).sort(ordreC)[0]
+        if (continuee !== undefined) {
+          refus.push(`Il reprendrait la série que l’application a déjà continuée (la facture ${continuee}) : une facture reprise précède toujours celles de l’application.`)
+        }
+      }
+    }
     if (lue.type === 'avoir' && lue.origine_numero !== null) {
       const dateOrigine = facturesCitables.get(lue.origine_numero)
       if (dateOrigine === undefined) {
@@ -406,6 +492,8 @@ export function jugerLeLot(
         refus.push(`Il précède la facture qu’il crédite (émise le ${jjmmaaaa(dateOrigine)}).`)
       }
     }
+    if (lue.type === 'facture' && lue.ttc_centimes <= 0) refus.push(FACTURE_AU_TTC_POSITIF)
+    if (lue.type === 'avoir' && lue.ttc_centimes >= 0) refus.push(AVOIR_AU_TTC_NEGATIF)
     if (originauxPrevus && f.original !== null && 'refus' in f.original) refus.push(`Son original ne se dépose pas : ${f.original.refus.message}.`)
     const c = choixDeLaReprise(lue, choix[f.cle] ?? choixVides())
     const nature = lue.nature_lue ?? (choix[f.cle]?.nature_operation ?? null)
@@ -425,6 +513,8 @@ export function jugerLeLot(
     }
     return { cle: f.cle, nom: f.nom, lue, apercu: apercuDe(lue, nature), refus, facture: refus.length === 0 ? facture : null }
   })
+
+  retenirCeQueLesAvoirsCreditent(etat, lues, juges, fichiers, choix, numerosEnBase)
 
   const refusDuLot: string[] = []
   const refusDossier = refusDuDossier(etat)
@@ -559,6 +649,22 @@ export function phraseDesOriginauxSansFacture(n: number | null): string | null {
 }
 
 /**
+ * UN RETRAIT DONT LA RÉPONSE SE PERD (sql-10#1, relecture du 01/01/2027) : `retirer_import` a peut-être retiré le lot, et ses
+ * originaux, qu'on ne retire jamais sur une issue inconnue, restent au seau. La liste relue EN ENTIER tranche : le lot absent,
+ * plus rien ne les désigne, et la phrase le dit ; présent, illisible ou non relue, elle se tait (le lot est encore là, ou l'on
+ * ne sait pas).
+ */
+export function phraseDesOriginauxDUnRetraitCoupe(
+  issue: { ok: boolean; coupe?: true; lotId?: string; deposes?: number }, relue: LectureDeLImport | null,
+): string | null {
+  if (issue.ok || !issue.coupe || !issue.lotId || !issue.deposes || relue === null || relue.etat !== 'lue') return null
+  if (relue.lue.lots.some((l) => l.id === issue.lotId)) return null
+  return issue.deposes === 1
+    ? 'Son original reste dans le stockage, sans ligne qui le désigne : il partira avec le dossier.'
+    : `Ses ${issue.deposes} originaux restent dans le stockage, sans ligne qui les désigne : ils partiront avec le dossier.`
+}
+
+/**
  * Le BILAN des imports, après le clic : chacun dit, sous son titre, s'il est passé, refusé (et pourquoi) ou pas parti —
  * aucun ne passe en silence. `fait` porte ce qui est passé, `erreur` ce qui ne l'est pas ; d'un seul import, les mots d'hier.
  */
@@ -602,12 +708,17 @@ export function sortDesOriginaux(lot: LotLu, originauxPrevus: boolean, chefDuCab
   return { retirer: chemins, phrase: `${ses} ${n === 1 ? 'quitte' : 'quittent'} le stockage ensuite ; un retrait que le stockage refuserait est consigné au journal, et le fichier reste jusqu’à la suppression du dossier.` }
 }
 
+/** Le jour d'un import, à Paris (`importe_le` est un INSTANT) : celui que la base redit (`fixer_reprise_des_factures`). */
+export function jourDeLImport(lot: Pick<LotLu, 'importe_le'>): string {
+  return jjmmaaaa(dateAParis(lot.importe_le))
+}
+
 /** La confirmation du retrait d'un lot : elle nomme ses factures, et ce que deviennent ses originaux. */
 export function confirmationDuRetrait(lot: LotLu, originauxPrevus: boolean, chefDuCabinet: boolean): string {
   const numeros = [...lot.factures].sort((a, b) => a.rang - b.rang).map((f) => f.numero)
   const dits = numeros.length <= 6 ? numeros.join(', ') : `${numeros.slice(0, 3).join(', ')} … ${numeros.slice(-2).join(', ')}`
   const originaux = sortDesOriginaux(lot, originauxPrevus, chefDuCabinet).phrase
-  return `Retirer l’import du ${jjmmaaaa(lot.importe_le.slice(0, 10))} : ses ${lot.nombre_factures} document${lot.nombre_factures > 1 ? 's' : ''} (${dits}) `
+  return `Retirer l’import du ${jourDeLImport(lot)} : ses ${lot.nombre_factures} document${lot.nombre_factures > 1 ? 's' : ''} (${dits}) `
     + 'quittent le dossier, en entier. La base le refuse si l’une a un encaissement, un avoir, ou si l’application a continué sa série. '
     + (originaux ? `${originaux} ` : '') + 'Continuer ?'
 }

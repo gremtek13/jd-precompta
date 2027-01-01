@@ -3,7 +3,7 @@ import {
   AUJOURD_HUI_RELEVE, MONDE, batterie, entierTire, entreeDuCas, lecturesDuMonde, tirage,
 } from '../test/encaissementsBatterie'
 import {
-  ANNEES_ILLISIBLES, FRONTIERE_JUGEE_PAR_LA_BASE, LA_BASE_ADMET_LE_GESTE, NE_POURRA_PAS_SE_CLASSER, REFUS_CONTRE_PASSATION,
+  ANNEES_ILLISIBLES, FRONTIERE_JUGEE_PAR_LA_BASE, MOUVEMENT_JUGE_PAR_LA_BASE, mouvementJugeParLaBase, LA_BASE_ADMET_LE_GESTE, NE_POURRA_PAS_SE_CLASSER, REFUS_CONTRE_PASSATION,
   REFUS_ENREGISTREMENT, REFUS_RETRAIT, debitsCitables,
   frontiereJugeeParLaBase, inclassableApres, inclassableApresContrePassation, inclassableApresEnregistrement,
   propositionsEncaissement, refusContrePassation, refusContrePassationVente, refusEnregistrement, refusEnregistrementVente,
@@ -295,6 +295,21 @@ describe('les exercices validés illisibles (le client) : la frontière sautée,
     // La phrase est celle du client : tutoyée, sans mot du cabinet, et la même pour lui.
     expect(motsDuCabinet(FRONTIERE_JUGEE_PAR_LA_BASE)).toEqual([])
     expect(pourLEspace('client', FRONTIERE_JUGEE_PAR_LA_BASE)).toBe(FRONTIERE_JUGEE_PAR_LA_BASE)
+  })
+
+  // sql-encaissements#1 : sans « Banque », le mouvement cité n'est pas lu ; le module ne le tient pas pour libre en silence,
+  // la fenêtre dit que la base le jugera.
+  it('retirer sans « Banque » : un mouvement cité et non lu se dit jugé par la base ; lu, ou aucun, rien', () => {
+    const e = encaissement({ ligne_bancaire_id: 'm9' })
+    expect(refusRetraitVente(D, 'e1', [e], new Set(), [], vente())).toBeNull()
+    expect(mouvementJugeParLaBase('e1', [e], [])).toBe(true)
+    expect(mouvementJugeParLaBase('e1', [e], [{ id: 'm9' }])).toBe(false)
+    expect(mouvementJugeParLaBase('e1', [encaissement({ ligne_bancaire_id: null })], [])).toBe(false)
+    // La contre-passation retirée cite le mouvement de l'encaissement qu'elle annule.
+    const annule = encaissement({ id: 'e0', ligne_bancaire_id: 'm9' })
+    expect(mouvementJugeParLaBase('e1', [annule, encaissement({ ligne_bancaire_id: null, annule_id: 'e0', montant: -100 })], [])).toBe(true)
+    expect(motsDuCabinet(MOUVEMENT_JUGE_PAR_LA_BASE)).toEqual([])
+    expect(pourLEspace('client', MOUVEMENT_JUGE_PAR_LA_BASE)).toBe(MOUVEMENT_JUGE_PAR_LA_BASE)
   })
 
   it('une liste vide n’est pas « illisibles » : elle dit qu’aucun exercice n’est validé', () => {

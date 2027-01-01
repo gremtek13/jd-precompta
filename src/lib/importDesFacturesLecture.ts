@@ -8,7 +8,8 @@ import { cheminDUnOriginal, preparerOriginalDImport, typeSansParametres, TYPES_D
 import { retirerFichiers } from './stockage'
 import { CONNEXION_COUPEE_EN_TETE, estUneCoupureDuReseau, gesteDuCabinetCoupe } from './coupureDuReseau'
 import { avecLeFichierLaisse, fichierLaisseAuCabinet } from './orphelinDuDepot'
-import { sortDesOriginaux, type FactureDUnLot, type FichierLu, type LectureDeLImport, type LotLu, type LotPret } from './importDesFacturesVue'
+import { centimesExacts } from './encaissementsFactures'
+import { originauxDuLot, sortDesOriginaux, type FactureDUnLot, type FactureRepriseEnBase, type FichierLu, type LectureDeLImport, type LotLu, type LotPret } from './importDesFacturesVue'
 import type { ModeComptable } from './types'
 
 // CE QUE L'ÉCRAN D'IMPORT DES FACTURES REPRISES LIT ET ÉCRIT (ligne 51.5, étape A8d2b ; la règle : importDesFacturesVue.ts).
@@ -19,13 +20,16 @@ import type { ModeComptable } from './types'
 // `fixer_reprise_des_factures`) et rendent le refus de la base, jamais une donnée de facture au journal.
 
 export const COLONNES_DU_DOSSIER = 'id, siret, mode_comptable, ventes_par_les_factures, ventes_par_les_factures_depuis, reprise_des_factures_le'
-export const COLONNES_DES_FACTURES = 'id, dossier_id, numero, statut, type, date_emission'
+export const COLONNES_DES_FACTURES = 'id, dossier_id, numero, statut, type, date_emission, montant_ttc'
 export const COLONNES_DES_LOTS = 'id, dossier_id, format, fichier_sha256, importe_le, nombre_factures'
-export const COLONNES_DES_FACTURES_IMPORTEES = 'facture_id, dossier_id, import_id, rang, fichier_sha256, fichier_chemin'
+export const COLONNES_DES_FACTURES_IMPORTEES = 'facture_id, dossier_id, import_id, rang, fichier_sha256, fichier_chemin, encaisse_avant_reprise, origine_id'
 
-interface FactureLue { id: string; dossier_id: string; numero: string | null; statut: string; type: string; date_emission: string | null }
+interface FactureLue { id: string; dossier_id: string; numero: string | null; statut: string; type: string; date_emission: string | null; montant_ttc: number | null }
 interface LotBrut { id: string; dossier_id: string; format: string; fichier_sha256: string | null; importe_le: string; nombre_factures: number }
-interface ImporteeLue { facture_id: string; dossier_id: string; import_id: string; rang: number; fichier_sha256: string | null; fichier_chemin: string | null }
+interface ImporteeLue {
+  facture_id: string; dossier_id: string; import_id: string; rang: number; fichier_sha256: string | null; fichier_chemin: string | null
+  encaisse_avant_reprise: number; origine_id: string | null
+}
 
 export async function lireLEtatDeLImport(dossierId: string): Promise<LectureDeLImport> {
   const illisible = (motif: string): LectureDeLImport => ({ etat: 'illisible', dossierId, motif })
@@ -72,6 +76,19 @@ export async function lireLEtatDeLImport(dossierId: string): Promise<LectureDeLI
       factures: (facturesDesLots.get(l.id) ?? []).sort((a, b) => a.rang - b.rang),
     }))
     if (lotsLus.some((l) => l.factures.length !== l.nombre_factures)) return illisible('un import n’a pas rendu toutes ses factures')
+    // Les reprises d'avant avec leur TTC, leur encaissé et la facture qu'un avoir crédite : l'écran redit l'étape 7 de la base.
+    const importeeDe = new Map(importees.lignes.map((i) => [i.facture_id, i]))
+    const reprises: FactureRepriseEnBase[] = []
+    for (const f of factures.lignes) {
+      if (f.statut !== 'importee' || f.numero === null || f.date_emission === null || (f.type !== 'facture' && f.type !== 'avoir')) continue
+      const i = importeeDe.get(f.id)
+      const ttc = typeof f.montant_ttc === 'number' ? centimesExacts(f.montant_ttc) : null
+      const encaisse = typeof i?.encaisse_avant_reprise === 'number' ? centimesExacts(i.encaisse_avant_reprise) : null
+      if (!i || ttc === null || encaisse === null) return illisible('les factures reprises : le montant ou l’encaissé d’une facture n’a pas été rendu')
+      const origine = i.origine_id === null ? null : (parId.get(i.origine_id)?.numero ?? undefined)
+      if (origine === undefined) return illisible('les factures reprises : la facture qu’un avoir crédite n’a pas été rendue')
+      reprises.push({ numero: f.numero, type: f.type, date_emission: f.date_emission, ttc_centimes: ttc, encaisse_centimes: encaisse, origine_numero: origine })
+    }
     return {
       etat: 'lue',
       lue: {
@@ -82,9 +99,8 @@ export async function lireLEtatDeLImport(dossierId: string): Promise<LectureDeLI
         repriseLe: reprise as string | null,
         siren: sirenDuDossier(siret),
         numeros: factures.lignes.flatMap((f) => (f.numero === null ? [] : [f.numero])),
-        reprises: factures.lignes
-          .filter((f) => f.statut === 'importee' && f.numero !== null && f.date_emission !== null && (f.type === 'facture' || f.type === 'avoir'))
-          .map((f) => ({ numero: f.numero as string, type: f.type as 'facture' | 'avoir', date_emission: f.date_emission as string })),
+        validees: factures.lignes.flatMap((f) => (f.statut === 'validee' && f.numero !== null ? [f.numero] : [])),
+        reprises,
         empreintes: [...lots.lignes, ...importees.lignes].flatMap((l) => (l.fichier_sha256 ? [l.fichier_sha256] : [])),
         lots: lotsLus,
       },
@@ -192,6 +208,12 @@ export async function importerLeLot(dossierId: string, pret: LotPret, fichiers: 
 export async function retirerLImport(dossierId: string, lot: LotLu, originauxPrevus: boolean, chefDuCabinet: boolean): Promise<IssueDUnGeste> {
   try {
     const { data, error } = await supabase.rpc('retirer_import', { p_dossier_id: dossierId, p_import_id: lot.id })
+    // UNE RÉPONSE PERDUE (sql-10#1) : le retrait est peut-être fait. Rien ne se retire du stockage sur une issue inconnue ; le
+    // lot et le nombre de ses originaux reviennent à l'écran, qui les confronte à la liste relue et dit ceux qui restent.
+    const deposes = originauxPrevus ? originauxDuLot(lot).length : 0
+    const coupe = error ? gesteDuCabinetCoupe(error, deposes === 0 ? 'le retrait est peut-être fait'
+      : `le retrait est peut-être fait, et ${deposes > 1 ? 'ses originaux n’ont pas été retirés' : 'son original n’a pas été retiré'} du stockage`) : null
+    if (coupe) return { ok: false, erreur: coupe, coupe: true, lotId: lot.id, deposes }
     if (error) return { ok: false, erreur: messageErreur(error, 'Le retrait de l’import a été refusé.') }
     if (typeof data !== 'number') return { ok: false, erreur: 'La base n’a pas rendu le retrait : relisez la liste.' }
     const originaux = sortDesOriginaux(lot, originauxPrevus, chefDuCabinet)

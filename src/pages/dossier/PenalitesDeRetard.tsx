@@ -1,5 +1,5 @@
 import { formatDate, formatMoney } from '../../lib/format'
-import { origineDuTauxEnMots, tauxEnMots, type Penalites } from '../../lib/relances'
+import { enMotsDuSemestre, origineDuTauxEnMots, tauxEnMots, type Penalites } from '../../lib/relances'
 
 interface Props {
   jours: number
@@ -39,6 +39,28 @@ export default function PenalitesDeRetard({ jours, relanceDite, penalites, texte
             Calculées sur le TTC qui reste dû, au jour de Paris, sur 365 jours : montrées pour information, elles ne se
             facturent jamais seules, et l’e-mail ne les cite pas.
           </p>
+        </>
+      ) : penalites.etat === 'taux_manquant' ? (
+        // Un semestre sans taux (an-penalites-bce#1) : l'indemnité et la part au taux connu, le reste dit manquant — aucun
+        // total partiel ne se présente comme celui des pénalités.
+        <>
+          <p style={{ margin: '0 0 4px' }}>
+            Indemnité forfaitaire pour frais de recouvrement : <strong>{formatMoney(penalites.indemniteCentimes / 100)}</strong> ;
+            pénalités de retard :{' '}
+            {penalites.calculees.periodes.length > 0 && (
+              <><strong>{formatMoney(penalites.calculees.penalitesCentimes / 100)}</strong> jusqu’au {formatDate(penalites.calculees.periodes[penalites.calculees.periodes.length - 1].au)}, </>
+            )}
+            le total des pénalités attend ce taux.
+          </p>
+          <ul className="muted" style={{ margin: '0 0 4px', paddingLeft: 18, fontSize: '0.85rem' }}>
+            {penalites.calculees.periodes.map((p) => (
+              <li key={p.du}>du {formatDate(p.du)} au {formatDate(p.au)} : {p.jours} jour{p.jours > 1 ? 's' : ''} à {tauxEnMots(p.centiemes)} l’an</li>
+            ))}
+            {penalites.sansTaux.map((p) => (
+              <li key={p.du}>du {formatDate(p.du)} au {formatDate(p.au)} : {p.jours} jour{p.jours > 1 ? 's' : ''}, taux {enMotsDuSemestre(p.semestre)} non saisi</li>
+            ))}
+          </ul>
+          <p className="muted" style={{ margin: 0, fontSize: '0.85rem' }}>{penalites.raison}</p>
         </>
       ) : (
         <p className="muted" style={{ margin: 0, fontSize: '0.85rem' }}>{penalites.raison}</p>

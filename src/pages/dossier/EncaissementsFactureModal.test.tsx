@@ -388,6 +388,23 @@ describe('EncaissementsFactureModal — ce que la fenêtre dit avant tout geste'
     expect(screen.queryByText(/dont l’échéance de déclaration court/)).toBeNull()
   })
 
+  // diff-28#1 : la ligne de l'échéance, sous la phrase, se disait encore chez un redevable dont l'obligation est sans objet.
+  it('la saisie datée ne dit l’échéance de déclaration que sous une obligation en jeu : ni à un particulier, ni sous l’option sur les débits', async () => {
+    const date = () => fireEvent.change(document.querySelector('#encaissement-date')!, { target: { value: '2027-10-20' } })
+    for (const f of [facture({ type_client: 'non_assujetti' }), facture({ option_debits: true })]) {
+      monter({ facture: f })
+      await bouton()
+      date()
+      expect(screen.queryByText(/à déclarer au plus tard/)).toBeNull()
+      cleanup()
+    }
+    // Contre-épreuve : une entreprise, des services, sans option, la facture du 01/10/2027 — l'échéance se dit.
+    monter()
+    await bouton()
+    date()
+    screen.getByText('Paiements d’octobre 2027 : à déclarer au plus tard le 10/11/2027.')
+  })
+
   it('un chèque dit la date à retenir', async () => {
     monter()
     await bouton()

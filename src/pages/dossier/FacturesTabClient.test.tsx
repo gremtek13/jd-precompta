@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import FacturesTab from './FacturesTab'
 import { motsDuCabinet } from '../../lib/espaceVentes'
+import { MOUVEMENT_JUGE_PAR_LA_BASE } from '../../lib/encaissementsFactures'
 import { facture as factureCii, SIRET_VENDEUR } from '../../test/facturesCii'
 import type {
   EncaissementFacture, EncaissementFactureTaux, FactureEmise, LigneBancaire, StatutTva, TransmissionEncaissement,
@@ -596,6 +597,9 @@ describe('FacturesTab en mode client — la fenêtre des encaissements et la cas
     expect(screen.queryByText(/Aucun mouvement ne se propose/)).toBeNull()
     // Le mouvement d'un encaissement que le cabinet a désigné : dit, sans « — » qui le nierait.
     screen.getByText('Un mouvement du relevé, que ton accès ne montre pas')
+    // sql-encaissements#1 : « Retirer » reste offert (la base l'accepte d'un mouvement libre), et la fenêtre dit qu'elle jugera le mouvement.
+    expect((screen.getByRole('button', { name: 'Retirer' }) as HTMLButtonElement).disabled).toBe(false)
+    screen.getByText(MOUVEMENT_JUGE_PAR_LA_BASE)
 
     fireEvent.change(screen.getByLabelText('Date de l’encaissement'), { target: { value: '2027-10-20' } })
     fireEvent.change(screen.getByLabelText('Moyen de paiement'), { target: { value: 'virement' } })
@@ -612,6 +616,7 @@ describe('FacturesTab en mode client — la fenêtre des encaissements et la cas
     const choix = screen.getByLabelText('Mouvement du relevé (facultatif)') as HTMLSelectElement
     expect([...choix.options].map((o) => o.value)).toContain('m1')
     expect(screen.queryByText(/Ton accès ne porte pas « Banque »/)).toBeNull()
+    expect(screen.queryByText(MOUVEMENT_JUGE_PAR_LA_BASE)).toBeNull()
   })
 
   it('le cabinet lit le relevé, comme avant', async () => {

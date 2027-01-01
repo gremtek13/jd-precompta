@@ -165,7 +165,7 @@ const EXCEPTIONS: ReadonlyArray<readonly [string, number, string]> = [
   ['src/lib/duContrePayeVue.ts', 16, VOIX_CLIENT],
   ['src/lib/echeancierClient.ts', 57, VOIX_CLIENT],
   ['src/lib/ecrituresLibresVue.ts', 2, VOIX_CLIENT],
-  ['src/lib/encaissementsFactures.ts', 1, VOIX_CLIENT],
+  ['src/lib/encaissementsFactures.ts', 2, VOIX_CLIENT],
   ['src/lib/encartFactureElectronique.ts', 6, VOIX_CLIENT],
   ['src/lib/espaceVentes.ts', 74, VOIX_CLIENT], // le 01/01/2027 : cinq pour la facture figée, un pour l'échéance d'un achat, un pour la relève
   ['src/lib/especesDuClientHorsDesReprises.ts', 4, VOIX_CLIENT],
@@ -193,7 +193,7 @@ const EXCEPTIONS: ReadonlyArray<readonly [string, number, string]> = [
   ['src/lib/previsionsPubliees.ts', 21, VOIX_CLIENT],
   ['src/lib/previsionsPublieesLecture.ts', 5, VOIX_CLIENT],
   ['src/lib/projectionDeLaSimulation.ts', 15, VOIX_CLIENT], // deux de plus le 27/12/2026 : les phrases de la borne de SIM-MOIS-Q1 ; quatre de plus le 25/12/2026 : les deux phrases de SIM-COUV-Q2 (A et B) ; trois de plus le 24/12/2026 : la phrase de l'attente du relevé (SIM-COUV-Q1) ; deux de plus, celle du dossier sans relevé contrôlé
-  ['src/lib/receptionParLeClient.ts', 26, VOIX_CLIENT],
+  ['src/lib/receptionParLeClient.ts', 27, VOIX_CLIENT],
   ['src/lib/receptionPlateforme.ts', 1, VOIX_CLIENT],
   ['src/lib/recettesDeCaisse.ts', 2, VOIX_CLIENT],
   ['src/lib/refusDesBordereaux.ts', 4, VOIX_CLIENT],

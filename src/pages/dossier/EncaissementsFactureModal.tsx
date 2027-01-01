@@ -11,7 +11,7 @@ import { pourLEspace, pourLEspaceSiTexte, refusDUnGesteDesVentes, type EspaceVen
 import type { LectureComplete } from '../../lib/lectureComplete'
 import BandeauLecturePartielle, { type AccordLecture } from '../../components/BandeauLecturePartielle'
 import {
-  ANNEES_ILLISIBLES, ETATS_DECLARANTS, FRONTIERE_JUGEE_PAR_LA_BASE, MOYENS_ENCAISSEMENT, RATTACHEMENT_APRES_LA_FRONTIERE,
+  ANNEES_ILLISIBLES, ETATS_DECLARANTS, FRONTIERE_JUGEE_PAR_LA_BASE, MOUVEMENT_JUGE_PAR_LA_BASE, MOYENS_ENCAISSEMENT, mouvementJugeParLaBase, RATTACHEMENT_APRES_LA_FRONTIERE,
   REFUS_DECLARATION, centimesExacts, rattachableApresLaFrontiere,
   contrePassationDe, debitObligatoire, debitsCitables, echeanceDeDeclaration, encaissementsDeclares, frontiereJugeeParLaBase,
   inclassableApresContrePassation, inclassableApresEnregistrement, moyenSansCredit, moyensOfferts, obligationEncaissee,
@@ -964,7 +964,11 @@ function Contenu({
   // objet). Le refus du module, sur la saisie telle qu'elle part, reste la seconde ceinture.
   const offerts = moyensOfferts(mouvementImpose !== null)
   const sansCredit = formulaire ? moyenSansCredit(formulaire.moyen) : false
-  const echeanceSaisie = formulaire && formulaire.date !== '' ? echeanceDeDeclaration(formulaire.date, statutTva) : null
+  // L'échéance de la saisie, sous la règle des encaissements enregistrés (diff-28#1) : seulement quand la déclaration est en
+  // jeu — offerte, ou l'obligation à préciser ; sans objet ou refusée, rien ne se déclare, et rien ne s'annonce.
+  const echeanceSaisie = formulaire && formulaire.date !== '' && (offerte || obligation.etat === 'a_preciser')
+    ? echeanceDeDeclaration(formulaire.date, statutTva)
+    : null
   const nomPiece = (id: string) => {
     const p = lu.pieces.find((x) => x.id === id)
     return p ? (p.tiers ?? p.nom_fichier) : 'une pièce'
@@ -1234,6 +1238,9 @@ function Contenu({
                         )}
                         {caisseRetrait.etat !== 'permis' && (
                           <span className="muted" style={{ fontSize: '0.82rem' }}>{dire(caisseRetrait.message)}</span>
+                        )}
+                        {refusDuRetrait == null && !gereLaBanque && mouvementJugeParLaBase(e.id, lu.encaissements, lu.mouvements) && (
+                          <span className="muted" style={{ fontSize: '0.82rem' }}>{MOUVEMENT_JUGE_PAR_LA_BASE}</span>
                         )}
                         {declarable && (
                           <button

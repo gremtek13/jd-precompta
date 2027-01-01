@@ -214,12 +214,17 @@ export type TauxDeLaFacture =
 const POURCENTAGE = /(\d{1,3}(?:[.,]\d+)?)\s*(?:%|pour\s*cent\b)/giu
 // Un taux qui se lit SANS DEVINER est un nombre en pour cent, seul, qu'aucun mot ne rapporte à un autre taux.
 const AUTRE_TAUX = /banque\s+centrale|\bbce\b|refinancement|l[ée]gal|\bfois\b|\bpoints?\b|major[ée]|euribor|\+/iu
+// Un taux rapporté à une autre période que l'année (« 1,5 % par mois », « 0,05 % par jour ») : le calcul compte un taux
+// ANNUEL (365 jours) ; le convertir serait deviner (au prorata ou composé ?), le lire tel quel le diviserait par douze ou
+// par 365. Le texte ne se lit donc pas, et l'écran le cite. « Le jour suivant » (l'exigibilité, L441-10) n'en est pas une.
+const AUTRE_PERIODE = /(?:\bpar|\/|\bchaque|\btou(?:s|tes)\s+les)\s*(?:mois|jours?|semaines?|quinzaines?|trimestres?|semestres?)\b|\bmensuel|\bjournali|\bquotidien|\bhebdomadaire|\btrimestriel|\bsemestriel/iu
 const RENVOI_A_LA_LOI = /(?:banque\s+centrale|\bbce\b|refinancement)/iu
 const DIX_POINTS = /\b(?:10|dix)\s+points?\b/iu
 
 /**
  * Le taux des pénalités que la facture a FIGÉ dans ses conditions de paiement (`penalites`, A7a), s'il se lit sans
- * deviner : un seul pourcentage, à deux décimales au plus, qu'aucun mot ne rapporte à un autre taux (« 12 % l'an »).
+ * deviner : un seul pourcentage, à deux décimales au plus, qu'aucun mot ne rapporte à un autre taux (« 12 % l'an ») ni à
+ * une autre période que l'année (« 1,5 % par mois » ne se lit pas).
  * Sinon, le taux de la loi s'applique, et le motif dit pourquoi : la facture n'a pas figé ses conditions (validée avant
  * A7), elle n'en porte aucun texte, son texte renvoie au taux de la loi (BCE + 10 points), ou il dit autre chose que
  * l'application ne lit pas — l'écran le cite alors, à vérifier.
@@ -228,7 +233,7 @@ export function tauxDeLaFacture(mentionsFigees: boolean, texte: string | null): 
   if (!mentionsFigees) return { origine: 'loi', motif: 'conditions_non_figees' }
   if (texte == null || texte.trim() === '') return { origine: 'loi', motif: 'aucun_texte' }
   const nombres = [...texte.matchAll(POURCENTAGE)].map((m) => m[1].replace(',', '.'))
-  if (nombres.length === 1 && !AUTRE_TAUX.test(texte) && /^\d{1,3}(?:\.\d{1,2})?$/.test(nombres[0])) {
+  if (nombres.length === 1 && !AUTRE_TAUX.test(texte) && !AUTRE_PERIODE.test(texte) && /^\d{1,3}(?:\.\d{1,2})?$/.test(nombres[0])) {
     const [entiers, decimales = ''] = nombres[0].split('.')
     const centiemes = Number(entiers) * 100 + Number(decimales.padEnd(2, '0'))
     if (centiemes > 0 && centiemes <= 10_000) return { origine: 'facture', centiemes }
@@ -250,7 +255,18 @@ export interface PeriodeDesPenalites {
 
 export type Penalites =
   | { etat: 'sans_objet'; raison: string }
-  | { etat: 'taux_manquant'; semestres: string[]; raison: string }
+  | {
+    // Un semestre sans taux de la BCE (an-penalites-bce#1) : l'indemnité, qui ne dépend d'aucun taux, et la part des semestres au
+    // taux connu se calculent ; la part sans taux se dit manquante, jamais comptée — aucun total ne se présente comme entier.
+    etat: 'taux_manquant'
+    semestres: string[]
+    raison: string
+    regime: RegimeDesPenalites
+    jours: number
+    indemniteCentimes: number
+    calculees: { periodes: PeriodeDesPenalites[]; penalitesCentimes: number }
+    sansTaux: { du: string; au: string; jours: number; semestre: string }[]
+  }
   | {
     etat: 'calculees'
     regime: RegimeDesPenalites
@@ -319,22 +335,31 @@ export function penalitesDeRetard(e: EntreeDesPenalites): Penalites {
   const manquants = taux.origine === 'facture'
     ? []
     : [...new Set(bornes.map((b) => b.semestre))].filter((s) => !Number.isSafeInteger(e.tauxBce[s]))
+  const majoration = regime === 'commerce' ? 1000 : 800
+  const enPeriode = (b: { du: number; au: number; semestre: string }): PeriodeDesPenalites => ({
+    du: enDate(b.du), au: enDate(b.au), jours: b.au - b.du + 1,
+    centiemes: taux.origine === 'facture' ? taux.centiemes : e.tauxBce[b.semestre] + majoration,
+  })
+  // Σ reste × taux × jours / (365 × 10 000), en entiers longs, arrondie une fois au centime, le demi vers le haut.
+  const somme = (periodes: readonly PeriodeDesPenalites[]) => {
+    const numerateur = periodes.reduce((s, p) => s + BigInt(e.resteCentimes) * BigInt(p.centiemes) * BigInt(p.jours), 0n)
+    const diviseur = 3_650_000n
+    return Number((2n * numerateur + diviseur) / (2n * diviseur))
+  }
   if (manquants.length > 0) {
+    const connues = bornes.filter((b) => !manquants.includes(b.semestre)).map(enPeriode)
     return {
       etat: 'taux_manquant', semestres: manquants,
       raison: `Le taux de la BCE ${manquants.map(enMotsDuSemestre).join(' et ')} n’est pas encore dans l’application : `
         + 'les pénalités ne se calculent pas sans lui.',
+      regime, jours: dernier - premier + 1, indemniteCentimes: INDEMNITE_FORFAITAIRE_CENTIMES,
+      calculees: { periodes: connues, penalitesCentimes: somme(connues) },
+      sansTaux: bornes.filter((b) => manquants.includes(b.semestre))
+        .map((b) => ({ du: enDate(b.du), au: enDate(b.au), jours: b.au - b.du + 1, semestre: b.semestre })),
     }
   }
-  const majoration = regime === 'commerce' ? 1000 : 800
-  const periodes = bornes.map((b): PeriodeDesPenalites => ({
-    du: enDate(b.du), au: enDate(b.au), jours: b.au - b.du + 1,
-    centiemes: taux.origine === 'facture' ? taux.centiemes : e.tauxBce[b.semestre] + majoration,
-  }))
-  // Σ reste × taux × jours / (365 × 10 000), en entiers longs, arrondie une fois au centime, le demi vers le haut.
-  const numerateur = periodes.reduce((s, p) => s + BigInt(e.resteCentimes) * BigInt(p.centiemes) * BigInt(p.jours), 0n)
-  const diviseur = 3_650_000n
-  const penalitesCentimes = Number((2n * numerateur + diviseur) / (2n * diviseur))
+  const periodes = bornes.map(enPeriode)
+  const penalitesCentimes = somme(periodes)
   return {
     etat: 'calculees', regime, taux, periodes, jours: dernier - premier + 1, penalitesCentimes,
     indemniteCentimes: INDEMNITE_FORFAITAIRE_CENTIMES,

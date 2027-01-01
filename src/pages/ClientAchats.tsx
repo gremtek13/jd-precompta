@@ -201,7 +201,7 @@ export default function ClientAchats() {
     } catch (e) {
       setReleve({ dossierId: id, faites: 0, bilan: {
         recues: 0, sansLisible: 0, dejaLa: 0, doublons: 0, auCabinet: 0, autreEntreprise: 0, enAttente: 0, rejetees: 0, ecartees: 0,
-        echecs: [], complete: false, motif: null,
+        echecs: [], definitifs: 0, complete: false, motif: null,
         interruption: `Ta plateforme n’a pas pu être relevée : ${estUneCoupureDuReseau(e) ? RELEVE_COUPEE : messageErreur(e, 'la relève s’est interrompue.')}`,
       } })
     } finally {

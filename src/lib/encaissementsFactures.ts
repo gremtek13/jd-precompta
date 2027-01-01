@@ -2350,6 +2350,26 @@ export function frontiereJugeeParLaBase(
   return facture.source_de_la_vente && vente.anneesValidees === ANNEES_ILLISIBLES
 }
 
+/**
+ * Ce que la fenêtre du CLIENT sans « Banque » dit sous « Retirer » quand l'encaissement, ou celui qu'annule la
+ * contre-passation retirée, cite un mouvement qu'elle ne lit pas (sql-encaissements#1) : `refusRetraitVente` ne le juge pas,
+ * et la base le relit au retrait. Le bouton reste offert — la base l'accepte d'un mouvement libre.
+ */
+export const MOUVEMENT_JUGE_PAR_LA_BASE = 'Le mouvement du relevé que cite cet encaissement ne se lit pas d’ici : s’il est classé, '
+  + 'ton cabinet en retire d’abord le classement, sans quoi la base refusera le retrait.'
+
+/** L'encaissement (ou celui qu'annule la contre-passation) cite-t-il un mouvement que la fenêtre n'a pas lu ? */
+export function mouvementJugeParLaBase(
+  encaissementId: string,
+  encaissements: readonly Pick<EncaissementPourContrePassation, 'id' | 'ligne_bancaire_id' | 'annule_id'>[],
+  mouvements: readonly Pick<MouvementClasse, 'id'>[],
+): boolean {
+  const e = encaissements.find((x) => x.id === encaissementId)
+  if (!e) return false
+  const ligne = e.ligne_bancaire_id ?? encaissements.find((x) => x.id === e.annule_id)?.ligne_bancaire_id ?? null
+  return ligne != null && !mouvements.some((m) => m.id === ligne)
+}
+
 /** Ce que la fenêtre du CABINET dit d'un encaissement que `rattachableApresLaFrontiere` désigne (étape VF7a). */
 export const RATTACHEMENT_APRES_LA_FRONTIERE = 'Daté d’un exercice validé, il se rattache encore au crédit qui le paie, '
   + 'depuis la fiche de ce crédit dans Banque : son écriture n’en change pas.'

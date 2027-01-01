@@ -59,8 +59,11 @@ export interface BilanDeLaReleve {
   rejetees: number
   ecartees: number
   /** Une phrase par facture qui n'a pas pu être reçue cette fois, sous sa date de réception et jamais son nom (B4RS-Q2) :
-   *  elle reviendra à la relève suivante. */
+   *  elle reviendra à la relève suivante, sauf les `definitifs`. */
   echecs: string[]
+  /** Parmi les échecs, ceux que la fonction dit DÉFINITIFS (trop lourde, pas un achat, pas du XML, introuvable) : ils
+   *  échoueront de même à chaque relève, et ne se promettent pas à la suivante (achats-client#1). */
+  definitifs: number
   /** Pourquoi la relève s'est arrêtée avant la fin (une liste refusée, la connexion changée, l'accès refusé). */
   interruption: string | null
   /** La plateforme a tout rendu : rien ne reste à lire. */
@@ -72,7 +75,7 @@ export interface BilanDeLaReleve {
 export const TOURS_PAR_RELEVE = 20
 
 const BILAN_VIDE = (): BilanDeLaReleve => ({
-  recues: 0, sansLisible: 0, dejaLa: 0, doublons: 0, auCabinet: 0, autreEntreprise: 0, enAttente: 0, rejetees: 0, ecartees: 0,
+  recues: 0, sansLisible: 0, dejaLa: 0, doublons: 0, auCabinet: 0, autreEntreprise: 0, enAttente: 0, rejetees: 0, ecartees: 0, definitifs: 0,
   echecs: [], interruption: null, complete: false, motif: null,
 })
 
@@ -147,7 +150,10 @@ export async function releverMaPlateforme(
         }
         if (r.drapeaux.raison === 'en_attente') bilan.enAttente++
         else if (r.drapeaux.raison === 'en_erreur') bilan.rejetees++
-        else bilan.echecs.push(`${factureDiteAuClient(flux)} : ${r.erreur}`)
+        else {
+          bilan.echecs.push(`${factureDiteAuClient(flux)} : ${r.erreur}`)
+          if (r.drapeaux.definitif) bilan.definitifs++
+        }
         continue
       }
       if (!reponseDeLaFacture(r.donnees, hote, flux)) {
@@ -200,7 +206,11 @@ export function phrasesDuBilan(b: BilanDeLaReleve): string[] {
   if (b.enAttente > 0) p.push(`${accord(b.enAttente, 'facture est', 'factures sont')} encore en traitement chez ta plateforme : elle${b.enAttente === 1 ? ' viendra' : 's viendront'} à une prochaine relève.`)
   if (b.rejetees > 0) p.push(`${accord(b.rejetees, 'facture a été rejetée', 'factures ont été rejetées')} par ta plateforme.`)
   if (b.ecartees > 0) p.push(`${accord(b.ecartees, 'facture rendue', 'factures rendues')} sous une forme illisible ou inconnue : ton cabinet les verra par sa propre réception.`)
-  if (b.echecs.length > 0) p.push(`${accord(b.echecs.length, 'facture n’a pas pu être reçue', 'factures n’ont pas pu être reçues')} cette fois ; elle${b.echecs.length === 1 ? ' reviendra' : 's reviendront'} à la relève suivante.`)
+  const passagers = b.echecs.length - b.definitifs
+  if (passagers > 0) p.push(`${accord(passagers, 'facture n’a pas pu être reçue', 'factures n’ont pas pu être reçues')} cette fois ; elle${passagers === 1 ? ' reviendra' : 's reviendront'} à la relève suivante.`)
+  if (b.definitifs > 0) {
+    p.push(`${accord(b.definitifs, 'facture ne se reçoit', 'factures ne se reçoivent')} pas par la relève : ton cabinet ${b.definitifs === 1 ? 'la' : 'les'} verra par sa propre réception.`)
+  }
   if (p.length === 0 && b.interruption === null) p.push('Ta plateforme n’a aucune facture d’achat à recevoir.')
   if (!b.complete && b.interruption === null && b.motif !== null) p.push(`La relève n’est pas allée au bout : ${b.motif}.`)
   return p

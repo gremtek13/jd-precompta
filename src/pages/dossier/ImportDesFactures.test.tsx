@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../test/ecrans'
 import type { EtatDeLImport, FichierLu, LectureDeLImport } from '../../lib/importDesFacturesVue'
@@ -35,7 +35,7 @@ import ImportDesFactures from './ImportDesFactures'
 
 const ETAT: EtatDeLImport = {
   dossierId: 'd1', modeComptable: 'tresorerie', bascule: true, basculeLe: '2026-11-05', repriseLe: '2026-11-01', siren: '123456782',
-  numeros: [], reprises: [], empreintes: [], lots: [],
+  numeros: [], validees: [], reprises: [], empreintes: [], lots: [],
 }
 const lue = (o: Partial<EtatDeLImport> = {}): LectureDeLImport => ({ etat: 'lue', lue: { ...ETAT, ...o } })
 const LOT = { id: 'l1', format: 'cii', importe_le: '2026-11-10T10:00:00Z', nombre_factures: 1, factures: [{ facture_id: 'f1', numero: 'FA-1', rang: 1, fichier_chemin: null }] }
@@ -107,10 +107,10 @@ describe('l’import', () => {
     fireEvent.change(screen.getByLabelText('Type du client'), { target: { value: 'assujetti' } })
     fireEvent.change(screen.getByLabelText('Transmission'), { target: { value: 'pdf' } })
     // La règle commune des nombres : une espace hors d'un groupe de milliers se refuse avant le clic.
-    fireEvent.change(screen.getByLabelText('Encaissé avant la reprise (€)'), { target: { value: '12 50' } })
+    fireEvent.change(screen.getByLabelText('Encaissé avant la reprise, net des remboursements (€)'), { target: { value: '12 50' } })
     expect(bouton.disabled).toBe(true)
     expect(screen.getByText('L’encaissé avant la reprise est un montant en euros, au centime, positif ou nul.')).toBeTruthy()
-    fireEvent.change(screen.getByLabelText('Encaissé avant la reprise (€)'), { target: { value: '0' } })
+    fireEvent.change(screen.getByLabelText('Encaissé avant la reprise, net des remboursements (€)'), { target: { value: '0' } })
     expect(bouton.disabled).toBe(false)
 
     let finir: (v: unknown) => void = () => {}
@@ -139,7 +139,7 @@ describe('l’import', () => {
     await deposer()
     fireEvent.change(screen.getByLabelText('Type du client'), { target: { value: 'assujetti' } })
     fireEvent.change(screen.getByLabelText('Transmission'), { target: { value: 'pdf' } })
-    fireEvent.change(screen.getByLabelText('Encaissé avant la reprise (€)'), { target: { value: '0' } })
+    fireEvent.change(screen.getByLabelText('Encaissé avant la reprise, net des remboursements (€)'), { target: { value: '0' } })
     appels.importer.mockResolvedValue({ ok: false, erreur: 'Refus fictif de la base.' })
     fireEvent.click(screen.getByRole('button', { name: 'Importer 1 document' }))
     expect((await screen.findByRole('alert')).textContent).toBe('Refus fictif de la base.')
@@ -159,6 +159,18 @@ describe('le retrait', () => {
     expect(appels.retirer).toHaveBeenCalledWith('d1', LOT, false, true)
     expect(screen.queryByRole('button', { name: 'Voir l’original' })).toBeNull()
     expect(window.confirm).toHaveBeenCalledWith(expect.stringMatching(/import du 10\/11\/2026 : ses 1 document \(FA-1\)/))
+  })
+  it('la colonne « Importé le » et la confirmation disent le jour de Paris, comme la base (factures-reprises#3)', async () => {
+    // 00:30 le 1er janvier à Paris : 23:30 le 31 décembre en UTC.
+    const minuit = { ...LOT, importe_le: '2026-12-31T23:30:00+00:00' }
+    appels.lire.mockResolvedValue(lue({ lots: [minuit] }))
+    monter()
+    const bouton = await screen.findByRole('button', { name: 'Retirer l’import' })
+    expect(screen.getByText('01/01/2027')).toBeTruthy()
+    expect(screen.queryByText('31/12/2026')).toBeNull()
+    appels.retirer.mockResolvedValue({ ok: true, message: 'Import retiré.' })
+    await act(async () => { fireEvent.click(bouton) })
+    expect(window.confirm).toHaveBeenCalledWith(expect.stringMatching(/^Retirer l’import du 01\/01\/2027 :/))
   })
 })
 
@@ -184,6 +196,22 @@ describe('les originaux d’un lot (drapeau des originaux levé)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Retirer l’import' }))
     await waitFor(() => expect(appels.retirer).toHaveBeenCalledWith('d1', AVEC, true, false))
     expect(window.confirm).toHaveBeenCalledWith(expect.stringMatching(/Son original reste dans le stockage : seul le chef du cabinet/))
+  })
+  it('la réponse du retrait perdue (sql-10#1) : le lot absent de la liste relue, l’avis dit l’original resté ; présent, rien de plus', async () => {
+    etat.originaux = true
+    const COUPE = 'La connexion à internet s’est coupée avant la réponse : le retrait est peut-être fait.'
+    appels.retirer.mockResolvedValue({ ok: false, coupe: true, erreur: COUPE, lotId: 'l1', deposes: 1 })
+    appels.lire.mockResolvedValueOnce(lue({ lots: [AVEC] })).mockResolvedValueOnce(lue({ lots: [] }))
+    monter()
+    fireEvent.click(await screen.findByRole('button', { name: 'Retirer l’import' }))
+    await screen.findByText(`${COUPE} Son original reste dans le stockage, sans ligne qui le désigne : il partira avec le dossier.`)
+    cleanup()
+    appels.lire.mockReset()
+    appels.lire.mockResolvedValue(lue({ lots: [AVEC] }))
+    monter()
+    fireEvent.click(await screen.findByRole('button', { name: 'Retirer l’import' }))
+    await screen.findByText(COUPE)
+    expect(screen.queryByText(/sans ligne qui le désigne/)).toBeNull()
   })
 })
 
@@ -264,7 +292,7 @@ describe('des formats mêlés, coupés en plusieurs imports (A8D2B-Q2)', () => {
       const article = await screen.findByRole('article', { name: `Fichier ${nom}` })
       fireEvent.change(within(article).getByLabelText('Type du client'), { target: { value: 'assujetti' } })
       fireEvent.change(within(article).getByLabelText('Transmission'), { target: { value: 'pdf' } })
-      fireEvent.change(within(article).getByLabelText('Encaissé avant la reprise (€)'), { target: { value: '0' } })
+      fireEvent.change(within(article).getByLabelText('Encaissé avant la reprise, net des remboursements (€)'), { target: { value: '0' } })
     }
   }
 

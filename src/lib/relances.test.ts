@@ -104,6 +104,17 @@ describe('le taux que la facture a figé, lu sans deviner', () => {
     ]) expect(tauxDeLaFacture(true, texte), texte).toEqual({ origine: 'loi', motif: 'texte_illisible' })
   })
 
+  it('un taux rapporté au mois, à la semaine ou au jour ne se lit pas comme un taux annuel', () => {
+    for (const texte of [
+      'Pénalités de retard : 1,5 % par mois de retard.', 'Pénalités : 0,05 % par jour de retard.', 'Intérêts de retard : 1 %/mois',
+      'Pénalités au taux mensuel de 1,5 %', 'Pénalités : 0,5 % par semaine', 'Pénalités de 1 % mensuellement',
+      'Pénalités : 0,05 % par jour calendaire', 'Pénalités journalières de 0,05 %', 'Pénalités : 3 % par trimestre',
+    ]) expect(tauxDeLaFacture(true, texte), texte).toEqual({ origine: 'loi', motif: 'texte_illisible' })
+    // « le jour suivant » n'est pas une périodicité : la mention légale de l'exigibilité laisse le taux se lire.
+    expect(tauxDeLaFacture(true, 'Pénalités de 12 % l’an, exigibles le jour suivant la date de règlement.'))
+      .toEqual({ origine: 'facture', centiemes: 1200 })
+  })
+
   it('sans texte, ou sans conditions figées, le taux de la loi', () => {
     expect(tauxDeLaFacture(true, null)).toEqual({ origine: 'loi', motif: 'aucun_texte' })
     expect(tauxDeLaFacture(true, '  ')).toEqual({ origine: 'loi', motif: 'aucun_texte' })
@@ -144,6 +155,17 @@ describe('les pénalités entre entreprises (C. com., L441-10)', () => {
     expect(p).toMatchObject({ etat: 'calculees', taux: { origine: 'facture' }, penalitesCentimes: 986, periodes: [{ jours: 30, centiemes: 1200 }] })
   })
 
+  it('« 1,5 % par mois » ne se compte pas comme 1,5 % l’an : 60 jours sur 1 000 € sous le taux de la loi, pas 2,47 €', () => {
+    const p = penalitesDeRetard(entree({
+      penalitesFigees: 'Pénalités de retard : 1,5 % par mois de retard.', dateEcheance: '2026-10-07', aujourdHui: '2026-12-06',
+    }))
+    // Lu comme annuel, 100 000 × 150 × 60 / 3 650 000 = 246,57… centimes ; sous la loi, 100 000 × 1240 × 60 / 3 650 000 = 2 038,35….
+    expect(p).toMatchObject({
+      etat: 'calculees', taux: { origine: 'loi', motif: 'texte_illisible' }, jours: 60, penalitesCentimes: 2038,
+      periodes: [{ du: '2026-10-08', au: '2026-12-06', jours: 60, centiemes: 1240 }],
+    })
+  })
+
   it('l’arrondi au centime, une fois, le demi vers le haut', () => {
     const un = (reste: number) => penalitesDeRetard(entree({ penalitesFigees: '10 %', resteCentimes: reste, aujourdHui: '2026-06-16' }))
     expect(un(1825)).toMatchObject({ penalitesCentimes: 1 })
@@ -157,6 +179,34 @@ describe('les pénalités entre entreprises (C. com., L441-10)', () => {
     // Le taux figé n'en a pas besoin ; une table donnée par l'appelant non plus.
     expect(penalitesDeRetard(entree({ penalitesFigees: '12 %', dateEcheance: '2026-12-20', aujourdHui: '2027-01-10' })).etat).toBe('calculees')
     expect(penalitesDeRetard(entree({ dateEcheance: '2026-12-20', aujourdHui: '2027-01-10', tauxBce: { ...TAUX_REFINANCEMENT_BCE, '2027-S1': 265 } })).etat).toBe('calculees')
+  })
+})
+
+// an-penalites-bce#1 (relecture du passage à 2027) : le taux du 1er semestre 2027 manque (BCE2027S1-Q1, au cabinet) ; l'indemnité,
+// qui ne dépend d'aucun taux, et la part des semestres au taux connu se montrent, la part sans taux se DIT manquante — jamais
+// un total partiel présenté comme entier.
+describe('un semestre sans taux : l’indemnité et la part calculable se montrent, le reste se dit manquant', () => {
+  it('au 15/01/2027, une facture échue le 15/12/2026 : 16 jours de 2026 à 12,40 % sur 1 000 €, 15 jours de 2027 sans taux', () => {
+    const p = penalitesDeRetard(entree({ penalitesFigees: null, dateEcheance: '2026-12-15', aujourdHui: '2027-01-15', resteCentimes: 100_000 }))
+    // 100 000 × 1240 × 16 / 3 650 000 = 543,56… centimes.
+    expect(p).toMatchObject({
+      etat: 'taux_manquant', semestres: ['2027-S1'], indemniteCentimes: 4000, jours: 31,
+      calculees: { periodes: [{ du: '2026-12-16', au: '2026-12-31', jours: 16, centiemes: 1240 }], penalitesCentimes: 544 },
+      sansTaux: [{ du: '2027-01-01', au: '2027-01-15', jours: 15, semestre: '2027-S1' }],
+    })
+  })
+
+  it('un organisme public dont le retard commence en 2027 : l’indemnité seule, aucune part calculée', () => {
+    const p = penalitesDeRetard(entree({ typeClient: 'organisme_public', dateEcheance: '2026-12-31', aujourdHui: '2027-01-15' }))
+    expect(p).toMatchObject({
+      etat: 'taux_manquant', semestres: ['2027-S1'], indemniteCentimes: 4000,
+      calculees: { periodes: [], penalitesCentimes: 0 }, sansTaux: [{ du: '2027-01-01', au: '2027-01-15', jours: 15 }],
+    })
+  })
+
+  it('l’état d’hier, un semestre au taux connu, ne change pas', () => {
+    expect(penalitesDeRetard(entree({ dateEcheance: '2026-12-15', aujourdHui: '2026-12-31' })))
+      .toMatchObject({ etat: 'calculees', penalitesCentimes: 544, indemniteCentimes: 4000, periodes: [{ jours: 16, centiemes: 1240 }] })
   })
 })
 
