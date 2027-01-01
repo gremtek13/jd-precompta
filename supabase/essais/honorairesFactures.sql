@@ -228,7 +228,9 @@ begin
   r := pg_temp.essayer(membre, format($q$select numero from enregistrer_facture(%L, %L, (select to_jsonb(f) from factures_emises f where f.id = %L),
          (select jsonb_agg(jsonb_build_object('designation', designation, 'quantite', quantite, 'prix_unitaire_ht', prix_unitaire_ht,
                  'taux_tva', taux_tva, 'unite', unite, 'nature', nature) order by ordre) from facture_lignes where facture_id = %L), true)$q$, k, f2, f2, f2));
-  perform pg_temp.noter(29, 'la facture de janvier se valide comme toute facture', 'OK:F2026-', r);
+  -- Le numéro prend l'année de sa date d'émission, le jour de Paris (jusqu'au 31/12/2026, « F2026- » écrit en dur l'était).
+  perform pg_temp.noter(29, 'la facture de janvier se valide comme toute facture',
+    'OK:F' || extract(year from (now() at time zone 'Europe/Paris'))::integer || '-', r);
   r := pg_temp.essayer(membre, pg_temp.facturer(k, jsonb_build_array(pg_temp.el(l1, 1, '2026-01-01', '2026-01-31'))));
   perform pg_temp.noter(30, 'validée, elle tient sa période', '23514:Cette période est déjà facturée', r);
   -- Les deux avoirs, datés du jour à Paris comme la facture qu'ils corrigent : une validation sans date se refuse depuis
