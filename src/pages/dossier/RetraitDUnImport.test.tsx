@@ -238,7 +238,7 @@ describe('RetraitDUnImport — « Relevés importés » et « Retirer cet import
     expect(confirmation).toHaveBeenCalledTimes(1)
     // La confirmation dit qu'elle part, et ses traces du journal de l'espace client (REMEDEPROP-Q2 (A), relecture adverse du
     // 01/01/2027, sql-retrait-import#1).
-    expect(confirmation.mock.calls[0][0]).toContain(phraseDesPropositionsEcarteesDeLImport(1).trimEnd())
+    expect(confirmation.mock.calls[0][0]).toContain(phraseDesPropositionsEcarteesDeLImport(1, 1).trimEnd())
     faux.citations = { justificatifs_proposes: [{ ligne_bancaire_id: 'a1', retire_le: null }] }
     await act(async () => { fireEvent.click(bouton) })
     expect(texte(screen.getByRole('status'))).toBe('L’import n’est pas retiré : Le relevé « x.csv » ne se retire pas : son mouvement du '

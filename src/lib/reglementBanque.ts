@@ -3,6 +3,7 @@ import { retenirLaVersionLue } from './versionLue'
 import { DEVISE_PIVOT, reglerSurMontantReel } from './devises'
 import { PART_QUI_GARDE_LE_TTC, alignerMontantsSurBanque, ecartAvecBanque, porteUnePartPersonnelle } from './alignementBanque'
 import { messageErreur } from './messageErreur'
+import { estUneCoupureDuReseau } from './coupureDuReseau'
 import type { LigneBancaire, Piece } from './types'
 
 // Règle définitivement une pièce sur le mouvement bancaire qui la paie.
@@ -51,8 +52,12 @@ export async function reglerPieceSurBanque(piece: Piece, paiements: readonly Pic
     ? reglerPieceEnDevise(piece, total)
     : reglerPieceEnEuros(piece, total)
   if (!regle) return { piece, nonAlignee: null }
-  // La garde `garder_part_personnelle` refuserait ce changement du TTC : rien ne part, et la raison se dit.
-  if (porteUnePartPersonnelle(piece)) return { piece, nonAlignee: PART_QUI_GARDE_LE_TTC }
+  // La garde `garder_part_personnelle` refuserait ce changement du TTC : rien ne part, et la raison se dit. Un règlement qui
+  // laisse le TTC au centime (en devise, un débit égal au provisoire) part, lui : la garde n'y refuse rien, et la pièce quitte
+  // son cours provisoire (jourc-7#1).
+  if (porteUnePartPersonnelle(piece) && enCentimes(regle.montant_ttc) !== enCentimes(piece.montant_ttc)) {
+    return { piece, nonAlignee: PART_QUI_GARDE_LE_TTC }
+  }
 
   // La pièce telle que lue (audit du 28/11/2026) : ses montants et son change, d'où le règlement se calcule. Corrigée depuis
   // un autre onglet, elle n'est pas réalignée sur des montants que personne ne regarde plus ; et la ligne rendue dit qu'elle
@@ -73,6 +78,10 @@ export async function reglerPieceSurBanque(piece: Piece, paiements: readonly Pic
   // Échoue sans faire échouer le rapprochement, qui lui est déjà écrit (remonter l'erreur déferait un rapprochement correct) :
   // la pièce garde ses montants. Un refus RENDU par la base se dit à l'appelant (sql-15#1) ; une pièce changée depuis sa lecture
   // (aucune ligne rendue) reste au journal, comme hier.
+  // UNE RÉPONSE PERDUE N'EST PAS UN REFUS (jourc-7#2, jourc-10#2, jourc-15#1) : la base a peut-être aligné la pièce, et « n'a pas
+  // suivi la banque » l'affirmerait. Elle se LÈVE : l'appelant dit ce qui est peut-être fait (`gesteDuCabinetCoupe`), et un lot
+  // s'arrête à la coupure, comme pour ses autres écritures.
+  if (error && estUneCoupureDuReseau(error)) throw error
   if (error) return { piece, nonAlignee: messageErreur(error, 'raison inconnue') }
   if (!reglee) {
     console.error('Règlement de la pièce sur le montant bancaire écarté : la pièce a changé depuis sa lecture, ou la base l’a écartée')
@@ -85,6 +94,10 @@ export async function reglerPieceSurBanque(piece: Piece, paiements: readonly Pic
       : { ...piece, montant_ht: regle.montant_ht, montant_tva: regle.montant_tva, montant_ttc: regle.montant_ttc },
     nonAlignee: null,
   }
+}
+
+function enCentimes(montant: number | null): number | null {
+  return montant == null ? null : Math.round(montant * 100)
 }
 
 // Le cas d'origine : un provisoire au taux BCE remplacé par le débit réel, sans seuil.

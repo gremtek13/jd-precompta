@@ -337,9 +337,11 @@ describe('alignementRetenuParLaPart', () => {
     expect(alignementRetenuParLaPart(base, { montant: -45.9 })).toBe(false)
     expect(alignementRetenuParLaPart(base, { montant: -20 })).toBe(false)
   })
-  it('en devise, dès qu’un montant d’origine est lu', () => {
+  it('en devise, dès qu’un montant d’origine est lu et que le débit change le TTC', () => {
     expect(alignementRetenuParLaPart({ ...base, devise: 'USD', montant_devise: 30, montant_ttc: 27.6 }, { montant: -28.15 })).toBe(true)
     expect(alignementRetenuParLaPart({ ...base, devise: 'USD', montant_devise: null, montant_ttc: 27.6 }, { montant: -28.15 })).toBe(false)
+    // jourc-7#1 : au centime sur le TTC, le débit ne change rien que la base garde.
+    expect(alignementRetenuParLaPart({ ...base, devise: 'USD', montant_devise: 30, montant_ttc: 27.6 }, { montant: -27.6 })).toBe(false)
   })
   it('sans part, jamais', () => {
     expect(alignementRetenuParLaPart({ ...base, part_personnelle_raison: null }, { montant: -45.93 })).toBe(false)

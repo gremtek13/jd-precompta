@@ -251,6 +251,8 @@ export interface RetraitDUnImport<C extends ControleDuRetrait = ControleDuRetrai
   /** Les pièces proposées par le client puis ÉCARTÉES sur ses mouvements (`justificatifsEcartes` des citations lues ; zéro avant) :
    *  elles ne retiennent rien et partent avec eux, et la confirmation le dit (relecture adverse du 01/01/2027, sql-retrait-import#1). */
   propositionsEcartees: number
+  /** Ceux de ses mouvements qui en portent au moins une : la confirmation s'accorde sur eux (jourc-18#1). */
+  mouvementsAuxPropositionsEcartees: number
 }
 
 /** Les autres relevés contrôlés du compte de l'import qui tiennent et ne tiendraient plus sans son contrôle (s'il en a un) ni ses
@@ -305,6 +307,7 @@ export function jugerLeRetrait<C extends ControleDuRetrait, M extends MouvementD
   const base = {
     compte_bancaire_id: imp.compte_bancaire_id, source_fichier: nom, controle, lot, mouvements, citationsLues: citations !== null,
     propositionsEcartees: mouvements.reduce((s, m) => s + (citations?.justificatifsEcartes?.get(m.id) ?? 0), 0),
+    mouvementsAuxPropositionsEcartees: mouvements.filter((m) => (citations?.justificatifsEcartes?.get(m.id) ?? 0) > 0).length,
     sommeCentimes: mouvements.reduce((s, m) => s + centimes(m.montant), 0),
     imports: new Set(mouvements.map((m) => m.created_at)).size,
     ignores: mouvements.filter((m) => m.statut === 'ignoree').length,
@@ -459,7 +462,8 @@ export function confirmationDuRetraitDeLImport(r: RetraitDUnImport, compte: stri
     : 'Le nom du fichier est alors libre : le même relevé pourra s’importer sous le bon compte.'
   // REMEDEPROP-Q2 (A), reprise : ses propositions écartées partent avec ses mouvements, et leurs traces du journal de l'espace client.
   const ecartees = r.propositionsEcartees === 0 ? ''
-    : `\n\n${(n === 1 ? phraseDesPropositionsEcartees : phraseDesPropositionsEcarteesDeLImport)(r.propositionsEcartees).trimEnd()}`
+    : `\n\n${(n === 1 ? phraseDesPropositionsEcartees(r.propositionsEcartees)
+      : phraseDesPropositionsEcarteesDeLImport(r.propositionsEcartees, r.mouvementsAuxPropositionsEcartees)).trimEnd()}`
   return `Retirer l’import « ${r.source_fichier ?? ''} » du compte « ${compte} » ?\n\n`
     + `${ce}${fois}${ignores}${ecartees}\n\n`
     + `${nomLibre} Le retrait ne se défait pas : un mouvement retiré ne revient qu’en réimportant le fichier.`

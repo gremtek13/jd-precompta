@@ -3,7 +3,7 @@ import * as module from './tresorerieClient'
 import {
   HORIZON_EN_JOURS, NON_COMPTE_ACHATS, NON_COMPTE_ACHATS_HORS_DE_L_ACCES, NON_COMPTE_PREVISIONNEL_DU_CABINET, NON_COMPTE_VENTES_FERMEES, TRESORERIE_A_90_JOURS_OFFERTE,
   composerTresorerie, departDesSoldes, dernierJourDeLHorizon, echeancesDeLEcheancier, finDeLHorizon, maTresorerieOuverte,
-  NON_COMPTE_PAS_ENCORE_ENREGISTRE, NON_COMPTE_PEUT_ETRE_PAYEE, NON_COMPTE_COTISATIONS_NON_ENREGISTREES, nonCompteEchueSansPrelevement, phraseDuCompteClos, reglementDeLaCotisation, soldesDeLaBanque, type CreancesDeLaTresorerie, type Depart,
+  NON_COMPTE_PAS_ENCORE_ENREGISTRE, NON_COMPTE_PEUT_ETRE_PAYEE, NON_COMPTE_COTISATIONS_NON_ENREGISTREES, nonCompteEchueSansPrelevement, nonCompteRemboursementEchu, phraseDuCompteClos, reglementDeLaCotisation, soldesDeLaBanque, type CreancesDeLaTresorerie, type Depart,
   type AchatsDeLaTresorerie, type DeclarationDePaiement, type EcheancesDeLaTresorerie, type MouvementDuReleve, type PartDeReglement,
   type PieceDAchatLue, reglementDeLAchat,
 } from './tresorerieClient'
@@ -525,6 +525,29 @@ describe('une échéance de cotisation déjà payée, un encaissement d’après
     ])
   })
 
+  // jourc-19#2 : le prélèvement peut être au relevé, importé sans être encore associé à l'échéance — la phrase ne dit pas qu'il
+  // n'y est pas. jourc-19#3 : une échéance négative est un remboursement attendu, dit comme tel, sa somme en positif.
+  it('une échéance échue : jamais « pas encore vue sur ton relevé » ; un remboursement se dit remboursement', () => {
+    const echue = (id: string, echeance: string, autre: Partial<ReturnType<typeof cotisation>> = {}) => ({ ...cotisation({ id }), echeance, ...autre })
+    const t = composerTresorerie({ achats: FERMES,
+      aujourdHui: AUJOURDHUI, depart: departLu(100000, '2026-10-31'), creances: { etat: 'fermees' },
+      echeances: { etat: 'lues', partiel: null, echeances: [],
+        cotisations: [echue('due', '2026-11-05'), echue('rembourse', '2026-11-08', { montant_appele: -300 })] },
+      // Le prélèvement de l'Urssaf du 5, importé, pas encore associé à l'échéance.
+      releve: releve([mouvement({ id: 'm1', cotisation_id: null, date: '2026-11-05', montant: -200 })]),
+    })
+    if (t.etat !== 'projetee') throw new Error(t.etat)
+    const due = t.nonComptes.find((n) => n.cle === 'echeance-echue-cotisation-due')!
+    expect(due.phrase).not.toMatch(/pas encore vue sur ton relevé/)
+    expect(due.phrase).toContain('aucun prélèvement de ton relevé ne lui est encore associé')
+    expect(t.nonComptes.find((n) => n.cle === 'echeance-echue-cotisation-rembourse')).toEqual({
+      cle: 'echeance-echue-cotisation-rembourse', centimes: 30000,
+      phrase: `Cotisations sociales : échéance (8 novembre 2026) : ${nonCompteRemboursementEchu(false)}`,
+    })
+    expect(nonCompteRemboursementEchu(false)).toMatch(/^remboursement attendu/)
+    expect(nonCompteRemboursementEchu(true)).toMatch(/peut-être déjà dans ton solde/)
+  })
+
   // MA-SIMULATION#2 (relecture adverse du 26/12/2026) : deux comptes dont les derniers relevés contrôlés ne s'arrêtent pas au
   // même jour. La projection part du plus ancien (le 31 octobre) ; le prélèvement du 5 novembre, l'encaissement du 5 et l'achat
   // payé le 13 sont peut-être sur le compte relevé au 10 novembre, donc DANS son solde : « ni dans ton solde » l'affirmait faux.
@@ -733,7 +756,7 @@ describe('les mots', () => {
     expect(textes.length).toBeGreaterThanOrEqual(12)
     textes.push(module.nonCompteEnRetard(1), module.nonCompteEnRetard(3), module.nonCompteSansEcheance(2), module.nonCompteApres(2),
       module.nonCompteDepuisLeReleve('2026-11-01'), module.phraseDuDecouvert('2026-12-01'), module.nonComptePrelevee('2026-11-02', false),
-      module.nonComptePrelevee('2026-11-02', true), module.nonCompteEchueSansPrelevement(false), module.nonCompteEchueSansPrelevement(true), module.nonCompteEncaisseDepuisLeReleve('2026-11-01', true),
+      module.nonComptePrelevee('2026-11-02', true), module.nonCompteEchueSansPrelevement(false), module.nonCompteEchueSansPrelevement(true), module.nonCompteRemboursementEchu(false), module.nonCompteRemboursementEchu(true), module.nonCompteEncaisseDepuisLeReleve('2026-11-01', true),
       module.nonCompteAchatsPayesDepuisLeReleve('2026-11-01', true), module.nonCompteEncaisseDepuisLeReleve('2026-11-01', false), module.nonCompteAchatsEnRetard(1), module.nonCompteAchatsEnRetard(3),
       module.nonCompteAchatsSansEcheance(1), module.nonCompteAchatsSansEcheance(2), module.nonCompteAchatsApres(1), module.nonCompteAchatsApres(2),
       module.nonCompteAchatsSansMontant(1), module.nonCompteAchatsSansMontant(2), module.nonCompteAvoirsDAchat(1), module.nonCompteAvoirsDAchat(2),

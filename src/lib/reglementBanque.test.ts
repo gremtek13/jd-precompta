@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { reglerPieceSurBanque } from './reglementBanque'
 import type { LigneBancaire, Piece } from './types'
@@ -177,6 +178,15 @@ describe('reglerPieceSurBanque — une pièce en euros', () => {
     expect(erreurs).not.toHaveBeenCalled()
   })
 
+  // jourc-7#2, jourc-10#2, jourc-15#1 : une réponse perdue n'est pas un refus — la base a peut-être aligné la pièce. Elle ne se
+  // dit pas « n'a pas suivi la banque » : elle se lève, pour que l'appelant dise « peut-être » et qu'un lot s'arrête.
+  it('une coupure, ou une passerelle en panne, se lève au lieu d’être dite « n’a pas suivi »', async () => {
+    faux.erreur = { code: '', message: 'TypeError: Failed to fetch' }
+    await expect(reglerPieceSurBanque(piece({ montant_ttc: 40.01, montant_ht: null, montant_tva: null }), [ligne(-40)])).rejects.toBe(faux.erreur)
+    faux.erreur = { code: '', message: '502 Bad Gateway' }
+    await expect(reglerPieceSurBanque(piece({ montant_ttc: 40.01, montant_ht: null, montant_tva: null }), [ligne(-40)])).rejects.toBe(faux.erreur)
+  })
+
   it('aligné, rien à dire', async () => {
     expect((await reglerPieceSurBanque(piece(), [ligne(-120.06)])).nonAlignee).toBeNull()
   })
@@ -196,10 +206,38 @@ describe('reglerPieceSurBanque — une pièce qui porte une part personnelle', (
     expect(rendue.nonAlignee).toMatch(/part personnelle, qui garde son TTC/)
   })
 
+  // jourc-7#1, jourc-10#1 : en devise, un règlement se calcule même quand le débit tombe au centime sur le TTC. La garde
+  // n'y refuse rien (le TTC ne change pas) : la mise à jour part, la pièce quitte son cours provisoire, rien n'est à dire.
+  it('en devise, un débit égal au TTC : la mise à jour part (le taux, la source), rien à dire', async () => {
+    const usd = piece({
+      devise: 'USD', montant_devise: 30, montant_ttc: 27.6, montant_ht: null, montant_tva: null, conversion_source: 'bce',
+      part_personnelle_raison: 'usage_mixte', part_personnelle_centimes: 1380,
+    })
+    const rendue = await reglerPieceSurBanque(usd, [ligne(-27.6)])
+    expect(faux.maj).toHaveLength(1)
+    expect(faux.maj[0]).toMatchObject({ montant_ttc: 27.6, conversion_source: 'banque' })
+    expect(rendue.nonAlignee).toBeNull()
+    expect(rendue.piece.conversion_source).toBe('banque')
+  })
+
   it('en euros, sous le seuil : aucune mise à jour, la raison rendue ; au centime, rien à dire', async () => {
     const note = piece({ montant_ht: null, montant_tva: null, montant_ttc: 45.9, part_personnelle_raison: 'usage_mixte', part_personnelle_centimes: 2295 })
     expect((await reglerPieceSurBanque(note, [ligne(-45.93)])).nonAlignee).toMatch(/part personnelle/)
     expect((await reglerPieceSurBanque(note, [ligne(-45.9)])).nonAlignee).toBeNull()
     expect(faux.maj).toHaveLength(0)
+  })
+})
+
+// jourc-23#1 : ce que l'écran dit d'une pièce qui n'a pas suivi la banque, les bancs de la répétition le disent aussi. Un appelant
+// qui ne prend que `.piece` jette `nonAlignee` en silence : la passe serait moins bavarde que l'écran qu'elle rejoue.
+describe('reglerPieceSurBanque — ses appelants lisent `nonAlignee`', () => {
+  const fichiers = ['../pages/dossier/BanqueTab.tsx', '../../outils/repetition/parcoursEnBase.mts', '../../outils/repetition/retraitsEnBase.mts']
+  it('aucun ne jette le résultat pour sa seule pièce, et chacun lit la raison', () => {
+    for (const f of fichiers) {
+      const texte = readFileSync(new URL(f, import.meta.url), 'utf8')
+      expect(texte, f).toMatch(/reglerPieceSurBanque\(/)
+      expect(texte, f).not.toMatch(/\(await reglerPieceSurBanque\([^\n]*\)\)\.piece/)
+      expect(texte, f).toMatch(/nonAlignee/)
+    }
   })
 })

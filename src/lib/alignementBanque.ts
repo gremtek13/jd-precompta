@@ -187,15 +187,18 @@ export function porteUnePartPersonnelle(piece: Pick<Piece, 'part_personnelle_rai
 }
 
 /**
- * Ce mouvement aurait-il aligné le TTC de la pièce, qu'une part personnelle garde ? En devise, un montant d'origine lu suffit
- * (le débit réel remplace le provisoire, sans seuil) ; en euros, l'écart sous le seuil. Le paiement seul, pour l'avis de la
- * fiche : le rapprochement juge, lui, sur le total payé.
+ * Ce mouvement aurait-il aligné le TTC de la pièce, qu'une part personnelle garde ? En devise, un montant d'origine lu et un
+ * débit qui n'est pas le TTC au centime (le débit réel remplace le provisoire, sans seuil) ; en euros, l'écart sous le seuil.
+ * Le paiement seul, pour l'avis de la fiche : le rapprochement juge, lui, sur le total payé.
  */
 export function alignementRetenuParLaPart(
   piece: Pick<Piece, 'part_personnelle_raison' | 'devise' | 'montant_devise' | 'montant_ttc'>, ligne: Pick<LigneBancaire, 'montant'>,
 ): boolean {
   if (!porteUnePartPersonnelle(piece) || !ligne.montant) return false
-  if (piece.devise && piece.devise !== DEVISE_PIVOT) return piece.montant_devise != null
+  // En devise, le débit remplace le provisoire ; au centime sur le TTC, il ne change rien que la base garde (jourc-7#1).
+  if (piece.devise && piece.devise !== DEVISE_PIVOT) {
+    return piece.montant_devise != null && Math.round(Math.abs(ligne.montant) * 100) !== Math.round(Math.abs(piece.montant_ttc ?? 0) * 100)
+  }
   return ecartAvecBanque(piece, ligne)?.alignable === true
 }
 

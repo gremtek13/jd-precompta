@@ -25,6 +25,7 @@ import {
   type JumeauALImport, type PartageAvecLesJumeaux,
 } from '../../lib/jumeauxALImport'
 import { extractPdfLignes } from '../../lib/pdfText'
+import { octetsDuFichierPdf } from '../../lib/octetsDuFichierPdf'
 import { parseLignesFromPdf, type FormatMontant, type LigneExtraite, type LignePdf } from '../../lib/relevePdf'
 import { ajouterJours, anneeDe, aujourdHuiAParis, formatDate, formatMoney, moisDe } from '../../lib/format'
 import { useJourDeParis } from '../../lib/jourDeParis'
@@ -1358,7 +1359,16 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
     }
     // Le règlement AVANT la contrepartie : celle-ci reprend les montants de la pièce, et les
     // écrirait donc avec la valeur provisoire si l'ordre était inversé (voir lib/reglementBanque.ts).
-    const reglee = ligne && pieceAvant ? await reglerSiLibre(pieceAvant, ligne.id, ligne.montant) : null
+    // Une réponse perdue pendant l'alignement (jourc-7#2) : le montant de la pièce a peut-être suivi la banque, et l'écriture de
+    // banque ne se compose pas sur des montants qu'on ne connaît plus ; la phrase le dit, l'écran se relit.
+    let reglee: ReglementDeLaPiece | null = null
+    try {
+      reglee = ligne && pieceAvant ? await reglerSiLibre(pieceAvant, ligne.id, ligne.montant) : null
+    } catch (err) {
+      window.alert(gesteDuCabinetCoupe(err, `le rapprochement est enregistré, et le montant de la pièce a peut-être suivi la banque ; ${ecritureDeBanque} n’est pas encore écrite — le contrôle des écritures (Écritures) la signale, « Régénérer » la remet en place`, 'le relevé')
+        ?? `Le rapprochement est enregistré, mais le montant de la pièce n'a pas pu suivre la banque : ${messageErreur(err, 'raison inconnue')}`)
+      return true
+    }
     const piece = reglee?.piece ?? pieceAvant
     // Le rapprochement est enregistré ; seule la contrepartie comptable a pu échouer. On le dit sans
     // annuler ce qui a réussi — la contrepartie se recréera au prochain passage, elle est idempotente.
@@ -4146,7 +4156,8 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
     setPdfExtracting(true)
     try {
       // L'empreinte du PDF lu (BANQUENEUF4-Q1 (A)), le drapeau levé seulement, de ses propres octets : pdf.js lit le Blob à part.
-      const empreinte = EMPREINTE_DU_RELEVE_PREVUE ? await empreinteDuFichierDuReleve(new Uint8Array(await blob.arrayBuffer())) : null
+      // Sous la garde de la lecture (jourc-24#1) : un fichier que le navigateur ne lit plus se dit en français.
+      const empreinte = EMPREINTE_DU_RELEVE_PREVUE ? await empreinteDuFichierDuReleve(new Uint8Array(await octetsDuFichierPdf(blob))) : null
       const lignes = await extractPdfLignes(blob)
       const extraites = parseLignesFromPdf(lignes, pdfFormat, 'tous')
       if (extraites.length === 0) {

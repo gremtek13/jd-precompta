@@ -510,10 +510,13 @@ export function phraseDesPropositionsEcartees(n: number): string {
 }
 
 /** La même phrase pour les mouvements d'un import que « Retirer cet import » retire (lib/retraitDUnImport.ts) : leurs propositions
- *  écartées partent avec eux, et leurs traces du journal de l'espace client aussi (REMEDEPROP-Q2 (A), reprise pour l'import). */
-export function phraseDesPropositionsEcarteesDeLImport(n: number): string {
-  return `Le client avait fait ${accorderLeGroupe(n, 'proposition[s] de pièce pour [un mouvement|des mouvements] de cet import, écartée[s] depuis : '
-    + '[elle partira|elles partiront] avec [lui|eux]')}.\n`
+ *  écartées partent avec eux, et leurs traces du journal de l'espace client aussi (REMEDEPROP-Q2 (A), reprise pour l'import).
+ *  `n` : les propositions ; `mouvements` : ceux de l'import qui en portent — « un mouvement … avec lui » s'accorde sur eux, deux
+ *  propositions sur un seul mouvement n'en faisant pas « des mouvements » (jourc-18#1). */
+export function phraseDesPropositionsEcarteesDeLImport(n: number, mouvements: number): string {
+  return `Le client avait fait ${accorderLeGroupe(n, 'proposition[s] de pièce')} pour `
+    + `${formeDuGroupe(mouvements, '[un mouvement|des mouvements]')} de cet import, `
+    + `${formeDuGroupe(n, 'écartée[s] depuis : [elle partira|elles partiront]')} avec ${formeDuGroupe(mouvements, '[lui|eux]')}.\n`
     + tracesDesPropositionsEcartees(n)
 }
 

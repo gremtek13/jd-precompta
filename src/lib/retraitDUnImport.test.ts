@@ -366,8 +366,13 @@ describe('ce que la carte et la confirmation disent', () => {
     expect(deux.refus).toBeNull()
     expect(deux.propositionsEcartees).toBe(2)
     const texte = espace(confirmationDuRetraitDeLImport(deux, 'Compte épargne'))
-    expect(texte).toContain(espace(phraseDesPropositionsEcarteesDeLImport(2).trimEnd()))
-    expect(texte).toContain('elles partiront avec eux')
+    expect(texte).toContain(espace(phraseDesPropositionsEcarteesDeLImport(2, 1).trimEnd()))
+    // jourc-18#1 : deux propositions sur UN seul mouvement de l'import — « un mouvement », « avec lui ».
+    expect(texte).toContain('2 propositions de pièce pour un mouvement de cet import, écartées depuis : elles partiront avec lui')
+    // Une proposition sur chacun des deux mouvements : « des mouvements », « avec eux ».
+    const surLesDeux = juge({ cites: { ...AUCUNE_CITATION, justificatifsEcartes: new Map([[A1.id, 1], [A2.id, 1]]) } })
+    expect(espace(confirmationDuRetraitDeLImport(surLesDeux, 'Compte épargne')))
+      .toContain('2 propositions de pièce pour des mouvements de cet import, écartées depuis : elles partiront avec eux')
     expect(texte).toContain('quitteront aussi le journal de l’espace client')
     // Un seul mouvement : la phrase du remède, à l'octet.
     const seul = jugeSans({ lignes: [A1], cites })

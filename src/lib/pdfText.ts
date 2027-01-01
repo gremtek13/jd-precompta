@@ -2,6 +2,7 @@ import * as pdfjsLib from 'pdfjs-dist'
 import pdfjsWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { DELAI_DE_LECTURE_D_UN_PDF_MS, sousLeDelai } from './delaiDeLecturePdf'
 import { estUnMorceauPerime } from './morceauPerime'
+import { octetsDuFichierPdf } from './octetsDuFichierPdf'
 import type { LignePdf } from './relevePdf'
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker
@@ -21,7 +22,7 @@ interface TextItem {
 // n'est reconnue. Seule passe telle quelle l'erreur d'un morceau périmé (l'ouvrier de pdf.js qui ne se charge plus après une
 // mise à jour, ou la connexion coupée) : `messageErreur` la dit par sa propre phrase.
 const REMEDE = 'Essayez l’export CSV ou OFX du relevé si la banque le propose.'
-export const FICHIER_PDF_NON_LU = 'Le fichier n’a pas pu être lu : choisissez-le de nouveau.'
+export { FICHIER_PDF_NON_LU } from './octetsDuFichierPdf'
 export const PDF_PROTEGE_PAR_UN_MOT_DE_PASSE = `Ce PDF est protégé par un mot de passe : il ne s’ouvre pas ici. ${REMEDE}`
 export const PDF_ABIME_OU_AUTRE_FICHIER = `Le fichier ne s’ouvre pas comme un PDF : il est peut-être abîmé, ou ce n’est pas un PDF. ${REMEDE}`
 export const PDF_QUI_NE_S_OUVRE_PAS = `Ce PDF ne s’ouvre pas : il est peut-être protégé par un mot de passe, ou abîmé. ${REMEDE}`
@@ -56,12 +57,7 @@ function refusDOuverture(erreur: unknown): unknown {
 // La lecture entière — l'ouverture et chaque page — se fait sous `DELAI_DE_LECTURE_D_UN_PDF_MS`, sur un ouvrier à elle (R1-pdfjs) :
 // le délai passé, l'ouvrier est arrêté et la lecture refusée (`PDF_DONT_LA_LECTURE_NE_FINIT_PAS`).
 export async function extractPdfLignes(file: Blob): Promise<LignePdf[]> {
-  let buffer: ArrayBuffer
-  try {
-    buffer = await file.arrayBuffer()
-  } catch {
-    throw new Error(FICHIER_PDF_NON_LU)
-  }
+  const buffer = await octetsDuFichierPdf(file)
   let ouvrier: InstanceType<typeof pdfjsLib.PDFWorker> | null = null
   let tache: ReturnType<typeof pdfjsLib.getDocument>
   try {

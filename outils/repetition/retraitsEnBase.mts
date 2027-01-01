@@ -218,7 +218,10 @@ export async function jouerLesRetraits(ctx: ContexteDesRetraits): Promise<void> 
         const p = lu3.pieces.find((x) => x.id === part.piece_id)!
         const autres = (ctx.moteurs(lu3).paiements.get(part.piece_id) ?? []).filter((x) => !('id' in x) || x.id !== l.id)
         brancherLaPoche(ctx.adresse, ctx.chef)
-        const reglee = rejetAccepte(p, autres, part.montant) ? p : (await reglerPieceSurBanque(p, [...autres, { montant: part.montant }])).piece
+        // Ce que l'écran dit d'une pièce qui n'a pas suivi la banque (sql-15#1) se dit ici en constat (jourc-23#1).
+        const r = rejetAccepte(p, autres, part.montant) ? { piece: p, nonAlignee: null } : await reglerPieceSurBanque(p, [...autres, { montant: part.montant }])
+        if (r.nonAlignee) ctx.constat(`12u. le règlement groupé refait : la pièce ne suit pas la banque (${r.nonAlignee})`)
+        const reglee = r.piece
         await synchroniserContrepartieBanque(dossier, reglee, { id: l.id, date: l.date, montant: part.montant, compte_bancaire_id: l.compte_bancaire_id }, ctx.modele, ctx.moteurs(lire()).banques)
       }
       const g = await ctx.generer('12u. « Générer » après le règlement groupé refait', reglees)

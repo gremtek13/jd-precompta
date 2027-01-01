@@ -1883,35 +1883,55 @@ describe('BanqueTab — Tout rapprocher règle la pièce sur la banque', () => {
 // n'essaie plus de l'aligner, la fiche le dit avant « Associer », et ce qui n'a pas suivi la banque se dit après — un refus
 // rendu par la base aussi, qui tombait dans un `console.error`, le rapprochement annoncé réussi.
 describe('BanqueTab — le montant d’une pièce qui n’a pas suivi la banque se dit', () => {
-  const pieceAvecSaPart = (): Piece => pieceDeTest({
-    devise: 'USD', montant_devise: 120, montant_ttc: 100, taux_change: 1.2, conversion_source: 'bce',
-    part_personnelle_raison: 'usage_mixte', part_personnelle_centimes: 5000,
+  // Un provisoire de 99,50 € face au débit de 100 € : le règlement changerait le TTC, que la garde garde.
+  const pieceAvecSaPart = (o: Partial<Piece> = {}): Piece => pieceDeTest({
+    devise: 'USD', montant_devise: 120, montant_ttc: 99.5, taux_change: 1.206, conversion_source: 'bce',
+    part_personnelle_raison: 'usage_mixte', part_personnelle_centimes: 5000, ...o,
   })
 
-  it('« Associer » : la fiche le dit avant, aucune mise à jour du montant, et l’alerte le dit après', async () => {
+  // jourc-7#1 : le débit tombe au centime sur le provisoire ; la garde ne refuse rien, la pièce quitte son cours provisoire.
+  it('« Associer » une pièce en devise dont le TTC ne change pas : la mise à jour part, rien à dire', async () => {
+    reinitialiser()
+    faux.majImmediate = true
+    faux.pieces = [pieceAvecSaPart({ montant_ttc: 100, taux_change: 1.2 })]
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    rendre()
+    await ouvrir('PRLV SEPA FOURNISSEUR')
+    expect(within(volet()).queryByText(/Cette pièce porte une part personnelle : son montant ne suivra pas/)).toBeNull()
+    await act(async () => { within(volet()).getByRole('button', { name: 'Associer cette pièce' }).click() })
+    await waitFor(() => expect(faux.updatesPieces.filter((u) => 'montant_ttc' in u)).toEqual([expect.objectContaining({ montant_ttc: 100, taux_change: 1.2, conversion_source: 'banque' })]))
+    expect(alerte).not.toHaveBeenCalledWith(expect.stringContaining('n’a pas suivi la banque'))
+    alerte.mockRestore()
+  })
+
+  // Un provisoire qui n'est pas le débit n'est pas proposé : la pièce se choisit à la main, et la fiche dit l'avis sous le choix.
+  it('« Associer » une pièce choisie : la fiche le dit avant, aucune mise à jour du montant, et l’alerte le dit après', async () => {
     reinitialiser()
     faux.majImmediate = true
     faux.pieces = [pieceAvecSaPart()]
     const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
     rendre()
     await ouvrir('PRLV SEPA FOURNISSEUR')
+    await act(async () => { fireEvent.change(within(volet()).getByLabelText('Pièce'), { target: { value: 'piece-1' } }) })
     expect(within(volet()).getByText(/Cette pièce porte une part personnelle : son montant ne suivra pas celui de la banque/)).toBeTruthy()
-    await act(async () => { within(volet()).getByRole('button', { name: 'Associer cette pièce' }).click() })
+    await act(async () => { within(volet()).getByRole('button', { name: 'Associer' }).click() })
     await waitFor(() => expect(alerte).toHaveBeenCalledWith(expect.stringContaining('Le montant de la pièce n’a pas suivi la banque (la pièce porte une part personnelle')))
     expect(faux.updatesPieces.filter((u) => 'montant_ttc' in u)).toEqual([])
     alerte.mockRestore()
   })
 
-  it('« Tout rapprocher » : aucune mise à jour du montant, la pièce nommée', async () => {
+  // Le lot ne prend qu'une pièce dont le provisoire tombe sur le débit : la part n'y retient rien (jourc-7#1), et un refus
+  // rendu par la base s'y dit, la pièce nommée.
+  it('« Tout rapprocher » : la pièce à sa part part alignée ; un refus rendu se dit, la pièce nommée', async () => {
     reinitialiser()
     faux.majImmediate = true
-    faux.pieces = [pieceAvecSaPart()]
+    faux.pieces = [pieceAvecSaPart({ montant_ttc: 100, taux_change: 1.2 })]
+    faux.erreurMajPiece = { code: '23514', message: 'Cette pièce porte une part personnelle : retirez-la avant de changer son montant, son type ou la date d\'un repas, puis posez-la de nouveau.' }
     const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
     rendre()
     const bouton = await screen.findByRole('button', { name: /Tout rapprocher automatiquement \(1\)/ })
     await act(async () => { bouton.click() })
-    await waitFor(() => expect(alerte).toHaveBeenCalledWith(expect.stringMatching(/n’a pas suivi la banque \(Fournisseur : la pièce porte une part personnelle/)))
-    expect(faux.updatesPieces.filter((u) => 'montant_ttc' in u)).toEqual([])
+    await waitFor(() => expect(alerte).toHaveBeenCalledWith(expect.stringMatching(/n’a pas suivi la banque \(Fournisseur : Cette pièce porte une part personnelle/)))
     alerte.mockRestore()
   })
 
@@ -1928,6 +1948,45 @@ describe('BanqueTab — le montant d’une pièce qui n’a pas suivi la banque 
     await waitFor(() => expect(alerte).toHaveBeenCalledWith(expect.stringContaining('Le montant de la pièce n’a pas suivi la banque (Cette pièce porte une part personnelle')))
     alerte.mockRestore()
     erreurs.mockRestore()
+  })
+
+  // jourc-7#2, jourc-10#2, jourc-15#1 : la réponse perdue pendant l'alignement ne se dit pas « n'a pas suivi la banque » — la base
+  // a peut-être aligné la pièce ; la phrase dit « peut-être », et l'écriture de banque ne se compose pas sur des montants inconnus.
+  it('« Associer » sous une coupure de l’alignement : « peut-être », jamais « n’a pas suivi »', async () => {
+    reinitialiser()
+    faux.majImmediate = true
+    faux.pieces = [pieceDeTest({ devise: 'USD', montant_devise: 120, montant_ttc: 100, taux_change: 1.2, conversion_source: 'bce' })]
+    faux.erreurMajPiece = { code: '', message: 'TypeError: Failed to fetch' }
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    rendre()
+    await ouvrir('PRLV SEPA FOURNISSEUR')
+    await act(async () => { within(volet()).getByRole('button', { name: 'Associer cette pièce' }).click() })
+    await waitFor(() => expect(alerte).toHaveBeenCalledWith(expect.stringContaining('le montant de la pièce a peut-être suivi la banque')))
+    expect(alerte).not.toHaveBeenCalledWith(expect.stringContaining('n’a pas suivi la banque'))
+    alerte.mockRestore()
+  })
+})
+
+// jourc-24#1 : la première lecture du PDF choisi est celle de son empreinte (le drapeau levé). Un fichier que le navigateur ne lit
+// plus (iCloud, une clé retirée) se disait par le message anglais du navigateur, la phrase de lib/pdfText jamais atteinte.
+describe('BanqueTab — un PDF que le navigateur ne lit plus', () => {
+  it('se dit « Le fichier n’a pas pu être lu », jamais en anglais', async () => {
+    reinitialiser()
+    drapeauDeLEmpreinte.leve = true
+    try {
+      rendre()
+      await act(async () => { (await screen.findByRole('button', { name: 'PDF' })).click() })
+      const fichier = new File(['%PDF'], 'releve.pdf', { type: 'application/pdf' })
+      Object.defineProperty(fichier, 'arrayBuffer', {
+        value: () => Promise.reject(new DOMException('The requested file could not be read, typically due to permission problems.', 'NotReadableError')),
+      })
+      const champ = document.querySelector('input[type=file][accept=".pdf,application/pdf"]') as HTMLInputElement
+      await act(async () => { fireEvent.change(champ, { target: { files: [fichier] } }) })
+      expect(await screen.findByText('Le fichier n’a pas pu être lu : choisissez-le de nouveau.')).toBeTruthy()
+      expect(screen.queryByText(/requested file could not be read/)).toBeNull()
+    } finally {
+      drapeauDeLEmpreinte.leve = false
+    }
   })
 })
 

@@ -516,15 +516,18 @@ export function composerTresorerie(entree: {
       if (reglement.etat !== 'apres_le_solde' && cotisationSansMontantAPayer(c)) continue
       const entete = `${libelleDeLaCotisation(c)} (${dateEnLettres({ date: c.echeance, auMois: false })})`
       const montant = montantDeLaCotisation(c)
+      const lu = montant && Number.isFinite(montant.valeur) ? montant.valeur : null
+      // Négative, l'échéance est un remboursement attendu (MONECH-Q1) : dit comme tel, sa somme en positif (jourc-19#3).
+      const remboursement = lu !== null && lu < 0
       nonComptes.push({
         cle: `echeance-echue-cotisation-${c.id}`,
         phrase: reglement.etat === 'apres_le_solde'
           ? `${entete} : ${nonComptePrelevee(reglement.le, depart.datesDifferentes)}`
           : reglement.etat === 'peut_etre_payee'
             ? `${entete} : ${NON_COMPTE_PEUT_ETRE_PAYEE}`
-            : `${entete} : ${nonCompteEchueSansPrelevement(depart.datesDifferentes)}`,
+            : `${entete} : ${(remboursement ? nonCompteRemboursementEchu : nonCompteEchueSansPrelevement)(depart.datesDifferentes)}`,
         centimes: reglement.etat === 'a_payer'
-          ? (montant && Number.isFinite(montant.valeur) ? Math.round(montant.valeur * 100) : null)
+          ? (lu === null ? null : Math.abs(Math.round(lu * 100)))
           : reglement.centimes,
       })
     }
@@ -625,9 +628,14 @@ const PEUT_ETRE_DANS_LE_SOLDE = 'peut-être déjà dans ton solde (un de tes com
 export function nonComptePrelevee(le: string, datesDifferentes: boolean): string {
   return `déjà prélevée le ${enLettres(le)}, après ton dernier relevé contrôlé : ${datesDifferentes ? `${PEUT_ETRE_DANS_LE_SOLDE}, pas comptée ici` : 'ni dans ton solde, ni comptée ici'}.`
 }
-/** Une échéance de cotisation échue après le dernier relevé contrôlé, qu'aucun mouvement du relevé ne paie encore. */
+/** Une échéance de cotisation échue après le dernier relevé contrôlé, qu'aucun mouvement du relevé ne paie encore. Le prélèvement
+ *  peut y être, importé sans être encore associé à l'échéance : la phrase ne dit que l'association qui manque (jourc-19#2). */
 export function nonCompteEchueSansPrelevement(datesDifferentes: boolean): string {
-  return `échue après ton dernier relevé contrôlé, pas encore vue sur ton relevé : ${datesDifferentes ? `${PEUT_ETRE_DANS_LE_SOLDE}, pas comptée ici` : 'ni dans ton solde, ni comptée ici'}. Ton cabinet te dira si elle est payée.`
+  return `échue après ton dernier relevé contrôlé, aucun prélèvement de ton relevé ne lui est encore associé : ${datesDifferentes ? `${PEUT_ETRE_DANS_LE_SOLDE}, pas comptée ici` : 'ni dans ton solde, ni comptée ici'}. Ton cabinet te dira si elle est payée.`
+}
+/** La même, pour une échéance négative — un remboursement attendu de la caisse, jamais une somme à payer (jourc-19#3). */
+export function nonCompteRemboursementEchu(datesDifferentes: boolean): string {
+  return `remboursement attendu, échu après ton dernier relevé contrôlé, aucun mouvement de ton relevé ne lui est encore associé : ${datesDifferentes ? `${PEUT_ETRE_DANS_LE_SOLDE}, pas compté ici` : 'ni dans ton solde, ni compté ici'}. Ton cabinet te dira s’il est reçu.`
 }
 export const NON_COMPTE_ENCAISSE_PAS_ENCORE_AU_RELEVE = 'Chèques encaissés sur tes factures, pas encore au relevé : aucun '
   + 'mouvement de ton relevé ne les porte encore. Ni dans ton solde, ni comptés ici.'
