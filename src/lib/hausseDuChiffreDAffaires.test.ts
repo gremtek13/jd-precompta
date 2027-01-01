@@ -8,7 +8,7 @@ import {
   chiffreDAffairesDesSources, confirmationDeLaMarque, deDevant, dernierTrimestreClos, franchissement, HAUSSE_DU_CHIFFRE_D_AFFAIRES_PREVUE,
   auteursDesMarques, jugerLaHausse, libelleDuTrimestre, marquesDansLOrdre, moisDeLaPeriode, moisEnMots, phraseDeLaMarque, phraseDesSeuils,
   phraseDesSeuilsDuDossier, phraseDuReglage, phraseDuTableauDeBord, pourcentDesDixiemes, REFUS_DE_LA_BASE, refusDuSeuil,
-  seuilDeLaSaisie, seuilsDeLaLigne, SEUILS_HORS_BORNES, SEUILS_VIDES, TITRE_DE_L_ALERTE, TITRE_DE_L_ALERTE_DANS_LES_DEUX_SENS,
+  seuilDeLaSaisie, seuilsDeLaLigne, SEUILS_HORS_BORNES, SOURCE_DU_CHIFFRE, SEUILS_VIDES, TITRE_DE_L_ALERTE, TITRE_DE_L_ALERTE_DANS_LES_DEUX_SENS,
   TITRE_DE_L_ALERTE_DE_BAISSE, comptesCouverts, moisRecusDuReleve, type CompteCouvert, type EntreesDeLaHausse, type HausseDuChiffreDAffaires, type HausseVue, type MouvementDuReleve,
   type SeuilDuDossier, type SourcesDuChiffreDAffaires,
 } from './hausseDuChiffreDAffaires'
@@ -569,6 +569,20 @@ function sources(o: Partial<SourcesDuChiffreDAffaires> = {}): SourcesDuChiffreDA
     ...o,
   }
 }
+
+// alerte-ca#2 (relecture du 01/01/2027) : la phrase « d'où vient le chiffre » nomme chaque source que le chiffre compte — les
+// écritures libres de l'expert-comptable comprises, que `chiffreDAffairesDesSources` passe au moteur de l'estimation.
+describe('la phrase des sources du chiffre', () => {
+  it('nomme chaque source que chiffreDAffairesDesSources compte, écritures libres comprises', () => {
+    const texte = readFileSync(new URL('./hausseDuChiffreDAffaires.ts', import.meta.url), 'utf8')
+    const corps = texte.slice(texte.indexOf('export function chiffreDAffairesDesSources'), texte.indexOf('// ── Les mots'))
+    expect(corps).toContain('s.ecrituresLibres')
+    for (const source of ['pièces de vente', 'recettes du relevé', 'ventes facturées', 'espèces de la caisse',
+      'écritures libres de l’expert-comptable']) {
+      expect(SOURCE_DU_CHIFFRE).toContain(source)
+    }
+  })
+})
 
 describe('le chiffre d’une période, celui de l’estimation (CA-Q5)', () => {
   it('le même que les repères annuels de l’onglet Estimation, en centimes ; le relevé rapproché seul date les pièces', () => {
