@@ -59,6 +59,7 @@ declare
     || '{"compte":"370000","sens":"debit","centimes":1234500,"libelle":"Stock final au 31/12/2026 (370000)"},'
     || '{"compte":"603700","sens":"credit","centimes":1234500,"libelle":"Stock final au 31/12/2026 (370000)"}]';
   saisie text := '{"exercice":2026,"compte_stock":"370000","montant_centimes":1234500,"methode":"cmup","objet":"Inventaire physique du 31/12","piece_citee_id":null}';
+  a_venir integer;
   def text;
 begin
   select p.id::text into autre_piece from pieces p where p.dossier_id <> dossier::uuid order by p.id limit 1;
@@ -125,9 +126,13 @@ begin
   o := pg_temp.essayer(chef, format(appel, dossier, replace(saisie, '370000', '390000'), '[]', 'null'));
   insert into essai_stocks values ('E8. un compte hors de la liste (39, la dépréciation)', '22023', o,
     o = '22023 Un stock de clôture se tient sur un compte de stock à six chiffres, sous 31, 32, 33, 34, 35 ou 37.');
-  o := pg_temp.essayer(chef, format(appel, dossier, replace(saisie, '2026', '2027'), '[]', 'null'));
+  -- L'exercice à venir se tire du jour de Paris, comme la fonction le juge : l'année qui suit celle d'aujourd'hui (jusqu'au
+  -- 31/12/2026, « 2027 » écrit en dur l'était ; depuis le 01/01/2027, il ne l'est plus, et le cas tombait sur le refus des
+  -- écritures proposées, 23514).
+  a_venir := extract(year from (now() at time zone 'Europe/Paris'))::integer + 1;
+  o := pg_temp.essayer(chef, format(appel, dossier, replace(saisie, '"exercice":2026', '"exercice":' || a_venir), '[]', 'null'));
   insert into essai_stocks values ('E9. un exercice à venir', '22023', o,
-    o = '22023 L''exercice 2027 n''est pas commencé : son stock de clôture ne se saisit pas encore.');
+    o = '22023 L''exercice ' || a_venir || ' n''est pas commencé : son stock de clôture ne se saisit pas encore.');
   o := pg_temp.essayer(chef, format(appel, dossier, replace(replace(saisie, '370000', '310000'), '1234500', '0'),
     '[{"compte":"310000","sens":"debit","centimes":100,"libelle":"x"},{"compte":"603100","sens":"credit","centimes":100,"libelle":"x"}]', 'null'));
   insert into essai_stocks values ('E10. un stock qui s''ouvre au crédit', '23514', o,
