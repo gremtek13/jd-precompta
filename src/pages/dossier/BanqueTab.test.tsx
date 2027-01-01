@@ -7994,6 +7994,18 @@ describe('Relecture — import d’un relevé CSV', () => {
     await act(async () => { screen.getByRole('button', { name: /Importer 2 lignes/ }).click() })
     expect(insere().map((l) => [l.libelle, l.montant])).toEqual([['CB PHARMACIE', -12.5], ['VIR CPAM', 1234.56]])
   })
+  // nl-19#1 (relecture adverse du 01/01/2027) : la date de valeur imprimée juste avant le montant ne s'y colle plus. L'aperçu
+  // montre 250 et l'import écrit 250, par la même lecture ; avant, « 05/03/25 250,00 » se lisait 25 250,00 €, dans l'aperçu
+  // comme à l'import.
+  it('le chemin PDF ne colle pas au montant la date de valeur imprimée juste avant lui, dans l’aperçu comme à l’import', async () => {
+    reinitialiser()
+    faux.lignes = []
+    rendre()
+    await deposerPdf([{ texte: '05/03/2025 CB PHARMACIE 04/03 -12,50', xFin: 0 }, { texte: '07/03/2025 VIR CPAM 05/03/25 250,00', xFin: 0 }], 2)
+    expect((screen.getByRole('textbox', { name: 'Ligne 2 : montant' }) as HTMLInputElement).value).toBe('250')
+    await act(async () => { screen.getByRole('button', { name: /Importer 2 lignes/ }).click() })
+    expect(insere().map((l) => [l.libelle, l.montant])).toEqual([['CB PHARMACIE 04/03', -12.5], ['VIR CPAM 05/03/25', 250]])
+  })
   it('le chemin PDF retient l’import sur un montant qui se lit de deux façons (« 1,234.56 »), et le dit', async () => {
     reinitialiser()
     faux.lignes = []

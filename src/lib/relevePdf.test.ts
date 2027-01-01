@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { operationsDuPdf } from './importReleve'
 import { parseLignesFromPdf, seuilDeuxColonnes, soldesDuPdf } from './relevePdf'
 import type { LignePdf } from './relevePdf'
+import { controlerSolde } from './soldeReleve'
 
 // Un relevé PDF converti en lignes : une opération par ligne, date en tête, montant en queue.
 // `xFin` (abscisse du montant) ne sert qu'au format à deux colonnes — sans lui, toutes les lignes
@@ -57,6 +59,110 @@ describe('parseLignesFromPdf — lecture du montant', () => {
 
   it('ignore une ligne sans montant en fin plutôt que d’en inventer un', () => {
     expect(operations(releve('05/01/2026 LIBELLE QUI DEBORDE SUR LA LIGNE SUIVANTE'))).toEqual([])
+  })
+})
+
+// LA FIN DU LIBELLÉ COLLÉE AU MONTANT (nl-19#1, relecture adverse du 01/01/2027). Le recollage des fragments ramène les blancs
+// à un seul espace : la fin du libellé touche le montant. Un nombre d'un à trois chiffres qui suivait « / » ou « - » — la fin
+// d'une date d'achat ou de valeur, d'une référence — se prenait pour les milliers d'un montant de trois chiffres, l'espace pour
+// leur séparateur : « 27/12/25 123,45 » se lisait 25 123,45 €, « 03/01 123,45 » 1 123,45 €, « REF-12 123,45 » −12 123,45 €.
+// La date en points était déjà lue juste (le point refusé avant un montant) ; la barre oblique et le tiret, non.
+describe('parseLignesFromPdf — la fin du libellé ne se colle pas au montant (nl-19#1)', () => {
+  const une = (texte: string) => operations(releve(texte))
+
+  it('la date d’achat d’une carte, en « JJ/MM/AA » ou en « JJ/MM », rappelée en fin de libellé', () => {
+    expect(une('05/01/26 CB LECLERC 27/12/25 123,45'))
+      .toEqual([{ date: '2026-01-05', libelle: 'CB LECLERC 27/12/25', montant: 123.45 }])
+    expect(une('05/01/26 CB LECLERC 03/01 123,45'))
+      .toEqual([{ date: '2026-01-05', libelle: 'CB LECLERC 03/01', montant: 123.45 }])
+  })
+
+  it('la date de valeur imprimée juste avant le montant, en barre oblique, en tiret ou en point', () => {
+    // La mise en page « Date | Libellé | Valeur | Débit | Crédit » : la colonne de la valeur touche celle des montants.
+    const texte = releve(
+      'Relevé de votre compte au 31/01/26',
+      '05/01 PRLV SEPA URSSAF 05/01 123,45',
+      '06/01 PRLV SEPA CARPIMKO 06/01/26 456,78',
+      '07/01 PRLV SEPA ORANGE 07-01 789,01',
+      '08/01 PRLV SEPA EDF 08-01-26 234,56',
+      '09/01 PRLV SEPA SFR 09.01 345,67',
+    )
+    expect(operations(texte).map((l) => [l.date, l.libelle, l.montant])).toEqual([
+      ['2026-01-05', 'PRLV SEPA URSSAF 05/01', 123.45],
+      ['2026-01-06', 'PRLV SEPA CARPIMKO 06/01/26', 456.78],
+      ['2026-01-07', 'PRLV SEPA ORANGE 07-01', 789.01],
+      ['2026-01-08', 'PRLV SEPA EDF 08-01-26', 234.56],
+      ['2026-01-09', 'PRLV SEPA SFR 09.01', 345.67],
+    ])
+  })
+
+  it('une référence écrite avec un tiret ne donne au montant ni ses milliers ni son signe', () => {
+    expect(une('05/01/26 VIR REF-12 123,45'))
+      .toEqual([{ date: '2026-01-05', libelle: 'VIR REF-12', montant: 123.45 }])
+  })
+
+  it('le signe rejeté en fin se lit sur le seul montant', () => {
+    expect(une('05/01/26 CB LECLERC 03/01 123,45-')[0].montant).toBe(-123.45)
+  })
+
+  it('un solde daté en « JJ/MM/AA » garde son montant, et le contrôle du relevé avec lui', () => {
+    expect(soldesDuPdf(releve('SOLDE AU 31/12/25 954,80', '05/01/26 VIR CPAM 123,45', 'SOLDE AU 31/01/26 1 078,25')))
+      .toEqual([{ date: '2025-12-31', montant: 954.8 }, { date: '2026-01-31', montant: 1078.25 }])
+  })
+
+  it('en Débit / Crédit aussi, où chaque montant s’imprime sans signe', () => {
+    const lignes: LignePdf[] = [
+      { texte: '05/01/26 PRLV URSSAF 05/01/26 517,00', xFin: 400 },
+      { texte: '08/01/26 VIR CPAM 08/01/26 250,00', xFin: 500 },
+    ]
+    expect(parseLignesFromPdf(lignes, 'debit_credit').map((l) => l.montant)).toEqual([-517, 250])
+  })
+
+  it('ce qui se lisait juste le reste : l’année sur quatre chiffres, un chèque, un code postal, des milliers voulus, un signe détaché', () => {
+    expect([
+      '05/01/2026 CB LECLERC 27/12/2025 123,45',
+      '05/01/26 CHEQUE 1234567 123,45',
+      '05/01/26 CB PHARMACIE 75001 123,45',
+      '05/01/26 VIR CPAM 03/01 1 234,56',
+      '05/01/26 CB LECLERC 03/01 -123,45',
+      '05/01/26 VIREMENT 1 234,56',
+    ].map((t) => une(t)[0].montant)).toEqual([123.45, 123.45, 123.45, 1234.56, -123.45, 1234.56])
+  })
+
+  // LE SIGNE MOINS TYPOGRAPHIQUE (relu avec nl-19#1) : `parseMontantBancaire` lit « − » (U+2212) comme un moins, mais
+  // l'expression qui repère le montant ne le connaissait pas — « −123,45 » se lisait +123,45, le débit pris pour un crédit, et
+  // « 45,20− » ne se lisait pas du tout, la ligne écartée sans rien dire.
+  it('le signe moins typographique, devant ou derrière le montant, est un moins', () => {
+    expect(une('05/01/26 PRLV URSSAF \u2212123,45')[0].montant).toBe(-123.45)
+    expect(une('05/01/26 CB LECLERC 03/01 \u2212123,45')[0].montant).toBe(-123.45)
+    expect(une('05/01/26 FRAIS TENUE DE COMPTE 45,20\u2212'))
+      .toEqual([{ date: '2026-01-05', libelle: 'FRAIS TENUE DE COMPTE', montant: -45.2 }])
+    expect(une('05/01/26 VIR REF\u221212 123,45')[0].montant).toBe(123.45)
+  })
+
+  // L'aperçu et l'import lisent le même objet (BanqueTab : `parseLignesFromPdf(…, 'tous')` une fois au fichier choisi, puis
+  // `operationsDuPdf` pour l'aperçu comme pour le clic) : la lecture corrigée vaut pour les deux, et le relevé boucle.
+  it('l’aperçu (« tous ») et l’import (`operationsDuPdf`) lisent le montant seul, et le relevé boucle', () => {
+    const lignes = releve(
+      'SOLDE AU 31/12/25 954,80',
+      '05/01/26 VIR CPAM 27/12/25 123,45',
+      '08/01/26 VIR M DUPONT 08/01 250,00',
+      'SOLDE AU 31/01/26 1 328,25',
+    )
+    const apercu = parseLignesFromPdf(lignes, 'signe', 'tous')
+    expect(apercu.map((l) => [l.montant, l.estSolde])).toEqual([[954.8, true], [123.45, false], [250, false], [1328.25, true]])
+    const lecture = operationsDuPdf(apercu, '2026-02-15')
+    expect(lecture.operations.map((o) => [o.libelle, o.montant])).toEqual([['VIR CPAM 27/12/25', 123.45], ['VIR M DUPONT 08/01', 250]])
+    expect(controlerSolde(lecture.soldesDuControle, lecture.operations)).toMatchObject({ coherent: true, ecart: 0 })
+  })
+
+  // AMBIGU PAR CONSTRUCTION, la règle au cabinet : un nombre d'un à trois chiffres en fin de libellé, un espace, puis un montant
+  // de trois chiffres. « 042 123,45 » dit-il 123,45 € après la référence 042, ou 42 123,45 € ? Le texte seul ne le dit pas, et
+  // les abscisses des fragments sont perdues au recollage (`extractPdfLignes` ne garde que celle du dernier). Ce test FIGE la
+  // lecture d'aujourd'hui — la première position qui tient, donc la plus longue —, pas une règle voulue.
+  it('fige la lecture d’aujourd’hui d’un nombre en fin de libellé suivi d’un espace (ambigu, au cabinet)', () => {
+    expect(une('05/01/26 PRLV SEPA 042 123,45')[0].montant).toBe(42123.45)
+    expect(une('05/01/26 CB PARIS 75 123,45')[0].montant).toBe(75123.45)
   })
 })
 

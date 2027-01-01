@@ -105,10 +105,19 @@ export function parseLignesFromPdf(
   // s'accrochait aux trois derniers chiffres avant la virgule — "20846,47" devenait 846,47 et
   // "-1500,00" devenait +500,00, sans le moindre signal.
   //
-  // Le `(?<![\d.,])` interdit de commencer au milieu d'un nombre : c'est précisément ce qui
+  // Le `(?<![\d.,/\u2212-])` interdit de commencer au milieu d'un nombre : c'est précisément ce qui
   // permettait ces troncatures silencieuses. Il est de largeur nulle, donc `index` désigne bien le
   // premier caractère du montant, ce dont dépend le découpage du libellé.
-  const montantRegex = /(?<![\d.,])(\(?[-+]?(?:\d{1,3}(?:[\s.,]\d{3})*|\d+)[.,]\d{2}\)?\s*-?)\s*(?:€|EUR)?\s*$/i
+  //
+  // La barre oblique et le tiret y sont depuis nl-19#1 (relecture adverse du 01/01/2027) : le recollage ramène les blancs à
+  // un espace, et la fin d'une date (« 27/12/25 », « 03/01 », « 05-01 ») ou d'une référence (« REF-12 ») qui touche le
+  // montant se prenait pour ses milliers — 123,45 € lu 25 123,45 €, ou 1 123,45 €. Un signe ne suit jamais une lettre ni un
+  // chiffre : le tiret de « REF-12 » n'est pas un moins. Reste ambigu par construction un nombre d'un à trois chiffres en fin
+  // de libellé, séparé du montant par un espace (« PRLV 042 123,45 ») : lu ici comme les milliers, la règle au cabinet
+  // (RELEVEPDF-AMBIGU-Q1).
+  // Le signe moins typographique (« − », U+2212) est un moins partout où le tiret l'est : `parseMontantBancaire` le lit ainsi,
+  // et l'expression qui l'ignorait rendait « −123,45 » positif et laissait « 45,20− » hors de toute lecture.
+  const montantRegex = /(?<![\d.,/\u2212-])(\(?(?:(?<![\p{L}\d])[-+\u2212])?(?:\d{1,3}(?:[\s.,]\d{3})*|\d+)[.,]\d{2}\)?\s*[-\u2212]?)\s*(?:€|EUR)?\s*$/iu
 
   const periode = trouvePeriode(lignes.map((l) => l.texte).join('\n'))
 
