@@ -232,7 +232,7 @@ describe('un refus ou une coupure de la ligne APRÈS le premier passage du stock
   it('une erreur de passerelle est une réponse perdue aussi, sans fichier retiré', async () => {
     etat.deleteError = Object.assign(new Error('error code: 502'), {})
     await expect(supprimerDossierDefinitivement(D, { superAdministrateur: false }))
-      .rejects.toThrow(/^La connexion à internet s’est coupée avant la réponse : le dossier est peut-être supprimé\. Relisez la liste des dossiers/)
+      .rejects.toThrow(/^Le service n’a pas rendu sa réponse \(un relais en amont a répondu à sa place\) : le dossier est peut-être supprimé\. Relisez la liste des dossiers avant de recommencer\.$/)
   })
 
   it('le réessai d’après une réponse perdue, la ligne déjà partie : jamais « rien n’a été supprimé »', async () => {

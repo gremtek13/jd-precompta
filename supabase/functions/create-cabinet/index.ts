@@ -43,6 +43,12 @@ function codeDe(erreur: unknown): string {
   return typeof code === "string" && /^[A-Za-z0-9_]{1,40}$/.test(code) ? code : "inconnu"
 }
 
+/** Aucune réponse du service : sans statut (ou 0, une coupure), ou un 502, 503, 504 de la passerelle, sans code (jourb-9#3). */
+function reponseDuServicePerdue(statut: unknown, code: string): boolean {
+  if (typeof statut !== "number" || statut === 0) return true
+  return (statut === 502 || statut === 503 || statut === 504) && code === "inconnu"
+}
+
 /**
  * Le refus de créer un compte que le bloc refusDuService ne reconnaît pas (ni « déjà inscrit », ni le mot de passe) : une
  * adresse refusée (`validation_failed`, `email_address_invalid` : la longueur du mot de passe est jugée plus haut, avant
@@ -57,10 +63,14 @@ function refusDuCompteNonReconnu(erreur: unknown): { phrase: string; statut: num
   if (typeof statut === "number" && statut >= 400 && statut < 500) {
     return { phrase: `Le service d'authentification refuse de créer ce compte (code ${code}) : vérifiez l'adresse et le mot de passe saisis, puis recommencez.`, statut: 400 }
   }
-  // UNE RÉPONSE PERDUE N'EST PAS UN ÉCHEC (relecture du 01/01/2027) : sans statut, ou en 5xx (une coupure, la passerelle en 502 ou
-  // 504, une AuthRetryableFetchError d'auth-js), le service a pu écrire le compte avant que sa réponse se perde. Le cabinet se
-  // retire quand même (la compensation) ; la phrase ne dit plus l'échec certain, mais ce que le super-administrateur vérifie
-  // avant de recommencer sous la même adresse — sinon « Un compte existe déjà » l'y attend, le compte resté sans cabinet.
+  // UNE RÉPONSE PERDUE N'EST PAS UN ÉCHEC (relecture du 01/01/2027) : sans statut, ou en 502, 503, 504 sans code (une coupure, la
+  // passerelle, une AuthRetryableFetchError d'auth-js), le service a pu écrire le compte avant que sa réponse se perde. Le cabinet
+  // se retire quand même (la compensation) ; la phrase ne dit plus l'échec certain, mais ce que le super-administrateur vérifie
+  // avant de recommencer sous la même adresse — sinon « Un compte existe déjà » l'y attend, le compte resté sans cabinet. Un 5xx
+  // qui porte un code est une réponse du service : l'échec se dit (jourb-9#3).
+  if (!reponseDuServicePerdue(statut, code)) {
+    return { phrase: `Le service d'authentification n'a pas pu créer le compte (code ${code}) : réessayez dans un instant.`, statut: 500 }
+  }
   return {
     phrase: `Le service d'authentification n'a pas répondu à la création du compte (code ${code}) : le compte a peut-être été créé ` +
       "quand même. Avant de recommencer sous la même adresse, vérifiez au tableau de bord de Supabase (Authentication) s'il " +

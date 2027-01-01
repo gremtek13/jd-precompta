@@ -439,6 +439,18 @@ describe('la base applique ce qu’on lui demande', () => {
     expect(await rendre()).toMatchObject({ data: null, error: { message: 'Invalid API key' } })
   })
 
+  // jourb-9#4 (01/01/2027) : la branche d'une panne `apresEcriture` écrivait la ligne sous le jeton d'un utilisateur, qu'aucune
+  // RLS d'écriture ne modélise — un scénario passait au vert sur une écriture que la base aurait refusée.
+  it('une panne « apresEcriture » sous le jeton d’un utilisateur lève comme le chemin ordinaire, et n’écrit rien', async () => {
+    const ecrire = 'return await appelant.from("superpdp_credentials").insert({ dossier_id: "' + ID.dossier + '", client_id: "a", client_secret: "s" })'
+    const ordinaire = base()
+    await expect(sonde(ecrire, ordinaire).rendre('chef')).rejects.toThrow(/n'est pas modélisée/)
+    const monde = base()
+    monde.pannes.push({ table: 'superpdp_credentials', operation: 'insert', erreur: { message: 'perdue' }, apresEcriture: true })
+    await expect(sonde(ecrire, monde).rendre('chef')).rejects.toThrow(/n'est pas modélisée/)
+    expect(monde.base.superpdp_credentials ?? []).toHaveLength(0)
+  })
+
   it('une panne posée frappe la demande qui lui correspond, après en avoir laissé passer `sauter`', async () => {
     const monde = base()
     monde.pannes.push({ table: 'pieces', operation: 'select', sauter: 1, fois: 1, erreur: { message: 'délai dépassé' } })

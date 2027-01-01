@@ -36,26 +36,21 @@ export const FONCTIONS_DES_ENVOIS = { reserver: 'reserver_un_envoi', rendre: 're
 export const COLONNE_DE_L_ISSUE_INCONNUE = 'issue_inconnue' as const
 
 // UN ENVOI DONT L'ISSUE N'EST PAS CONNUE, RECONNU PAR L'ÉCRAN (envoyer-email#1 et #2, relecture adverse du 01/01/2027). L'e-mail a pu
-// partir : la connexion coupée avant la réponse (`FunctionsFetchError`), le délai de la plateforme dépassé (504, 546), une passerelle
-// qui rend 502 sans la phrase de la fonction, ou send-email qui dit elle-même que Resend n'a pas dit si l'e-mail est parti (502, noté
+// partir : la connexion coupée avant la réponse (`FunctionsFetchError`), le délai de la plateforme dépassé (504, 546), un relais
+// (502 à 530) qui rend sans la phrase de la fonction — hors du 503 d'une fonction qui n'a pas démarré —, ou send-email qui dit elle-même que Resend n'a pas dit si l'e-mail est parti (502, noté
 // au journal ou non). L'écran qui l'apprend ne le traite pas comme un refus : il se relit (la relance notée « issue inconnue »), et
 // n'offre pas de renvoyer à l'aveugle (DEVQ-1 (B)). Un refus certain de Resend (502 « Il n'est pas parti ») n'en est pas un.
 
 /** Le début commun des deux phrases de send-email pour un envoi dont Resend n'a pas dit l'issue (envoisReserves.test.ts les confronte). */
 export const DEBUT_DE_L_ISSUE_INCONNUE = "Resend n'a pas dit si l'e-mail est parti : l'issue de l'envoi n'est pas connue"
 
-function statutDeLaReponse(error: unknown): number | null {
-  if (!error || typeof error !== 'object' || !('context' in error)) return null
-  const context = (error as { context?: unknown }).context
-  return context instanceof Response ? context.status : null
-}
-
 /** Vrai quand l'erreur d'`invoke('send-email')` laisse l'issue de l'envoi inconnue : l'e-mail a pu partir. */
 export async function issueDeLEnvoiInconnue(error: unknown): Promise<boolean> {
   if (!error) return false
   const phrase = await extraireErreurFonction(error, '')
   if (phrase === MOTS_DES_REFUS_DES_FONCTIONS.reseau || phrase === MOTS_DES_REFUS_DES_FONCTIONS.delai) return true
-  if (phrase.startsWith(DEBUT_DE_L_ISSUE_INCONNUE)) return true
-  // Une passerelle qui rend 502 sans la phrase de la fonction : la fonction a pu envoyer avant de tomber.
-  return statutDeLaReponse(error) === 502 && phrase === MOTS_DES_REFUS_DES_FONCTIONS.indisponible
+  // Un relais (502 à 530) sans la phrase de la fonction se lit déjà sous le délai (erreurs-coupures#1) : la fonction a pu envoyer
+  // avant qu'il réponde à sa place. Seul le 503 d'une fonction qui n'a pas démarré (BOOT_ERROR) reste « indisponible », un échec
+  // certain : rien n'est parti (suite2-envois#1).
+  return phrase.startsWith(DEBUT_DE_L_ISSUE_INCONNUE)
 }

@@ -58,17 +58,30 @@ export const MOTS_DES_ERREURS_DE_L_ASSISTANT = {
     + 'ce qu’elle a demandé au modèle a pu compter au plafond mensuel du cabinet.',
   delai: 'L’assistant n’a pas répondu dans le délai de la plateforme : reposez la question, plus précise ou en plusieurs fois. '
     + 'Ce qu’elle a déjà demandé au modèle compte au plafond mensuel du cabinet.',
+  // Un relais qui répond à la place de la fonction (502 à 530, hors 504) le fait souvent aussitôt : ni le délai, ni une question
+  // trop longue, et la question a pu ne jamais atteindre la fonction — « a pu compter », comme la coupure (jourb-6#2).
+  relais: 'La réponse de l’assistant ne nous est pas parvenue (un relais a répondu à sa place) : reposez la question. Si elle était '
+    + 'déjà partie, ce qu’elle a demandé au modèle a pu compter au plafond mensuel du cabinet.',
   frequence: 'Trop de questions en peu de temps : patientez une minute, puis reposez la question.',
   indisponible: 'L’assistant est momentanément indisponible : réessayez dans un instant.',
   inconnue: 'L’assistant n’a pas pu répondre : réessayez dans un instant.',
   vide: 'L’assistant n’a rendu aucune réponse : reposez la question.',
-} as const satisfies Record<NatureDuRefus | 'inconnue' | 'vide', string>
+} as const satisfies Record<NatureDuRefus | 'inconnue' | 'vide' | 'relais', string>
 
 /**
  * Ce que l'écran dit de l'erreur que `functions.invoke('agent-comptable')` rend : la règle commune de lib/invokeErreur.ts (la
  * phrase de la fonction — le plafond atteint, illisible, la question de plus de deux minutes, le dossier introuvable… —, sauf
  * sur un 401, où la session a expiré ; sans phrase, le statut ; sans réponse, la connexion), avec les mots de l'assistant.
  */
-export function messageDErreurDeLAssistant(erreur: unknown): Promise<string> {
-  return extraireErreurFonction(erreur, MOTS_DES_ERREURS_DE_L_ASSISTANT.inconnue, MOTS_DES_ERREURS_DE_L_ASSISTANT)
+export async function messageDErreurDeLAssistant(erreur: unknown): Promise<string> {
+  const phrase = await extraireErreurFonction(erreur, MOTS_DES_ERREURS_DE_L_ASSISTANT.inconnue, MOTS_DES_ERREURS_DE_L_ASSISTANT)
+  // Le délai, sous un statut de relais autre que le 504 : les mots du relais (la phrase de la fonction, elle, reste telle quelle).
+  return phrase === MOTS_DES_ERREURS_DE_L_ASSISTANT.delai && statutDeRelaisSansDelai(erreur) ? MOTS_DES_ERREURS_DE_L_ASSISTANT.relais : phrase
+}
+
+function statutDeRelaisSansDelai(erreur: unknown): boolean {
+  if (!erreur || typeof erreur !== 'object' || !('context' in erreur)) return false
+  const context = (erreur as { context?: unknown }).context
+  if (!(context instanceof Response)) return false
+  return context.status >= 502 && context.status <= 530 && context.status !== 504
 }

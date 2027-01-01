@@ -162,8 +162,9 @@ describe('les chemins qui écrivent cabinet_admins', () => {
     expect(ecritures.map((a) => `${a.fichier} ${a.receveur}.${a.operation}`)).toEqual([
       'supabase/functions/create-cabinet/index.ts admin.insert',
       'supabase/functions/create-team-member/index.ts admin.insert',
-      'supabase/functions/delete-cabinet/index.ts admin.delete',
+      // L'ordre du fichier : le rétablissement du chef vit dans son aide (`retablirLeChef`, jourb-9#2), avant le gestionnaire.
       'supabase/functions/delete-cabinet/index.ts admin.insert',
+      'supabase/functions/delete-cabinet/index.ts admin.delete',
     ])
     for (const { fichier } of ecritures) {
       expect(lire(fichier)).toContain('const admin = createClient(supabaseUrl, cleSecrete)')

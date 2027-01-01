@@ -1492,7 +1492,11 @@ class RequeteFactice {
     if (trouvee?.sansReponse) return new Promise<never>(() => {}) as unknown as ReponseBase
     if (trouvee && !trouvee.apresEcriture) return echec(trouvee.erreur)
     if (trouvee) {
-      // L'écriture passe, sa réponse se perd : ce qu'elle a écrit reste, la fonction reçoit l'erreur (`apresEcriture`).
+      // L'écriture passe, sa réponse se perd : ce qu'elle a écrit reste, la fonction reçoit l'erreur (`apresEcriture`). Sous le
+      // jeton d'un utilisateur, la même garde que le chemin ordinaire : aucune RLS d'écriture n'est modélisée (jourb-9#4).
+      if (this.operation !== 'select' && role !== 'service') {
+        throw new Error(`Faux PostgREST : une écriture de « ${this.table} » avec le jeton d'un utilisateur n'est pas modélisée`)
+      }
       try {
         if (this.operation !== 'select') this.ecrire()
       } catch (e) {

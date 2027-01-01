@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { CONTRATS, jouerScenario, jugerScenario, type Contexte, type ContratFonction, type Scenario } from '../test/contratsFonctions'
-import { HOTE_PROJET, prechauffer, sourceDe, type Monde } from '../test/fonctionsEdge'
+import { HOTE_PROJET, prechauffer, sourceDe, type ErreurFactice, type Monde } from '../test/fonctionsEdge'
 
 // LES RÉPONSES PERDUES DES EDGE FUNCTIONS (relecture adverse du 01/01/2027, lot « edge-reponses ») : un appel sortant sous un délai,
 // et une réponse qui ne revient pas dite comme une issue INCONNUE, jamais comme un échec certain (CLAUDE.md, « Une réponse perdue
@@ -147,21 +147,54 @@ describe('delete-cabinet : une réponse perdue après la suppression', () => {
     expect(monde.fichiers.has(`cabinet-logos/${CABINET_VIDE}/logo-1.png`)).toBe(false)
   })
 
-  it('la relecture du cabinet en échec : 503 qui dit l’issue inconnue, rien de rétabli ni de retiré à l’aveugle', async () => {
+  // La relecture qui suit une suppression sans réponse : les lectures de `cabinets` d'avant la suppression passent, la relecture tombe.
+  const relectureEnEchec = async (apresEcriture: boolean): Promise<Scenario> => {
     const s = suppressionPerdue(AVEC_SON_CHEF)
     const { monde: temoin } = await jouerScenario(SUPPRIMER, s, contexte)
     const suppression = temoin.journal.findIndex((e) => e.genre === 'ecriture' && e.table === 'cabinets')
     const avant = temoin.journal.slice(0, suppression).filter((e) => e.genre === 'lecture' && e.table === 'cabinets').length
+    return {
+      ...s,
+      preparer: (m, voisine) => {
+        AVEC_SON_CHEF.preparer?.(m, voisine)
+        m.pannes.push({ table: 'cabinets', operation: 'delete', erreur: { ...REPONSE_PERDUE }, apresEcriture })
+        m.pannes.push({ table: 'cabinets', operation: 'select', erreur: { ...REPONSE_PERDUE }, sauter: avant })
+      },
+    }
+  }
+
+  it('la relecture du cabinet en échec, le cabinet parti : le chef qui ne se rétablit plus (23503) le prouve, la suite du succès', async () => {
+    const { monde, r } = await jouerScenario(SUPPRIMER, await relectureEnEchec(true), contexte)
+    expect(r.statut).toBe(200)
+    expect((r.json as { chefRetire?: unknown }).chefRetire).toBe(CHEF_NEUF.email)
+    expect(monde.comptes.some((c) => c.id === CHEF_NEUF.id)).toBe(false)
+    expect((monde.base.cabinet_admins ?? []).some((a) => a.user_id === CHEF_NEUF.id)).toBe(false)
+  })
+
+  it('la relecture du cabinet en échec, le cabinet resté : son chef rétabli, 503 qui le dit, rien de retiré (jourb-9#2)', async () => {
+    const { monde, r } = await jouerScenario(SUPPRIMER, await relectureEnEchec(false), contexte)
+    expect(r.statut).toBe(503)
+    expect(phrase(r)).toContain('il n\'a pas été supprimé')
+    expect(phrase(r)).toContain(`${CHEF_NEUF.email}, retiré juste avant, est rétabli`)
+    expect((monde.base.cabinet_admins ?? []).some((a) => a.user_id === CHEF_NEUF.id && a.cabinet_id === CABINET_VIDE)).toBe(true)
+    expect(monde.base.cabinets.some((c) => c.id === CABINET_VIDE)).toBe(true)
+    expect(stockage(monde)).toEqual([])
+    expect(monde.journal.some((e) => e.genre === 'comptes' && e.operation === 'deleteUser')).toBe(false)
+  })
+
+  it('la relecture et le rétablissement sans réponse : 503, l’issue inconnue, et ce qui reste du compte du chef dit', async () => {
+    const s = await relectureEnEchec(true)
     const { monde, r } = await jouerScenario(SUPPRIMER, {
       ...s,
       preparer: (m, voisine) => {
         s.preparer?.(m, voisine)
-        m.pannes.push({ table: 'cabinets', operation: 'select', erreur: { ...REPONSE_PERDUE }, sauter: avant })
+        m.pannes.push({ table: 'cabinet_admins', operation: 'insert', erreur: { ...REPONSE_PERDUE } })
       },
     }, contexte)
     expect(r.statut).toBe(503)
     expect(phrase(r)).toContain('il a peut-être été supprimé')
-    expect(phrase(r)).toContain(CHEF_NEUF.email)
+    expect(phrase(r)).toContain(`${CHEF_NEUF.email}, a été retiré de l'équipe juste avant`)
+    expect(phrase(r)).toContain('son compte reste, sans cabinet')
     expect(stockage(monde)).toEqual([])
     expect(monde.journal.some((e) => e.genre === 'comptes' && e.operation === 'deleteUser')).toBe(false)
   })
@@ -180,9 +213,31 @@ describe('delete-cabinet : deux demandes croisées sur un cabinet créé par err
     }, contexte)
     expect(r.statut).toBe(404)
     expect((r.json as { chefRetire?: unknown }).chefRetire).toBe(CHEF_NEUF.email)
+    // L'écran ne lit d'un refus que sa phrase : le compte du chef y est dit (jourb-9#1).
+    expect(phrase(r)).toContain(`${CHEF_NEUF.email}, que cette demande avait retiré de l'équipe, est retiré avec son compte`)
     expect(monde.journal.some((e) => e.genre === 'comptes' && e.operation === 'deleteUser')).toBe(true)
     expect(monde.comptes.some((c) => c.id === CHEF_NEUF.id)).toBe(false)
     expect(stockage(monde)).toEqual([])
+  })
+})
+
+describe('delete-cabinet : deux demandes croisées, le compte du chef qui ne se vérifie pas', () => {
+  it('404 dont la phrase — la seule que l’écran lit — dit que le compte reste, sans cabinet (jourb-9#1)', async () => {
+    const { monde, r } = await jouerScenario(SUPPRIMER, {
+      ...AVEC_SON_CHEF,
+      nom: 'le cabinet supprimé par un autre appel, la vérification du compte du chef en panne',
+      preparer: (m, voisine) => {
+        AVEC_SON_CHEF.preparer?.(m, voisine)
+        m.base.cabinets = m.base.cabinets.filter((c) => c.id !== CABINET_VIDE)
+        m.pannes.push({ table: 'memberships', operation: 'select', erreur: { ...REPONSE_PERDUE } })
+      },
+    }, contexte)
+    expect(r.statut).toBe(404)
+    const avertissement = (r.json as { avertissement?: unknown }).avertissement
+    expect(avertissement).toBe(`Le compte de ${CHEF_NEUF.email} n'a pas pu être vérifié : il reste, sans cabinet. Il se retire depuis le tableau de bord de Supabase.`)
+    expect(phrase(r)).toContain(String(avertissement))
+    expect(phrase(r)).toMatch(/^Ce cabinet n'existe plus : il a déjà été supprimé\. /)
+    expect(monde.comptes.some((c) => c.id === CHEF_NEUF.id)).toBe(true)
   })
 })
 
@@ -221,6 +276,58 @@ describe('create-cabinet : le compte écrit, la réponse du service perdue', () 
     }, contexte)
     expect(r.statut).toBe(400)
     expect(phrase(r)).toContain('refuse de créer ce compte')
+  })
+
+  it('un 500 qui porte un code est une réponse du service : l’échec se dit, jamais « n’a pas répondu » (jourb-9#3)', async () => {
+    const { r } = await jouerScenario(CREER, {
+      ...CABINET_ET_SON_CHEF,
+      preparer: (m, voisine) => {
+        CABINET_ET_SON_CHEF.preparer?.(m, voisine)
+        m.pannes.push({ auth: 'createUser', erreur: { message: 'Internal', status: 500, code: 'unexpected_failure' } })
+      },
+    }, contexte)
+    expect(r.statut).toBe(500)
+    expect(phrase(r)).toContain('n\'a pas pu créer le compte (code unexpected_failure)')
+    expect(phrase(r)).not.toContain('n\'a pas répondu')
+  })
+})
+
+// ── create-client-access et create-team-member : la même réponse perdue de createUser (jourb-9#3) ────────────────────────────
+const EQUIPE = contrat('create-team-member')
+const ACCES_NEUF = scenarioDe(ACCES, 'l’accès d’un compte neuf ne s’écrit pas : le compte créé se retire, et la réponse ne dit pas « existe déjà »')
+const MEMBRE_NEUF = scenarioDe(EQUIPE, 'l’équipe d’un compte neuf ne s’écrit pas : le compte créé se retire, et la réponse ne dit pas « appartient déjà »')
+const creationPerdue = (s: Scenario, erreur: ErreurFactice): Scenario => ({
+  ...s,
+  preparer: (m, voisine) => {
+    s.preparer?.(m, voisine)
+    // La panne de l'écriture qui suit retirée : seule la réponse de createUser se perd.
+    m.pannes.splice(0)
+    m.pannes.push({ auth: 'createUser', erreur, apresEcriture: true })
+  },
+})
+
+beforeAll(() => { prechauffer(sourceDe('create-team-member')) })
+
+describe.each([
+  ['create-client-access', ACCES, ACCES_NEUF, 'aucun accès n\'a été donné'],
+  ['create-team-member', EQUIPE, MEMBRE_NEUF, 'sans entrer dans l\'équipe'],
+] as const)('%s : le compte écrit, la réponse du service perdue', (_slug, c, s, suite) => {
+  it('502 sans code : la phrase dit que le compte a peut-être été créé, jamais « n’a pas pu créer le compte »', async () => {
+    let comptesAvant = -1
+    const { monde, r } = await jouerScenario(c, creationPerdue({
+      ...s, preparer: (m, voisine) => { s.preparer?.(m, voisine); comptesAvant = m.comptes.length },
+    }, { message: 'An error occurred while fetching', status: 502 }), contexte)
+    expect(r.statut).toBe(500)
+    expect(phrase(r)).toContain('le compte a peut-être été créé quand même')
+    expect(phrase(r)).toContain(suite)
+    expect(phrase(r)).not.toContain('n\'a pas pu créer le compte')
+    expect(monde.comptes.length).toBe(comptesAvant + 1)
+  })
+
+  it('un 500 qui porte un code garde l’échec dit', async () => {
+    const { r } = await jouerScenario(c, creationPerdue(s, { message: 'Internal', status: 500, code: 'unexpected_failure' }), contexte)
+    expect(r.statut).toBe(500)
+    expect(phrase(r)).toContain('n\'a pas pu créer le compte (code unexpected_failure)')
   })
 })
 

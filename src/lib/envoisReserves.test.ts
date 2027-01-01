@@ -102,7 +102,12 @@ describe('issueDeLEnvoiInconnue : un envoi qui a pu partir', () => {
     ['une passerelle 502 sans phrase', reponse(502), true],
     ['l’issue inconnue de send-email', reponse(502, `${DEBUT_DE_L_ISSUE_INCONNUE}. Il est noté comme tel au journal des envois.`), true],
     ['un refus certain de Resend (502)', reponse(502, 'Échec de l’envoi : le service d’envoi a refusé l’e-mail (code 422). Il n’est pas parti.'), false],
-    ['un 503 sans phrase', reponse(503), false],
+    // Un 503 sans phrase est un relais (erreurs-coupures#1, 5fb221d23) : la fonction a pu envoyer avant qu'il réponde à sa place.
+    // Seul le 503 d'une fonction qui n'a pas démarré (BOOT_ERROR) ne laisse rien partir.
+    ['un 503 sans phrase, du relais', reponse(503), true],
+    ['un 503 d’une fonction qui n’a pas démarré (le corps)', { context: new Response('{"code":"BOOT_ERROR"}', { status: 503 }) }, false],
+    ['un 503 d’une fonction qui n’a pas démarré (l’en-tête)', { context: new Response('', { status: 503, headers: { 'sb-error-code': 'BOOT_ERROR' } }) }, false],
+    ['un 52x du relais sans phrase', reponse(522), true],
     ['le plafond (429)', reponse(429, 'Ce dossier a déjà envoyé 30 e-mails aujourd’hui : celui-ci n’est pas parti.'), false],
     ['aucune erreur', null, false],
   ])('%s', async (_cas, erreur, attendu) => {

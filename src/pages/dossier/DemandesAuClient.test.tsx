@@ -330,6 +330,40 @@ describe('la relance d’une demande par e-mail (B3b)', () => {
     expect(alerte.textContent).not.toMatch(/n’est pas partie|indisponible/)
   })
 
+  it('un 502 de send-email qui dit l’issue inconnue : « peut-être partie », jamais « n’est pas partie » (jourb-6#1)', async () => {
+    // Resend n'a pas dit si l'e-mail est parti : la phrase est de send-email elle-même, pas du relais ; recliquer enverrait la
+    // relance deux fois.
+    leve()
+    faux.lecture = lecture([demande({})])
+    faux.acces = accesLus([{ user_id: 'u1', email: 'client@exemple.invalid' }])
+    const phrase = "Resend n'a pas dit si l'e-mail est parti : l'issue de l'envoi n'est pas connue. Il est noté comme tel au journal."
+    faux.reponse = { data: null, error: { context: new Response(JSON.stringify({ error: phrase }), { status: 502 }) } }
+    render(<DemandesAuClient dossierId="d1" />)
+    const carte = await screen.findByRole('listitem', { name: 'Demande « Relevé de décembre »' })
+    fireEvent.click(within(carte).getByRole('button', { name: 'Relancer par e-mail' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Envoyer la relance' }))
+    await relacher()
+    const alerte = await screen.findByRole('alert')
+    expect(alerte.textContent).toBe(`La relance par e-mail est peut-être partie : ${phrase}`)
+  })
+
+  it.each([
+    ['un 503 du relais, sans phrase : « peut-être partie »', new Response('', { status: 503 }), /^La relance par e-mail est peut-être partie : /],
+    ['un 503 d’une fonction qui n’a pas démarré : « n’est pas partie »', new Response('', { status: 503, headers: { 'sb-error-code': 'BOOT_ERROR' } }),
+      /^La relance par e-mail n’est pas partie : Le service est momentanément indisponible/],
+  ] as const)('%s (suite2-envois#1)', async (_cas, contexte, attendu) => {
+    leve()
+    faux.lecture = lecture([demande({})])
+    faux.acces = accesLus([{ user_id: 'u1', email: 'client@exemple.invalid' }])
+    faux.reponse = { data: null, error: { context: contexte } }
+    render(<DemandesAuClient dossierId="d1" />)
+    const carte = await screen.findByRole('listitem', { name: 'Demande « Relevé de décembre »' })
+    fireEvent.click(within(carte).getByRole('button', { name: 'Relancer par e-mail' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Envoyer la relance' }))
+    await relacher()
+    expect((await screen.findByRole('alert')).textContent).toMatch(attendu)
+  })
+
   it('des accès lus en partie, ou sans adresse, n’offrent aucun bouton, et le disent', async () => {
     leve()
     faux.lecture = lecture([demande({})])

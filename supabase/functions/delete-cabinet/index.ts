@@ -140,6 +140,18 @@ async function retirerLeCompteDuChef(admin: ReturnType<typeof createClient>, che
   return `Le compte de ${chef.email} n'a pas pu être retiré : il reste, sans cabinet. Il se retire depuis le tableau de bord de Supabase avant de recréer un cabinet à cette adresse.`
 }
 
+/** La ligne du chef retiré juste avant, rétablie telle qu'elle était (CABNEUF-Q1) ; l'erreur de l'insertion, ou null. Ne lève
+ *  jamais : une exception se rend comme une réponse perdue, sans code. */
+async function retablirLeChef(admin: ReturnType<typeof createClient>, chef: ChefSeul, cabinetId: string): Promise<{ code?: unknown } | null> {
+  try {
+    const { error } = await admin.from("cabinet_admins")
+      .insert({ user_id: chef.user_id, cabinet_id: cabinetId, role: chef.role, email: chef.email })
+    return error ?? null
+  } catch {
+    return { code: "" }
+  }
+}
+
 /** Une erreur de la base sans code (ni SQLSTATE ni code de PostgREST) : un `fetch` qui a levé — la requête a pu aboutir, sa
  *  réponse s'est perdue (la règle de `refusRenduParLaBase`, src/lib/retraitDuDepot.ts, à l'envers). */
 function reponseDeLaBasePerdue(erreur: unknown): boolean {
@@ -423,9 +435,25 @@ Deno.serve(async (req: Request) => {
   // avant de rétablir son chef : parti, la suite est celle du succès (le logo public et le compte du chef se retirent) ; encore là,
   // le refus d'hier ; la relecture en échec, l'issue est dite inconnue, et rien ne se rétablit ni ne se retire à l'aveugle.
   if (deleteError && reponseDeLaBasePerdue(deleteError)) {
-    const relu = await cabinetRelu(admin, cabinetId)
+    let relu = await cabinetRelu(admin, cabinetId)
+    // La relecture en échec, le chef retiré (jourb-9#2) : sa ligne se rétablit pour trancher — l'insertion passe, le cabinet est
+    // resté et retrouve son chef (sinon, sans membre, une suppression suivante ne retirerait plus son compte) ; refusée sur la
+    // clé étrangère (23503), le cabinet est parti, et la suite est celle du succès. Tout autre refus, ou une réponse encore
+    // perdue, laisse l'issue inconnue, et la phrase dit ce qui reste du chef.
+    if (relu === "illisible" && chefRetire !== null) {
+      const retourError = await retablirLeChef(admin, chefRetire, cabinetId)
+      if (!retourError) {
+        return json({
+          error: "La base n'a pas répondu à la suppression du cabinet : il n'a pas été supprimé, et son comptable en chef, " +
+            `${chefRetire.email}, retiré juste avant, est rétabli. Rechargez la liste des cabinets avant de recommencer.`,
+        }, 503)
+      }
+      if (retourError.code === "23503") relu = "absent"
+    }
     if (relu === "illisible") {
-      const duChef = chefRetire === null ? "" : ` Son comptable en chef, ${chefRetire.email}, a été retiré de l'équipe juste avant.`
+      const duChef = chefRetire === null ? "" : ` Son comptable en chef, ${chefRetire.email}, a été retiré de l'équipe juste avant, ` +
+        "et n'a pas pu être rétabli : si le cabinet reste, rétablissez-le ; s'il est parti, son compte reste, sans cabinet, et se " +
+        "retire depuis le tableau de bord de Supabase."
       return json({
         error: "La base n'a pas répondu à la suppression du cabinet : il a peut-être été supprimé. Rechargez la liste des cabinets " +
           `avant de recommencer.${duChef}`,
@@ -438,8 +466,7 @@ Deno.serve(async (req: Request) => {
   }
   if (deleteError && chefRetire !== null) {
     // Le cabinet reste : son chef revient, tel qu'il était (CABNEUF-Q1). Un retour qui échoue se dit.
-    const { error: retourError } = await admin.from("cabinet_admins")
-      .insert({ user_id: chefRetire.user_id, cabinet_id: cabinetId, role: chefRetire.role, email: chefRetire.email })
+    const retourError = await retablirLeChef(admin, chefRetire, cabinetId)
     if (retourError) {
       console.error(`[delete-cabinet] comptable en chef NON rétabli après un refus (code ${codeDe(retourError)})`)
       return json({ error: `Le cabinet n'a pas pu être supprimé, et son comptable en chef, retiré juste avant, n'a pas pu être rétabli (code ${codeDe(retourError)}) : ${chefRetire.email} n'a plus de cabinet. Rétablissez-le avant toute autre suppression.` }, 500)
@@ -465,9 +492,11 @@ Deno.serve(async (req: Request) => {
     // Deux demandes croisées (deux onglets) : celle-ci a retiré le chef, l'autre a supprimé le cabinet sans lui. Le compte du chef
     // que CET appel a retiré de l'équipe se retire ici, et la réponse le dit ; le stockage ne se touche pas (l'autre appel a
     // retiré les logos).
+    // L'écran ne lit d'un refus que sa phrase : ce qu'il advient du compte du chef y entre (jourb-9#1), et reste aussi à part.
     const duChef = chefRetire === null ? null : await retirerLeCompteDuChef(admin, chefRetire)
+    const phraseDuChef = chefRetire === null ? "" : ` ${duChef ?? `Son comptable en chef, ${chefRetire.email}, que cette demande avait retiré de l'équipe, est retiré avec son compte.`}`
     return json({
-      error: "Ce cabinet n'existe plus : il a déjà été supprimé. Rechargez la liste des cabinets.",
+      error: `Ce cabinet n'existe plus : il a déjà été supprimé.${phraseDuChef} Rechargez la liste des cabinets.`,
       ...(chefRetire === null ? {} : { chefRetire: chefRetire.email }), ...(duChef === null ? {} : { avertissement: duChef }),
     }, 404)
   }

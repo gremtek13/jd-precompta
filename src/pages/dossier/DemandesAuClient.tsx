@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabase'
 import { messageErreur } from '../../lib/messageErreur'
 import { extraireErreurFonction, MOTS_DES_REFUS_DES_FONCTIONS } from '../../lib/invokeErreur'
 import { estUneCoupureDuReseau, gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
+import { issueDeLEnvoiInconnue } from '../../lib/envoisReserves'
 import { aujourdHuiAParis, formatDate } from '../../lib/format'
 import { ouvrirApercu } from '../../lib/apercu'
 import {
@@ -165,8 +166,10 @@ export default function DemandesAuClient({ dossierId }: { dossierId: string }) {
       })
       if (error || data?.error || data?.ok !== true) {
         const raison = data?.error ?? (error ? await extraireErreurFonction(error, 'Échec de l’envoi.') : 'réponse illisible de la fonction.')
-        // Sans réponse (connexion coupée, délai passé), l'e-mail est peut-être parti : « n’est pas partie » le niait.
-        const incertaine = raison === MOTS_DES_REFUS_DES_FONCTIONS.reseau || raison === MOTS_DES_REFUS_DES_FONCTIONS.delai
+        // Sans réponse (connexion coupée, délai passé, relais à la place de la fonction), ou quand send-email dit elle-même que
+        // Resend n'a pas dit l'issue, l'e-mail est peut-être parti : « n’est pas partie » le niait (jourb-6#1). La règle est celle
+        // des devis et d'`EnvoyerEmailModal`, écrite une fois.
+        const incertaine = error ? await issueDeLEnvoiInconnue(error) : false
         setMessage({ genre: 'erreur', texte: `La relance par e-mail ${incertaine ? 'est peut-être partie' : 'n’est pas partie'} : ${raison}` })
       } else {
         setMessage(issueDeLaRelanceParEmail(demande.objet, acces.email, data.relanceInscrite))

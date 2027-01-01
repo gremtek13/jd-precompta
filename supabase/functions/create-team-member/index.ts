@@ -76,6 +76,12 @@ function codeDe(erreur: unknown): string {
   return typeof code === "string" && /^[A-Za-z0-9_]{1,40}$/.test(code) ? code : "inconnu"
 }
 
+/** Aucune réponse du service : sans statut (ou 0, une coupure), ou un 502, 503, 504 de la passerelle, sans code (jourb-9#3). */
+function reponseDuServicePerdue(statut: unknown, code: string): boolean {
+  if (typeof statut !== "number" || statut === 0) return true
+  return (statut === 502 || statut === 503 || statut === 504) && code === "inconnu"
+}
+
 /**
  * Le refus de créer un compte que le bloc refusDuService ne reconnaît pas (ni « déjà inscrit », ni le mot de passe) : une
  * adresse refusée (`validation_failed`, `email_address_invalid` : la longueur du mot de passe est jugée plus haut, avant
@@ -89,6 +95,17 @@ function refusDuCompteNonReconnu(erreur: unknown): { phrase: string; statut: num
   }
   if (typeof statut === "number" && statut >= 400 && statut < 500) {
     return { phrase: `Le service d'authentification refuse de créer ce compte (code ${code}) : vérifiez l'adresse et le mot de passe saisis, puis recommencez.`, statut: 400 }
+  }
+  // UNE RÉPONSE PERDUE N'EST PAS UN ÉCHEC (jourb-9#3, la règle de create-cabinet) : le compte a pu être créé, sous le mot de passe
+  // saisi, sans entrer dans l'équipe. La nouvelle tentative le trouverait déjà inscrit et rattaché à rien, et le refuserait (un
+  // compte inconnu du cabinet ne rejoint pas l'équipe d'ici) : la phrase le dit d'avance, sans promettre un rattachement.
+  if (reponseDuServicePerdue(statut, code)) {
+    return {
+      phrase: `Le service d'authentification n'a pas répondu à la création du compte (code ${code}) : le compte a peut-être été ` +
+        "créé quand même, sans entrer dans l'équipe. S'il l'a été, un nouvel essai sous cette adresse dira qu'un compte existe " +
+        "déjà : le super-administrateur de l'application le retire, ou la personne rejoint l'équipe sous une autre adresse.",
+      statut: 500,
+    }
   }
   return { phrase: `Le service d'authentification n'a pas pu créer le compte (code ${code}) : réessayez dans un instant.`, statut: 500 }
 }

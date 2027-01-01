@@ -70,9 +70,26 @@ describe('ce que l’écran dit d’un refus de la fonction', () => {
     expect(await messageDErreurDeLAssistant(http(500, '{"error":""}'))).toBe(MOTS_DES_ERREURS_DE_L_ASSISTANT.inconnue)
     // Un relais qui répond à la place de la fonction (502 à 530) perd la réponse comme le délai : la question a pu partir au modèle
     // et compter au plafond (erreurs-coupures#1, 01/01/2027) ; seul le 503 d'une fonction qui n'a pas démarré reste « indisponible ».
-    expect(await messageDErreurDeLAssistant(new FunctionsRelayError(new Response('', { status: 502 })))).toBe(MOTS_DES_ERREURS_DE_L_ASSISTANT.delai)
+    // Ses mots à lui, sans délai supposé (jourb-6#2).
+    expect(await messageDErreurDeLAssistant(new FunctionsRelayError(new Response('', { status: 502 })))).toBe(MOTS_DES_ERREURS_DE_L_ASSISTANT.relais)
     expect(await messageDErreurDeLAssistant(http(503, '{"code":"BOOT_ERROR","message":"Function failed to start"}')))
       .toBe(MOTS_DES_ERREURS_DE_L_ASSISTANT.indisponible)
+  })
+
+  it('un relais qui répond aussitôt ne se dit ni « délai » ni « plus précise », et ne dit pas le plafond compté (jourb-6#2)', async () => {
+    // Un 502 ou un 52x du relais arrive sans que la question ait forcément atteint la fonction : ni la cause (le délai), ni le
+    // conseil (raccourcir la question), ni « compte » (certain) ne tiennent ; le 504 et le 546 gardent les leurs.
+    for (const erreur of [new FunctionsRelayError(new Response('', { status: 502 })), http(522, '<html>Connection timed out</html>'),
+      http(503, ''), http(502, 'error code: 502')]) {
+      const phrase = await messageDErreurDeLAssistant(erreur)
+      expect(phrase).toBe(MOTS_DES_ERREURS_DE_L_ASSISTANT.relais)
+      expect(phrase).not.toMatch(/délai|plus précise|compte au plafond/)
+      expect(phrase).toMatch(/a pu compter au plafond/)
+    }
+    expect(await messageDErreurDeLAssistant(http(504, ''))).toBe(MOTS_DES_ERREURS_DE_L_ASSISTANT.delai)
+    expect(await messageDErreurDeLAssistant(http(546, '{"code":"WORKER_LIMIT"}'))).toBe(MOTS_DES_ERREURS_DE_L_ASSISTANT.delai)
+    // La phrase de la fonction l'emporte toujours, même sous un 502.
+    expect(await messageDErreurDeLAssistant(http(502, JSON.stringify({ error: 'Le modèle n’a pas répondu.' })))).toBe('Le modèle n’a pas répondu.')
   })
 
   it('une connexion perdue se dit, et une erreur inconnue aussi, en français', async () => {
