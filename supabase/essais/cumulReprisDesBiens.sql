@@ -21,8 +21,8 @@
 --      d'un autre jour que le 31 décembre qui précède l'année de l'ouverture, ou dans un dossier sans ouverture, n'en porte
 --      aucune (deux refus, à leurs mots), une dotation déjà écrite s'y retire encore ; sans cumul, le calcul d'hier ; le client
 --      se fait refuser ;
---   5. LE FIGEMENT : un exercice validé qui suit la date du cumul le fige — ni changé, ni retiré, ni posé sur un bien qui n'en
---      avait pas, ni emporté dans un autre dossier, au chef comme au propriétaire hors de la RLS, sous les mots
+--   5. LE FIGEMENT : un exercice validé qui suit la date du cumul le fige — ni changé (son montant, ou sa date seule), ni retiré,
+--      ni posé sur un bien qui n'en avait pas, ni emporté dans un autre dossier, au chef comme au propriétaire hors de la RLS, sous les mots
 --      d'`exercice_fige` ; le reste du bien se modifie encore ; un exercice validé à la date même du cumul ne le fige pas ; sans
 --      exercice validé, il change.
 --
@@ -267,7 +267,13 @@ begin
         $q$(select cumul_repris::text from immobilisations where id = '{BA}')$q$, 'OK', '2100'),
       (33, '5h. le contrôle positif : sans exercice validé, le cumul repris change',
         null, 'chef', $q$update immobilisations set cumul_repris = 2100 where id = '{BA}';$q$,
-        $q$(select cumul_repris::text from immobilisations where id = '{BA}')$q$, 'OK', '2100')
+        $q$(select cumul_repris::text from immobilisations where id = '{BA}')$q$, 'OK', '2100'),
+      -- Le filet du 01/01/2027 (lot base-B01) : la date du cumul entre dans ce que la garde compare (les cas 26 à 30 changent
+      -- le montant, le retirent, le posent ou le déplacent) ; BA ne porte aucune écriture validée, `garder_bien_valide` ne le
+      -- fige donc pas à sa place.
+      (34, '5i. … ni sa date seule, son montant inchangé : le plan ne repart pas d''un autre jour sous un exercice validé',
+        valide_2025, 'chef', $q$update immobilisations set cumul_repris_au = '2025-12-31' where id = '{BA}';$q$,
+        null, '23514', fige)
     ) as v(rang, etape, pose, qui, geste, relu, code, attendu) order by rang
     loop
       v_code := 'OK';

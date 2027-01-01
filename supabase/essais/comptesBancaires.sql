@@ -9,9 +9,10 @@
 -- contrôle sans le sien se refuse ; la jambe de banque d'un mouvement (le 512 du principal, celui du rôle réglé au plan ;
 -- celui d'un autre compte depuis son 1er janvier, et le principal avant, MCB-Q7) ; les refus d'un compte (le compte d'un
 -- rôle du plan, d'un autre compte, une forme ou une date fausses, un second principal, un premier compte qui n'est pas
--- le principal, jugé à la fin de la transaction) ; le compte et la date figés au premier mouvement, le libellé toujours
--- modifiable, le rang jamais ; un mouvement qui ne change pas de compte, ni ne prend celui d'un autre dossier ; la période
--- d'un compte qui encadre ses mouvements, dans les deux sens ; le fichier d'un relevé et ses mouvements d'un seul compte,
+-- le principal, jugé à la fin de la transaction) ; le compte et la date figés au premier mouvement ou au premier relevé, le
+-- libellé toujours modifiable, le rang et le dossier jamais ; un mouvement qui ne change pas de compte, ni ne prend celui d'un
+-- autre dossier ; la période d'un compte qui encadre ses mouvements, dans les deux sens (un mouvement inséré ou redaté hors
+-- d'elle, une ouverture ou une clôture qui en laisserait un dehors) ; le fichier d'un relevé et ses mouvements d'un seul compte,
 -- dans les deux sens ; le plan qui ne prend pas le compte d'un compte bancaire, et l'inverse ; ce que le client « Banque »
 -- lit (MCB-Q8), sans la case rien, et qu'il n'écrit pas ; un compte sans accès qui ne crée ni n'apprend rien ; un chef qui
 -- n'est pas super-administrateur ; le catalogue. Ce qu'une suppression rencontre (un compte qui porte un mouvement, le
@@ -212,7 +213,45 @@ begin
         '23514', 'Un compte bancaire se clôt le jour de son ouverture ou après.'),
       (36, '36. le principal ne porte ni compte ni date à lui (23514)', null, 'chef',
         $q$insert into comptes_bancaires (dossier_id, libelle, principal, compte, compte_propre_depuis) values ('{DB}', 'ESSAI', true, '512100', '2026-01-01') returning id::text$q$,
-        '23514', 'Le compte principal suit le compte de banque du plan du dossier : il ne porte ni compte ni date à lui.')
+        '23514', 'Le compte principal suit le compte de banque du plan du dossier : il ne porte ni compte ni date à lui.'),
+      -- Le filet du 01/01/2027 (lot base-B01) : chaque moitié d'une condition de `garder_comptes_bancaires` et de
+      -- `poser_compte_bancaire` que les cas 15, 18, 21 et 22 laissaient sans témoin. Le dossier : ni un compte ni son principal
+      -- ne passent dans un autre dossier, même quand la policy l'admettrait (le chef suit les deux) — ni vers un dossier qui a
+      -- déjà son principal (le cas du second compte), ni vers un dossier qui n'en a pas (le cas du principal : l'index d'un
+      -- seul principal par dossier ne le retiendrait pas).
+      (37, '37. un compte ne change pas de dossier, même vers un dossier qui a son principal (23514)',
+        $p${M1} {SEC} insert into lignes_bancaires (dossier_id, date, libelle, montant) values ('{DB}', '2025-06-10', 'ESSAI MCB1 DB', -1);
+           insert into lignes_bancaires (dossier_id, compte_bancaire_id, date, libelle, montant) values ('{DA}', '{S}', '2026-01-02', 'ESSAI MCB1', -3);$p$, 'chef',
+        $q$update comptes_bancaires set dossier_id = '{DB}' where id = '{S}' returning id::text$q$,
+        '23514', 'Un compte bancaire ne change ni de dossier ni de rang : le principal le reste, un autre compte aussi.'),
+      (38, '38. ni le principal, vers un dossier qui n''a aucun compte (23514)', '{M1}', 'chef',
+        $q$update comptes_bancaires set dossier_id = '{DB}' where id = {PDA} returning id::text$q$,
+        '23514', 'Un compte bancaire ne change ni de dossier ni de rang : le principal le reste, un autre compte aussi.'),
+      -- La date du 512 propre figée au premier mouvement (le cas 15 ne change que le compte), et au premier relevé seul.
+      (39, '39. la date depuis laquelle un compte tient son 512 ne change plus dès son premier mouvement (23514)',
+        $p${M1} {SEC} insert into lignes_bancaires (dossier_id, compte_bancaire_id, date, libelle, montant) values ('{DA}', '{S}', '2026-01-02', 'ESSAI MCB1', -3);$p$, 'chef',
+        $q$update comptes_bancaires set compte_propre_depuis = '2025-01-01' where id = '{S}' returning compte_propre_depuis::text$q$,
+        '23514', 'Le compte bancaire « ESSAI MCB1 SECOND » porte déjà des mouvements ou des relevés : son compte du plan et la date depuis laquelle il le tient ne changent plus.'),
+      (40, '40. … ni dès son premier relevé, sans aucun mouvement (23514)',
+        $p${M1} {SEC} insert into controles_releves_bancaires (dossier_id, compte_bancaire_id, source_fichier, solde_initial, solde_final, somme_mouvements, ecart, coherent)
+           values ('{DA}', '{S}', 'essai-mcb1-s.csv', 0, 0, 0, 0, true);$p$, 'chef',
+        $q$update comptes_bancaires set compte_propre_depuis = '2025-01-01' where id = '{S}' returning compte_propre_depuis::text$q$,
+        '23514', 'Le compte bancaire « ESSAI MCB1 SECOND » porte déjà des mouvements ou des relevés : son compte du plan et la date depuis laquelle il le tient ne changent plus.'),
+      -- La période : une ouverture après un mouvement du compte (le cas 22 ne joue que la clôture) ; un mouvement après la
+      -- clôture, inséré ou redaté (le cas 21 ne joue que l'ouverture ; le second garde la colonne `date` du déclencheur).
+      (41, '41. une ouverture après un mouvement du compte se refuse (23514)',
+        $p${M1} {SEC} insert into lignes_bancaires (dossier_id, compte_bancaire_id, date, libelle, montant) values ('{DA}', '{S}', '2026-01-05', 'ESSAI MCB1', -1);$p$, 'chef',
+        $q$update comptes_bancaires set ouvert_le = '2026-02-01' where id = '{S}' returning id::text$q$,
+        '23514', 'Le compte bancaire « ESSAI MCB1 SECOND » porte des mouvements hors de la période qu''on lui donne : ses dates d''ouverture et de clôture les encadrent.'),
+      (42, '42. un mouvement après la clôture de son compte se refuse (23514)',
+        $p${M1} {SEC} update comptes_bancaires set clos_le = '2026-06-30' where id = '{S}';$p$, 'chef',
+        $q$insert into lignes_bancaires (dossier_id, compte_bancaire_id, date, libelle, montant) values ('{DA}', '{S}', '2026-07-15', 'ESSAI MCB1', -1) returning id::text$q$,
+        '23514', 'Le mouvement du 15/07/2026 tombe hors de la période du compte bancaire « ESSAI MCB1 SECOND » : ses dates d''ouverture et de clôture l''encadrent.'),
+      (43, '43. … et un mouvement redaté après elle aussi (23514)',
+        $p${M1} {SEC} insert into lignes_bancaires (dossier_id, compte_bancaire_id, date, libelle, montant) values ('{DA}', '{S}', '2026-06-10', 'ESSAI MCB1', -1);
+           update comptes_bancaires set clos_le = '2026-06-30' where id = '{S}';$p$, 'chef',
+        $q$update lignes_bancaires set date = '2026-07-15' where compte_bancaire_id = '{S}' returning id::text$q$,
+        '23514', 'Le mouvement du 15/07/2026 tombe hors de la période du compte bancaire « ESSAI MCB1 SECOND » : ses dates d''ouverture et de clôture l''encadrent.')
     ) as t(rang, etape, pose, profil, requete, code, attendu) loop
       v_code := 'OK'; v_msg := null; v_obs := null; v_pose := null; v_req := null;
       begin

@@ -18,7 +18,8 @@
 --     TVA collectée sur une ligne à côté, son taux gardé sur la part, une part exonérée au taux zéro ;
 --   - CE QUI est refusé, avec sa RAISON : des parts mal formées (moins de deux, deux cibles, aucune, zéro,
 --     pas au centime, une cible deux fois, une somme qui n'est pas le mouvement), une catégorie d'un autre
---     dossier ou sans compte de résultat, une part de recette d'un dossier assujetti sans son taux, un
+--     dossier, sans compte de résultat ou sans compte du tout (sa part n'irait pas au compte du dirigeant),
+--     une part de recette d'un dossier assujetti sans son taux, un
 --     taux sur une part de dépense, sur la part personnelle, sur un dossier exonéré ou hors de la liste,
 --     une TVA mal répartie, une écriture qui ne
 --     correspond pas, un mouvement déjà rapproché, affecté, personnel ou d'emprunt, un mouvement de zéro
@@ -397,9 +398,11 @@ begin
   -- catégorie du dossier (`classes_des_categories`, PC7-Q2) ni une commune (`classes_des_categories_communes`, PC7Q2-Q1)
   -- ne se posent plus hors des classes 6 et 7 : la catégorie sans compte de résultat se pose déclencheurs de `categories`
   -- coupés le temps de l'écrire, comme une catégorie posée avant la garde, et la fonction la refuse à l'emploi par le même
-  -- contrôle.
+  -- contrôle. 23b (le filet du 01/01/2027, lot base-B01) : une catégorie du dossier SANS compte, que la garde admet (« un
+  -- compte nul attend le sien »), posée déclencheurs en place ; l'écriture proposée est celle qu'une fonction qui ne la
+  -- refuserait pas composerait (sa part au compte du dirigeant, par le `coalesce` des lignes des parts) : refusée quand même.
   for obs in select unnest(array['22. une catégorie d''un autre dossier', '23. une catégorie sans compte de résultat',
-                                 '24. une part de recette sans taux, dossier assujetti']) loop
+                                 '23b. une catégorie sans compte du tout', '24. une part de recette sans taux, dossier assujetti']) loop
     accepte := false; code_recu := null; message := null;
     begin
       if obs like '22.%' then
@@ -410,6 +413,9 @@ begin
         insert into categories (code, libelle, dossier_id, compte_comptable, poste_2035)
         values ('essai_ventilation', 'Essai sans résultat', dossier_test, '471000', null) returning id into cat_autre;
         alter table categories enable trigger user;
+      elsif obs like '23b.%' then
+        insert into categories (code, libelle, dossier_id, compte_comptable, poste_2035)
+        values ('essai_ventilation', 'Essai sans compte', dossier_test, null, null) returning id into cat_autre;
       else
         update dossiers set assujetti_tva = true where id = dossier_test;
       end if;
@@ -417,6 +423,13 @@ begin
       perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role','authenticated')::text, true);
       if obs like '24.%' then
         perform ventiler_mouvement_bancaire(credit.id, parts_remise, ecriture_remise);
+      elsif obs like '23b.%' then
+        perform ventiler_mouvement_bancaire(debit.id, jsonb_build_array(
+          jsonb_build_object('categorie_id', cat_autre, 'montant', -p1),
+          jsonb_build_object('categorie_id', cat_frais.id, 'montant', -p2)), jsonb_build_array(
+          jsonb_build_object('compte', '512000', 'sens', 'credit', 'montant', tot),
+          jsonb_build_object('compte', '108000', 'sens', 'debit', 'montant', p1),
+          jsonb_build_object('compte', cat_frais.compte_comptable, 'sens', 'debit', 'montant', p2)));
       else
         perform ventiler_mouvement_bancaire(debit.id, jsonb_build_array(
           jsonb_build_object('categorie_id', cat_autre, 'montant', -p1),
@@ -431,6 +444,7 @@ begin
       not accepte and code_recu = '22023' and message = case
         when obs like '22.%' then 'Cette catégorie n''existe pas pour ce dossier.'
         when obs like '23.%' then 'La catégorie « Essai sans résultat » n''a pas de compte de charge ou de produit (classe 6 ou 7).'
+        when obs like '23b.%' then 'La catégorie « Essai sans compte » n''a pas de compte de charge ou de produit (classe 6 ou 7).'
         else 'Sur un dossier assujetti à la TVA, la part « ' || cat_recettes.libelle || ' » est une recette : choisis son taux, ou « exonérée ».' end);
   end loop;
 

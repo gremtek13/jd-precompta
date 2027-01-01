@@ -11,7 +11,8 @@
 -- et à leurs mots (une empreinte qui n'est pas celle de l'exercice validé, un exercice non validé, un manifeste ou des
 -- comptes illisibles, un exercice dont l'empreinte ne se vérifie plus) ; ni l'insertion directe hors du
 -- super-administrateur, ni la mise à jour, ni la suppression ; le client ne lit rien. LA CONSERVATION : posée et levée par
--- le chef seul ; refusée sur un dossier qui a un accès client, sans exercice validé, ou déjà conservé ; son terme, le 31
+-- le chef seul, la levée ne touchant que son dossier (ni un autre du cabinet, ni celui d'un autre cabinet) ; refusée sur un
+-- dossier qui a un accès client, sans exercice validé, ou déjà conservé ; son terme, le 31
 -- décembre de la dixième année qui suit le dernier exercice validé ; dans un dossier conservé, aucune pièce, écriture,
 -- accès ni validation, le super-administrateur compris ; une conservation ne se réécrit pas, et ne cohabite pas avec un
 -- accès client. LA SUPPRESSION : refusée par un chef qui n'est pas super-administrateur tant qu'une conservation court,
@@ -61,6 +62,9 @@ declare
   d6 constant uuid := '1a500000-0000-4000-8000-0000000000d6';
   d7 constant uuid := '1a500000-0000-4000-8000-0000000000d7';
   d8 constant uuid := '1a500000-0000-4000-8000-0000000000d8';
+  -- Le dossier d'un AUTRE cabinet, jetable, conservé au contrôle 9 (la levée ne touche que son dossier).
+  d9 constant uuid := '1a500000-0000-4000-8000-0000000000d9';
+  autre_cabinet constant uuid := '1a500000-0000-4000-8000-0000000000ca';
   super constant text := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
   -- Le chef du cabinet qui n'est pas super-administrateur : un compte jetable, créé par l'essai (sur une réplique seulement),
   -- promu au contrôle 6. Le client de d2 est le compte client d'essai, qui n'entre jamais dans l'équipe : la n° 48
@@ -217,9 +221,24 @@ begin
     r = '23514:Ce dossier est conservé jusqu’au 31/12/2036 : il ne se supprime pas avant. Seul le super-administrateur le retire plus tôt.');
   r := pg_temp.essayer(membre, format('select lever_la_conservation(''%s'')::text', d1));
   insert into essai_dp values (9, 'un membre de l''équipe ne lève pas la conservation', '42501', r, r like '42501:Seul le chef%');
+  -- Le filet du 01/01/2027 (lot base-B01) : la levée ne touche que la conservation de SON dossier. La fonction est security
+  -- definer (son `update` passe la RLS) et la garde de la table admet une levée qui ne change que `levee_le` et `levee_par` :
+  -- seul son filtre de dossier la retient. Avant que le chef lève d1, un dossier jetable d'un autre cabinet, 2025 validé,
+  -- conservé par le propriétaire (comme la restauration la poserait) ; après, lui et d7, du même cabinet, restent conservés.
+  insert into cabinets (id, nom) values (autre_cabinet, 'ESSAI INAL5 AUTRE CABINET');
+  -- Un cabinet neuf n'a que le socle : sa tenue ouverte, comme celle d'un cabinet qui a validé un exercice.
+  insert into options_des_cabinets (cabinet_id, module, ouverte) values (autre_cabinet, 'tenue', true);
+  insert into dossiers (id, nom, cabinet_id, mode_comptable, compte_notes_de_frais) values (d9, 'ESSAI INAL5 D9', autre_cabinet, 'tresorerie', '455000');
+  insert into exercices_valides (dossier_id, annee, valide_le, valide_par, mode_comptable, nb_lignes, nb_ecritures, total_debit, total_credit, empreinte, declaration)
+    values (d9, 2025, now(), super::uuid, 'tresorerie', 0, 0, 0, 0, public.empreinte_exercice(d9, 2025, null), '{}');
+  insert into conservations_des_dossiers (dossier_id, dernier_exercice, jusqu_au, posee_le, posee_par) values (d9, 2025, '2035-12-31', now(), super::uuid);
   r := pg_temp.essayer(chef, format('select lever_la_conservation(''%s'')::text', d1));
   insert into essai_dp values (9, 'le chef la lève (contrôle positif), la ligne reste, levée', 'OK', r,
     r like 'OK:%' and exists (select 1 from conservations_des_dossiers where dossier_id = d1 and levee_le is not null and levee_par = chef::uuid));
+  r := case when exists (select 1 from conservations_des_dossiers where dossier_id = d7 and levee_le is null) then 'conservé' else 'levé' end;
+  insert into essai_dp values (9, 'la levée de d1 ne lève que d1 : d7, du même cabinet, reste conservé', 'conservé', r, r = 'conservé');
+  r := case when exists (select 1 from conservations_des_dossiers where dossier_id = d9 and levee_le is null) then 'conservé' else 'levé' end;
+  insert into essai_dp values (9, '… et le dossier d''un autre cabinet aussi', 'conservé', r, r = 'conservé');
   r := pg_temp.essayer(chef, format('select lever_la_conservation(''%s'')::text', d1));
   insert into essai_dp values (9, 'une conservation levée ne se lève pas deux fois', 'P0002', r, r = 'P0002:Ce dossier n’est pas conservé : rien à lever.');
   r := pg_temp.essayer(null, format($q$update conservations_des_dossiers set levee_le = now() where dossier_id = '%s' and levee_le is not null returning id::text$q$, d1));

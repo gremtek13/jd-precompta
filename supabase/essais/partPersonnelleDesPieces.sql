@@ -13,8 +13,8 @@
 --      personnelle — chacun posé par la fonction et relu, la contrainte jugeant la même ligne ;
 --   3. LES REFUS, à leurs mots : un appelant qui ne suit pas le dossier, une part qui n'est pas celle de la base, l'année d'un repas
 --      qui n'est pas celle de la pièce, une vente, une fraction hors de ]0, 1[, un nombre de repas nul, un avoir de repas, une pièce
---      au registre des immobilisations, une part écrite hors des fonctions (mise à jour, insertion), le montant ou la date d'un
---      repas changés sous la part, un retrait sans part ;
+--      au registre des immobilisations, une part écrite hors des fonctions (mise à jour — sa raison, son auteur ou l'instant de
+--      sa pose —, insertion), le montant, le type ou la date d'un repas changés sous la part, un retrait sans part ;
 --   4. LE FIGEMENT : une écriture validée cite la pièce — la part ne se pose ni ne se retire plus, et la garde du figement refuse
 --      même le propriétaire hors de la RLS ;
 --   5. LA RESTAURATION : le super-administrateur réinsère une pièce avec sa part, et la contrainte refuse une part incohérente ;
@@ -200,7 +200,23 @@ begin
         rattacher_le_second, 'client', $q$insert into pieces (id, dossier_id, storage_path, nom_fichier, type_piece, statut, date_piece, montant_ttc)
           values ('{P9}', '{DA}', '{DA}/partnd-9.pdf', 'p9.pdf', 'achat', 'a_valider', '2026-05-05', 25);$q$,
         $q$(select count(*)::text from pieces where id = '{P9}' and part_personnelle_raison is null)
-           || ' ' || exists (select 1 from super_admins where user_id = '{CLIENT}')::text$q$, 'OK', '1 false')
+           || ' ' || exists (select 1 from super_admins where user_id = '{CLIENT}')::text$q$, 'OK', '1 false'),
+      -- Le filet du 01/01/2027 (lot base-B01). Le type sous la part : la contrainte admet un achat comme une note de frais pour
+      -- les deux raisons, seule la garde retient le passage de l'un à l'autre (le 19 ne joue que le montant, le 20 la date) ; le
+      -- 31, son témoin sans part. L'auteur et l'instant de la pose : la contrainte n'en exige que la présence, seule la garde
+      -- les tient hors des fonctions (le 17 n'écrit que la raison, sur une pièce sans part, que la contrainte refuserait aussi).
+      (30, '30. le type d''une pièce qui porte une part ne change pas sous elle (d''un achat à une note de frais)',
+        pose_repas_p1, 'chef', $q$update pieces set type_piece = 'note_frais' where id = '{P1}';$q$,
+        null, '23514', 'Cette pièce porte une part personnelle : retirez-la avant de changer son montant, son type ou la date d''un repas, puis posez-la de nouveau.'),
+      (31, '31. la même pièce sans part change de type : le refus du 30 tient à la part',
+        null, 'chef', $q$update pieces set type_piece = 'note_frais' where id = '{P1}';$q$,
+        $q$(select type_piece from pieces where id = '{P1}')$q$, 'OK', 'note_frais'),
+      (32, '32. l''auteur d''une part posée ne se réécrit pas hors des fonctions',
+        pose_repas_p1, 'chef', $q$update pieces set part_personnelle_posee_par = '{CLIENT}' where id = '{P1}';$q$,
+        null, '42501', 'La part personnelle d''une pièce ne se pose, ne change et ne se retire que par l''application.'),
+      (33, '33. ni l''instant où elle a été posée',
+        pose_repas_p1, 'chef', $q$update pieces set part_personnelle_posee_le = part_personnelle_posee_le - interval '1 day' where id = '{P1}';$q$,
+        null, '42501', 'La part personnelle d''une pièce ne se pose, ne change et ne se retire que par l''application.')
     ) as v(rang, etape, pose, qui, geste, relu, code, attendu) order by rang
     loop
       v_code := 'OK';
