@@ -843,9 +843,18 @@ function parseDate(raw?: string): string | null {
 // majuscules accentuées et rend "01".."12", celle-ci sans accents et rend un nombre. Les deux ne sont
 // pas fusionnées ici parce que unifier reviendrait à toucher la lecture des cotisations, qui n'est
 // pas couverte par des tests — à faire, mais pas en passant.
+//
+// LES ABRÉVIATIONS USUELLES (relecture adverse du 01/01/2027, edge-extract-piece-1#2) : les deux expressions qui consultent la
+// table admettent un point après le mois, mais la table ne connaissait que les noms complets ; « 12 déc. 2026 », la forme des
+// logiciels de caisse et des sites marchands, faisait perdre la date (« janv. », « sept. », « oct. » et « nov. » ne passaient
+// que par la lecture anglaise du dernier recours). Les abréviations de l'usage français (janv., févr., avr., juil., sept., oct.,
+// nov., déc.) et leurs formes courtes non ambiguës (jan, fev, sep), sans accent comme le reste de la table ; mars, mai, juin et
+// août ne s'abrègent pas. Une forme qui désigne deux mois (« jui », juin ou juillet ; « ma », mars ou mai) n'y entre pas : elle
+// ne se lit pas, plutôt qu'une date inventée.
 const MOIS_PAR_NOM: Record<string, number> = {
   janvier: 1, fevrier: 2, mars: 3, avril: 4, mai: 5, juin: 6,
   juillet: 7, aout: 8, septembre: 9, octobre: 10, novembre: 11, decembre: 12,
+  janv: 1, jan: 1, fevr: 2, fev: 2, avr: 4, juil: 7, sept: 9, sep: 9, oct: 10, nov: 11, dec: 12,
 }
 
 // Accents retirés pour que "février"/"fevrier" et "août"/"aout" tombent sur la même clé : l'OCR rend
