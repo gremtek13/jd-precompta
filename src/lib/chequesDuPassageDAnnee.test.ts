@@ -55,7 +55,15 @@ describe('chequesDuPassageDAnnee', () => {
   it('se tait en engagement et sous un exercice précédent validé', () => {
     expect(cherche([ligne({})], { mode: 'engagement' })).toEqual([])
     expect(cherche([ligne({})], { validees: [2026] })).toEqual([])
-    expect(cherche([ligne({})], { validees: [2027] })).toHaveLength(1)
+    expect(cherche([ligne({})], { validees: [2028] })).toHaveLength(1)
+  })
+
+  // micro-bnc#1 (relecture du 01/01/2027) : l'exercice visé jamais validé (celui d'avant la première année tenue), l'exercice du
+  // mouvement validé fige le mouvement — plus aucun geste ne pouvait éteindre l'attention, nommée pour toujours.
+  it('rien pour un chèque de janvier dont l’exercice est validé, l’exercice visé ne l’étant pas (l’année d’avant la première tenue)', () => {
+    const remise = ligne({ id: 'r', date: '2025-01-06', libelle: 'REMISE CHEQUES N 3', montant: 240 })
+    expect(cherche([remise], { validees: [2025] })).toEqual([])
+    expect(cherche([remise], { validees: [] })).toEqual([{ id: 'r', date: '2025-01-06', montant: 240, sens: 'recu', exerciceVise: 2024 }])
   })
 
   it('écarte ce qui n’entre pas dans la 2035 et ce que le registre des encaissements date déjà', () => {
