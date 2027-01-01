@@ -68,6 +68,51 @@ describe('tauxBce', () => {
     expect(appels.fonction).toBe(1)
   })
 
+  // petites-fonctions#1 (01/01/2027). La fonction enregistre toute la fenêtre de dix jours qu'elle lit : une pièce datée quelques jours
+  // plus tard trouvait en cache la dernière cotation de l'appel d'avant, et la BCE n'était plus redemandée — la pièce du lundi
+  // 08/03/2027 convertie au cours du lundi 01/03, et « Reconvertir » rendait le même. L'absence d'un jour en cache ne prouve pas
+  // qu'il n'a pas été coté.
+  it('appelle la BCE quand le cache ne porte qu’une cotation antérieure à une date ouvrée', async () => {
+    etat.cache = [{ date: '2027-02-26', taux: 1.08 }, { date: '2027-03-01', taux: 1.0812 }]
+    etat.reponseFonction = { taux: 1.0907, date_du_taux: '2027-03-08' }
+    expect(await tauxBce('USD', '2027-03-08')).toEqual({ taux: 1.0907, date: '2027-03-08' })
+    expect(appels.fonction).toBe(1)
+    expect(datesDemandees).toEqual(['2027-03-08'])
+  })
+
+  it('appelle la BCE pour la veille quand le cours du jour n’était pas encore publié au premier dépôt', async () => {
+    // La pièce du matin a mis en cache la cotation de la veille : celle de l'après-midi, même datée, la redemande.
+    etat.cache = [{ date: '2027-03-09', taux: 1.09 }]
+    etat.reponseFonction = { taux: 1.0931, date_du_taux: '2027-03-10' }
+    expect(await tauxBce('USD', '2027-03-10')).toEqual({ taux: 1.0931, date: '2027-03-10' })
+    expect(appels.fonction).toBe(1)
+  })
+
+  it('sert sans appel la cotation d’un vendredi pour le samedi ou le dimanche qui le suivent', async () => {
+    // La BCE ne cote pas le week-end : aucune cotation ne peut manquer entre le vendredi et le dimanche.
+    etat.cache = [{ date: '2027-03-05', taux: 1.0855 }]
+    expect(await tauxBce('USD', '2027-03-06')).toEqual({ taux: 1.0855, date: '2027-03-05' })
+    expect(await tauxBce('USD', '2027-03-07')).toEqual({ taux: 1.0855, date: '2027-03-05' })
+    expect(appels.fonction).toBe(0)
+    // Un jeudi pour le samedi (le vendredi férié, ou pas encore en cache) ne suffit pas, ni le vendredi pour le lundi.
+    etat.cache = [{ date: '2027-03-04', taux: 1.0801 }]
+    etat.reponseFonction = { taux: 1.0855, date_du_taux: '2027-03-05' }
+    expect(await tauxBce('USD', '2027-03-06')).toEqual({ taux: 1.0855, date: '2027-03-05' })
+    etat.cache = [{ date: '2027-03-05', taux: 1.0855 }]
+    etat.reponseFonction = { taux: 1.0907, date_du_taux: '2027-03-08' }
+    expect(await tauxBce('USD', '2027-03-08')).toEqual({ taux: 1.0907, date: '2027-03-08' })
+    expect(appels.fonction).toBe(2)
+  })
+
+  it('une BCE injoignable, un cache qui ne porte qu’une cotation antérieure : aucun taux, jamais le cours périmé', async () => {
+    etat.cache = [{ date: '2027-03-01', taux: 1.0812 }]
+    etat.reponseFonction = null
+    etat.erreurFonction = { message: 'indisponible' }
+    const erreur = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expect(await tauxBce('USD', '2027-03-08')).toBeNull()
+    erreur.mockRestore()
+  })
+
   it('ne cherche aucun taux pour l’euro', async () => {
     expect(await tauxBce('EUR', '2025-07-09')).toBeNull()
     expect(appels.cache + appels.fonction).toBe(0)

@@ -32,6 +32,20 @@ async function lireCache(devise: string, date: string): Promise<Cotation[]> {
   return (data ?? []) as Cotation[]
 }
 
+// LE CACHE NE PROUVE QUE CE QU'IL PORTE (petites-fonctions#1, 01/01/2027). `taux-change-bce` enregistre toute la fenêtre de dix jours
+// qu'elle lit : une pièce datée quelques jours plus tard y trouvait la dernière cotation de l'appel d'avant, et la BCE n'était plus
+// redemandée — la facture du lundi 08/03 convertie au cours du lundi 01/03, et « Reconvertir » rendait le même cours. L'absence d'un
+// jour en cache ne prouve pas qu'il n'a pas été coté. Le cache ne sert donc que la cotation de la date même, ou celle du vendredi
+// pour le samedi ou le dimanche qui le suivent (la BCE ne cote pas le week-end : rien ne peut manquer entre les deux). Tout autre
+// écart — un jour férié TARGET, le cours du jour pas encore publié au dépôt du matin — repasse par la fonction, qui rend la
+// dernière cotation publiée à la date, et complète le cache.
+function aucuneCotationNePeutManquer(dateDeLaCotation: string, date: string): boolean {
+  if (dateDeLaCotation === date) return true
+  const jour = new Date(`${date}T00:00:00Z`).getUTCDay()
+  const vendredi = jour === 6 ? dateMoinsJours(date, 1) : jour === 0 ? dateMoinsJours(date, 2) : null
+  return vendredi !== null && dateDeLaCotation === vendredi
+}
+
 export interface TauxTrouve {
   taux: number
   /** Date de la cotation retenue — pas forcément celle de la pièce : week-ends et jours fériés. */
@@ -51,7 +65,7 @@ export async function tauxBce(devise: string, date: string): Promise<TauxTrouve 
   if (devise === DEVISE_PIVOT) return null
 
   const enCache = tauxApplicable(await lireCache(devise, date), date)
-  if (enCache) return { taux: enCache.taux, date: enCache.date }
+  if (enCache && aucuneCotationNePeutManquer(enCache.date, date)) return { taux: enCache.taux, date: enCache.date }
 
   const { data, error } = await supabase.functions.invoke('taux-change-bce', {
     body: { devise, date },
