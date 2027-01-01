@@ -207,6 +207,28 @@ export default function EquipePage() {
     load()
   }
 
+  // RELIRE LES CHEFS JUSTE AVANT D'ÉCRIRE SUR SA PROPRE LIGNE (equipe#1) : la ligne de soi n'est libre que si la liste lue montre
+  // un autre chef ; restée ouverte, elle peut le montrer encore quand il s'est rétrogradé ou retiré depuis, et le cabinet
+  // perdait son dernier chef. Rend vrai quand un AUTRE chef du cabinet est lu en base, en entier ; sinon le dit et relit la
+  // liste. Deux chefs qui se rétrogradent au même instant restent hors de portée de l'écran (la base seule le tiendrait).
+  async function unAutreChefReste(): Promise<boolean> {
+    const soi = session?.user.id
+    const chefs = await lireTout<Pick<CabinetAdmin, 'user_id' | 'role'>>((debut, fin) =>
+      supabase.from('cabinet_admins').select('user_id, role', { count: 'exact' })
+        .eq('cabinet_id', monCabinetId!).eq('role', 'comptable_en_chef').order('user_id').range(debut, fin),
+    )
+    if (!chefs.complete) {
+      window.alert(`Les chefs du cabinet n’ont pas pu être relus (${chefs.motif ?? 'lecture incomplète'}) : rien n’a été changé.`)
+      return false
+    }
+    if (!chefs.lignes.some((c) => c.role === 'comptable_en_chef' && c.user_id !== soi)) {
+      window.alert(SEUL_CHEF_DU_CABINET)
+      await load()
+      return false
+    }
+    return true
+  }
+
   // Le rôle d'un membre : la mise à jour lit la ligne qu'elle a écrite — une ligne que la base écarte sans erreur (le membre
   // retiré entre-temps, ou refusé) laissait la liste se relire sur l'ancien rôle sans un mot. Sous son verrou, relâché après
   // la relecture ; visée dans CE cabinet, la clé de `cabinet_admins` étant (user_id, cabinet_id).
@@ -215,6 +237,7 @@ export default function EquipePage() {
     roleEnCours.current = true
     setRoleEnVol(true)
     try {
+      if (m.user_id === session?.user.id && nouveauRole !== 'comptable_en_chef' && !(await unAutreChefReste())) return
       const { data: ecrite, error } = await supabase.from('cabinet_admins').update({ role: nouveauRole })
         .eq('user_id', m.user_id).eq('cabinet_id', monCabinetId).select('user_id').maybeSingle()
       if (error || !ecrite) {
@@ -238,6 +261,7 @@ export default function EquipePage() {
     setRetraitEnVol(true)
     try {
       if (!window.confirm(`Retirer ${m.email ?? 'ce membre'} du cabinet ? Son compte de connexion n'est pas supprimé, seul son accès l'est.`)) return
+      if (m.user_id === session?.user.id && !(await unAutreChefReste())) return
       const { data: retire, error: erreurRetrait } = await supabase.from('cabinet_admins').delete()
         .eq('user_id', m.user_id).eq('cabinet_id', monCabinetId).select('user_id').maybeSingle()
       const error = erreurRetrait ?? (retire ? null : AUCUNE_LIGNE_RETIREE)

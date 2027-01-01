@@ -32,6 +32,8 @@ const faux = vi.hoisted(() => ({
   membres: [] as unknown[],
   // Combien de fois la liste des membres a été lue (la relecture d'après une réponse perdue).
   lecturesDesMembres: 0,
+  // Les mises à jour et suppressions envoyées à `cabinet_admins` (equipe#1).
+  ecritures: [] as { geste: 'update' | 'delete'; valeur?: unknown }[],
 }))
 
 vi.mock('../lib/supabase', () => ({
@@ -42,8 +44,12 @@ vi.mock('../lib/supabase', () => ({
       const lignes = table === 'cabinet_admins' ? faux.membres : []
       if (table === 'cabinet_admins') faux.lecturesDesMembres += 1
       const chaine: Record<string, unknown> = {}
+      let ecrite = false
       Object.assign(chaine, {
         select: () => chaine,
+        update: (valeur: unknown) => { faux.ecritures.push({ geste: 'update', valeur }); ecrite = true; return chaine },
+        delete: () => { faux.ecritures.push({ geste: 'delete' }); ecrite = true; return chaine },
+        maybeSingle: () => Promise.resolve({ data: ecrite ? { user_id: 'u1' } : null, error: null }),
         eq: () => chaine,
         order: () => chaine,
         range: () => chaine,
@@ -79,6 +85,7 @@ beforeEach(() => {
   faux.suite = []
   faux.membres = []
   faux.lecturesDesMembres = 0
+  faux.ecritures = []
 })
 
 // Une porte laissée par un test qui échoue ne doit pas faire échouer les suivants.
@@ -532,6 +539,45 @@ describe('EquipePage — la ligne du seul chef du cabinet', () => {
     expect(screen.getAllByRole('button', { name: 'Retirer' })).toHaveLength(2)
     expect(screen.getAllByRole('combobox').every((s) => !(s as HTMLSelectElement).disabled)).toBe(true)
     expect(screen.queryByText(SEUL_CHEF_DU_CABINET)).toBeNull()
+  })
+
+  // equipe#1 : la liste lue montre un autre chef, rétrogradé depuis dans sa propre session ; la page, pas relue, l'ignore. Juste
+  // avant d'écrire sur sa propre ligne, l'écran relit les chefs du cabinet : il ne reste que soi, rien ne part.
+  it('un autre chef lu puis rétrogradé entre-temps : sa propre ligne ne se rétrograde ni ne se retire', async () => {
+    faux.membres = [membre('u1'), membre('u2')]
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    await act(async () => { render(<EquipePage />) })
+    const ligneDeSoi = (await screen.findByText(/u1@cabinet-fictif\.fr/)).closest('tr')!
+    faux.membres = [membre('u1'), membre('u2', 'comptable')]
+    await act(async () => { fireEvent.change(within(ligneDeSoi).getByRole('combobox'), { target: { value: 'comptable' } }) })
+    expect(faux.ecritures).toEqual([])
+    expect(alerte).toHaveBeenLastCalledWith(SEUL_CHEF_DU_CABINET)
+    // Relue, la liste fige la ligne de soi : ni « Retirer » ni changement de rôle.
+    expect(within(ligneDeSoi).queryByRole('button', { name: 'Retirer' })).toBeNull()
+    alerte.mockRestore()
+  })
+
+  it('un autre chef lu puis retiré entre-temps : sa propre ligne ne se retire pas', async () => {
+    faux.membres = [membre('u1'), membre('u2')]
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    await act(async () => { render(<EquipePage />) })
+    const ligneDeSoi = (await screen.findByText(/u1@cabinet-fictif\.fr/)).closest('tr')!
+    faux.membres = [membre('u1')]
+    await act(async () => { fireEvent.click(within(ligneDeSoi).getByRole('button', { name: 'Retirer' })) })
+    expect(faux.ecritures).toEqual([])
+    expect(alerte).toHaveBeenLastCalledWith(SEUL_CHEF_DU_CABINET)
+    alerte.mockRestore()
+  })
+
+  it('un autre chef encore chef à la relecture : sa propre ligne se rétrograde', async () => {
+    faux.membres = [membre('u1'), membre('u2')]
+    vi.spyOn(window, 'alert').mockImplementation(() => {})
+    await act(async () => { render(<EquipePage />) })
+    const ligneDeSoi = (await screen.findByText(/u1@cabinet-fictif\.fr/)).closest('tr')!
+    await act(async () => { fireEvent.change(within(ligneDeSoi).getByRole('combobox'), { target: { value: 'comptable' } }) })
+    expect(faux.ecritures).toEqual([{ geste: 'update', valeur: { role: 'comptable' } }])
   })
 })
 
