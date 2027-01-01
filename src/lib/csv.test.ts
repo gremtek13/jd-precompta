@@ -321,3 +321,24 @@ describe('le découpage d’un relevé : un guillemet ou une virgule qui avalent
     expect(refusDuDecoupage('Date;Libellé;Montant\n05/01/2026;CB;-12,50\n')).toBeNull()
   })
 })
+
+describe('Filet du 01/01/2027 — csv', () => {
+  // filet-csv#1 : un montant coupé à la virgule dont la seconde moitié porte la devise (« 50 € », « 30 EUR ») reste un fragment.
+  it('un fichier à virgules dont les montants portent « € » ou « EUR » derrière la virgule décimale se refuse', () => {
+    expect(refusDuDecoupage('Date,Libellé,Montant\n05/01/2026,CB PHARMACIE,-12,50 €\n06/01/2026,VIR PATIENT,45,30 €\n')).toMatch(/virgule/)
+    expect(refusDuDecoupage('Date,Libellé,Montant\n05/01/2026,CB PHARMACIE,-12,50 EUR\n06/01/2026,VIR PATIENT,45,30 EUR\n')).toMatch(/virgule/)
+    // Entre guillemets, le montant reste entier : rien à refuser.
+    expect(refusDuDecoupage('Date,Libellé,Montant\n05/01/2026,CB PHARMACIE,"-12,50 €"\n06/01/2026,VIR PATIENT,"45,30 €"\n')).toBeNull()
+  })
+
+  // filet-csv#2 : au point décimal, une ligne qui a la forme d'un montant coupé (« 8 » puis le solde « 90 ») ne fait pas refuser
+  // le fichier tant que les vraies décimales sont au moins aussi nombreuses.
+  it('un fichier au point décimal dont une ligne a la forme d’un montant coupé se lit, jusqu’à la borne', () => {
+    expect(refusDuDecoupage('Date,Description,Amount,Balance\n05/01/2026,CB PHARMACIE,-12.50,37.50\n06/01/2026,VIR CPAM,45.00,82.50\n07/01/2026,VIR PATIENT,8,90\n'))
+      .toBeNull()
+    // Une ligne coupée, une ligne à décimales : la borne, encore lue.
+    expect(refusDuDecoupage('Date,Description,Amount,Balance\n05/01/2026,CB PHARMACIE,-12.50,37.50\n07/01/2026,VIR PATIENT,8,90\n')).toBeNull()
+    // La ligne coupée seule : refusée.
+    expect(refusDuDecoupage('Date,Description,Amount,Balance\n07/01/2026,VIR PATIENT,8,90\n')).toMatch(/virgule/)
+  })
+})

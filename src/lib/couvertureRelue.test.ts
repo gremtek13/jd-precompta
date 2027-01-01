@@ -614,3 +614,12 @@ describe('les cas de l’essai en base (préparée n° 55)', () => {
     expect(seul([k('jour', 1000, 1005, 5, true, '2026-01-15', '2026-01-15', 'veille_au_soir')])).toBe(TOUS)
   })
 })
+
+describe('Filet du 01/01/2027 — couvertureRelue', () => {
+  // filet-couverture#1 : les lecteurs rangent les contrôles par identifiant (un uuid), donc dans un ordre quelconque. Reçus
+  // février, décembre, janvier, les trois mois se réunissent de nouveau en une seule période, du 1er décembre au 28 février.
+  it('des contrôles reçus dans le désordre se réunissent comme s’ils étaient reçus dans l’ordre', () => {
+    expect(periodesCouvertes([KF, KD, KJ], RELEVE)).toEqual([{ debut: '2025-12-01', fin: '2026-02-28' }])
+    expect(periodesCouvertes([KJ, KF, KD], RELEVE)).toEqual([{ debut: '2025-12-01', fin: '2026-02-28' }])
+  })
+})

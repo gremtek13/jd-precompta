@@ -87,3 +87,12 @@ describe('phraseDesRelevesControlesAtteints', () => {
       .toBe(phraseDesRelevesControlesAtteints(atteints, 'fichier')!.replace('2 opérations de ce fichier tombent', '2 opérations récupérées de la banque tombent'))
   })
 })
+
+describe('Filet du 01/01/2027 — importDansUnMoisCouvert', () => {
+  // filet-import-compte#3 : un fichier sans ses soldes n'écrit aucun contrôle (`fichier` nul) ; un contrôle ancien sans nom de
+  // fichier n'est pas « le sien » et reste atteint : l'avis se dit avant le clic.
+  it('sans contrôle à écrire, un relevé contrôlé sans nom de fichier reste atteint', () => {
+    expect(relevesControlesAtteints(['2026-12-15'], [{ ...controle(), source_fichier: null }], DECEMBRE, null))
+      .toEqual([{ source: null, du: '2026-12-01', au: '2026-12-31', mois: [{ mois: '2026-12', operations: 1 }] }])
+  })
+})

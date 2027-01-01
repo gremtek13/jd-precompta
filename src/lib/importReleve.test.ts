@@ -738,3 +738,48 @@ describe('douteDeLaDerniereLigne', () => {
 // Le type rendu par la détection porte tout ce que l'écran règle : une forme qui en perdrait un champ ne compilerait pas.
 const _detectionComplete: (d: DetectionDesColonnes) => ReglageDeLImport = (d) => d
 void _detectionComplete
+
+describe('Filet du 01/01/2027 — csv (détection sans en-tête)', () => {
+  // filet-csv#3 : sans en-tête, les crédits positifs AVANT les débits négatifs : la colonne négative (la 4e) est le débit.
+  it('sans en-tête, la colonne des débits négatifs après celle des crédits : un Débit / Crédit rangé, sans doute', () => {
+    const r = lire(utf8('05/03/2025;VIR CPAM;120,00;\n06/03/2025;CB PHARMACIE;;-12,50\n07/03/2025;PRLV ORANGE;;-40,00\n'))
+    expect(r.detection).toMatchObject({ format: 'debit_credit', colDebit: 3, colCredit: 2, doute: null })
+    expect(r.releve.operations.map((o) => o.montant)).toEqual([120, -12.5, -40])
+    expect(r.releve.ecartees).toEqual([])
+  })
+})
+
+describe('Filet du 01/01/2027 — importReleve', () => {
+  const reglage = (o: Partial<ReglageDeLImport> = {}): ReglageDeLImport => ({
+    colDate: 0, colLibelle: 1, hasHeader: true, format: 'debit_credit', colMontant: 2, colDebit: 2, colCredit: 3, colSolde: 4, ...o,
+  })
+  const DEBUT = [['02/01/2025', 'VIR CPAM', '', '120,00', '1120,00'], ['03/01/2025', 'CB', '20,00', '', '1100,00']]
+
+  // filet-import-releve#2 : une ligne écartée qui pouvait être un mouvement (une date illisible, un débit et un crédit à la fois)
+  // manque à l'arithmétique du solde courant : la colonne se tait, et aucun solde ne part au contrôle. Sans elle, le parcours
+  // 1 120 − 20 = 1 100 se prouverait et le contrôle se dirait cohérent à 1 100 €, la dépense de 30 € absente.
+  it('une date illisible en bout de fichier fait taire la colonne du solde courant', () => {
+    const r = interpreterReleve([...DEBUT, ['31/02/2025', 'CB PHARMACIE', '30,00', '', '1070,00']], reglage(), AUCUNE_DECISION, [], '2099-12-31')
+    expect(r.ecartees).toEqual([{ raison: 'date illisible', nombre: 1 }])
+    expect(r.soldeCourant).toEqual({ etat: 'muet', raison: 'lignes écartées', nombre: 1 })
+    expect(r.soldesDuControle).toEqual([])
+  })
+  it('un débit et un crédit à la fois en bout de fichier font taire la colonne du solde courant', () => {
+    const r = interpreterReleve([...DEBUT, ['04/01/2025', 'DEUX MONTANTS', '30,00', '10,00', '1080,00']], reglage(), AUCUNE_DECISION, [], '2099-12-31')
+    expect(r.ecartees).toEqual([{ raison: 'débit et crédit à la fois', nombre: 1 }])
+    expect(r.soldeCourant).toEqual({ etat: 'muet', raison: 'lignes écartées', nombre: 1 })
+    expect(r.soldesDuControle).toEqual([])
+  })
+
+  // filet-import-releve#3 : en Débit / Crédit, un zéro de remplissage (« 0,00 ») en Débit n'est pas la cellule du montant ; la
+  // dernière ligne, « 120 » sans décimales, est dite.
+  it('le doute de la dernière ligne lit la cellule remplie quand le Débit porte un zéro de remplissage', () => {
+    const texte = 'Date;Libellé;Débit;Crédit\n02/01/2025;CB PHARMACIE;45,20;0,00\n03/01/2025;CB BOULANGERIE;12,30;0,00\n04/01/2025;VIR CPAM;0,00;120'
+    const rows = parseCsv(texte)
+    const detection = detectColumnMapping(rows)
+    const { donnees, retirees } = lignesDeDonnees(rows, detection.hasHeader, detection.ligneEnTete)
+    const releve = interpreterReleve(donnees, detection, AUCUNE_DECISION, retirees, '2099-12-31')
+    expect(releve.operations.map((o) => o.montant)).toEqual([-45.2, -12.3, 120])
+    expect(douteDeLaDerniereLigne(donnees, detection, releve, true)).toMatch(/« VIR CPAM ».*seule dont le montant n’a pas de décimales/)
+  })
+})
