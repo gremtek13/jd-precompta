@@ -49,7 +49,8 @@ export interface PropsFicheSolde {
   nommer: (reference: { type: TypeDeReference; id: string }) => string | null
   occupe: boolean
   erreur: string | null
-  onDecider: (decision: DecisionComposee) => void
+  // Rend vrai quand la décision est écrite : la saisie repart alors à vide ; refusée, elle reste pour être corrigée.
+  onDecider: (decision: DecisionComposee) => Promise<boolean>
   // Rapporte si une saisie attend : la garde du volet le consulte. Doit être une fonction STABLE.
   onModifiee: (modifiee: boolean) => void
   onFermer: () => void
@@ -82,10 +83,20 @@ export default function FicheSolde(p: PropsFicheSolde) {
   const [citerPreuve, setCiterPreuve] = useState(false)
   const [repriseDe, setRepriseDe] = useState<string | null>(null)
   const [recherche, setRecherche] = useState('')
+  // LA DÉCISION QUE LA SAISIE REMPLACERA, RETENUE au premier changement (revision-ecran#1, relecture du 01/01/2027), comme la
+  // conclusion d'un cycle (FicheCycle) et l'explication (FicheExplication) : une relecture qui apporte la décision d'un collègue
+  // ne remonte plus le formulaire (RevisionTab le clé par exercice et compte seulement), et le module dit avant le clic « Une
+  // autre décision a été prise sur ce compte depuis », la saisie gardée. Sans saisie, rien n'est retenu : la courante fait foi.
+  const [depart, setDepart] = useState<{ id: string | null } | null>(null)
 
   const modifiee = sources.length > 0 || motif !== '' || portee !== 'exercice' || citerPreuve || repriseDe !== null
   const { onModifiee } = p
   useEffect(() => { onModifiee(modifiee) }, [modifiee, onModifiee])
+  const couranteId = c.chaine.courante?.id ?? null
+  useEffect(() => {
+    if (!modifiee) setDepart(null)
+    else setDepart((avant) => avant ?? { id: couranteId })
+  }, [modifiee, couranteId])
 
   const piecesParId = useMemo(() => new Map(p.pieces.map((x) => [minuscules(x.id), x])), [p.pieces])
   const documentsParId = useMemo(() => new Map(p.documents.map((x) => [minuscules(x.id), x])), [p.documents])
@@ -102,8 +113,18 @@ export default function FicheSolde(p: PropsFicheSolde) {
   const instantane = useMemo(() => instantaneDeLaPreuve(c.preuve), [c.preuve])
   const composer = (etat: EtatDecisionRevision): DecisionComposee => ({
     compte: c.compte, soldeCentimes: c.soldeCentimes, etat, motif: motif === '' ? null : motif, portee, sources,
-    preuveApplication: citerPreuve ? instantane : null, remplaceId: c.chaine.courante?.id ?? null, repriseDe,
+    preuveApplication: citerPreuve ? instantane : null, remplaceId: depart === null ? couranteId : depart.id, repriseDe,
   })
+  async function decider(etat: EtatDecisionRevision) {
+    if (!(await p.onDecider(composer(etat)))) return
+    setSources([])
+    setMotif('')
+    setPortee('exercice')
+    setCiterPreuve(false)
+    setRepriseDe(null)
+    setDepart(null)
+    setRecherche('')
+  }
   // Les mots de la base, ses soldes écrits à sa manière (« est de 5000,00 € au débit ») : à l'écran, au format de l'application.
   const refus = BOUTONS.map((b) => {
     const r = refusDeJustifierSolde(argumentsDeJustifierSolde(p.dossierId, p.annee, composer(b.etat)), p.contexte)
@@ -393,7 +414,7 @@ export default function FicheSolde(p: PropsFicheSolde) {
                 className={b.classe}
                 disabled={p.occupe || b.refus !== null}
                 title={b.refus?.message}
-                onClick={() => p.onDecider(composer(b.etat))}
+                onClick={() => { void decider(b.etat) }}
               >
                 {b.libelle}
               </button>

@@ -465,18 +465,20 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
   // lib/useBanquesDuDossier.ts).
   useEffect(() => { if (lecture !== null) relireLesComptes() }, [lecture, relireLesComptes])
 
-  async function decider(decision: DecisionComposee) {
-    if (decisionEnCours.current || cycleEnCours.current || revueEnCours.current || permanentEnCours.current || typeof annee !== 'number') return
+  async function decider(decision: DecisionComposee): Promise<boolean> {
+    if (decisionEnCours.current || cycleEnCours.current || revueEnCours.current || permanentEnCours.current || typeof annee !== 'number') return false
     // Posé AVANT le `try` et avant le premier `await` : un verrou posé après ne verrouille rien.
     decisionEnCours.current = true
     setEnCours(true)
     setErreurDecision(null)
+    let ecrite = false
     try {
       const { error } = await supabase.rpc('justifier_solde', argumentsDeJustifierSolde(dossierId, annee, decision))
       if (error) {
         setErreurDecision({ annee, compte: decision.compte, message: messageErreur(error, 'La décision n’a pas pu être enregistrée.') })
       } else {
         ficheModifiee.current = false
+        ecrite = true
       }
       // Relue dans les deux cas, AVANT de relâcher le verrou : écrite, la décision paraît dans l'historique et l'état du
       // solde change ; refusée, la base a peut-être vu ce que l'écran n'avait pas lu (une autre décision, une écriture).
@@ -485,6 +487,7 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
       decisionEnCours.current = false
       setEnCours(false)
     }
+    return ecrite
   }
 
   async function conclure(cycle: CycleRevision, composee: ConclusionComposee): Promise<boolean> {
@@ -1181,10 +1184,12 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
 
       {compteAffiche && (
         <PanneauDroit nom="solde">
-          {/* `key` : un formulaire par compte, par exercice et par décision courante — une décision écrite repart d'une
-              saisie vide, un refus garde la saisie pour la corriger. */}
+          {/* `key` : un formulaire par compte et par exercice — une décision écrite remet la saisie à vide (`onDecider` rend
+              vrai), un refus la garde pour la corriger, et la décision qu'elle remplace, RETENUE au premier changement, survit à
+              une relecture qui apporte celle d'un collègue : le module dit alors, avant le clic, qu'une autre a été prise
+              (revision-ecran#1). */}
           <FicheSolde
-            key={`${annee}|${compteAffiche.compte}|${compteAffiche.chaine.courante?.id ?? ''}`}
+            key={`${annee}|${compteAffiche.compte}`}
             dossierId={dossierId}
             annee={annee}
             compte={compteAffiche}
