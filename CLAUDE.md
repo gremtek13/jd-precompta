@@ -34,17 +34,13 @@ l'Ordre, l'application est leur logiciel, ou celui d'un praticien qui tient la s
 à la précomptabilité.
 
 **Le MVP, fixé par le cabinet le 28/10/2026** : un premier dossier BNC réel — un praticien en trésorerie —, de la pièce
-à la 2035 de l'exercice 2026, avec la facturation et le relevé importé par fichier ; l'application prête à recevoir ses
-données vers la mi-décembre 2026 (sinon la mi-janvier 2027), la 2035 déposée en mai 2027 par l'expert-comptable, qui
-importe le FEC (MVP-D5). La répétition générale rejoue son année 2025 réelle, dans le même dossier (MVP-D7), comparée à
-la 2035 déposée (MVP-D6) : ses données entrent vers le 20 novembre, leurs préalables avant. Le praticien valide ses
-factures (MVP-D1) ; la caisse entre (MVP-D2), terminée le 04/11/2026 de C1 à C13 — la base, les moteurs, le FEC, les
-écrans du cabinet et du praticien, l'assistant —, ses règles sous « La caisse d'un BNC » (Comptabilité, plus bas) → « LA
-CAISSE D'UN DOSSIER BNC : LA CONCEPTION », « LA CAISSE : LA SAISIE DU PRATICIEN ET LA PIÈCE RÉGLÉE PAR LA CAISSE », « LA
-CAISSE EN PRODUCTION : LES DEUX MIGRATIONS ET LE DRAPEAU LEVÉ », « LA CAISSE ET LE FEC D'UN BNC EN PRODUCTION : LES
-QUATRE MIGRATIONS DU 02/11/2026 » ; le plan Pro de Supabase sauvegarde la base chaque jour depuis le 12/11/2026 (MVP-D3,
-le geste du cabinet fait ; les fichiers du stockage n'y sont pas : le pack et la copie des fichiers les portent). La case « MVP » de la feuille de route marque les lignes qui y comptent, souvent pour une partie,
-et rien d'autre ne passe avant elles → « LE MVP : UN PREMIER DOSSIER BNC RÉEL, VERS LA MI-DÉCEMBRE 2026 ».
+à la 2035 de l'exercice 2026, avec la facturation et le relevé importé par fichier ; la 2035 déposée en mai 2027 par
+l'expert-comptable, qui importe le FEC (MVP-D5). La répétition générale rejoue son année 2025 réelle, dans le même dossier (MVP-D7),
+comparée à la 2035 déposée (MVP-D6). Le praticien valide ses factures (MVP-D1) ; la caisse entre (MVP-D2), ses règles sous « La
+caisse d'un BNC » (Comptabilité, plus bas) → « LA CAISSE D'UN DOSSIER BNC : LA CONCEPTION » ; le plan Pro de Supabase sauvegarde la
+base chaque jour (MVP-D3 ; les fichiers du stockage n'y sont pas : le pack et la copie des fichiers les portent). La case « MVP » de la
+feuille de route marque les lignes qui y comptent, souvent pour une partie, et rien d'autre ne passe avant elles → « LE MVP : UN
+PREMIER DOSSIER BNC RÉEL, VERS LA MI-DÉCEMBRE 2026 ».
 
 **La priorité, fixée par le cabinet le 17/11/2026** : l'offre « précomptabilité + plateforme agréée + assurance maladie
 (NOEMIE) + envoi vers le logiciel de l'expert-comptable » pour les BNC de santé passe devant, sans abandonner le plan
@@ -245,10 +241,12 @@ outils/preparees/ banc.py : les migrations préparées rejouées sur une COPIE d
                   avant et après la chaîne, chacun confronté à la liste fermée `tous` du tableau, `restauration.sql` compris, sur
                   « Démonstration » et `outils/leurre/semis/restauration/complement.sql` → « LA PASSE « TOUS » DU BANC DES PRÉPARÉES ».
 outils/repetition/ enBase.mts : l'année tirée de la répétition écrite dans une RÉPLIQUE par les fonctions de l'application,
-                  validée, ouverte, sauvegardée et restaurée, par l'OFX enchaîné et les jumeaux (12o ; refuse une base `postgres`) → « LA RÉPÉTITION D'UNE ANNÉE, EN BASE ».
-                  `lancer.mjs` : `--second-compte` (12p, 12q) et `--deux-comptes` (redevable, engagement, assistant) pour un second compte au 512 propre, `--bien-repris-et-deux-comptes` (le bien repris d'un praticien et deux comptes au 512 partagé dès 2025, jusqu'à la validation de 2026 ; `--parcours=B4` le retrait d'un import de la 128 dans une année), `--lever=NOM` (un drapeau baissé de src/lib/ levé le temps d'une passe),
-                  `--tout-le-parcours` (12s, les gestes du cabinet), `--praticien` (les écrans du client sous ses accès), `--espace-client` (chaque case avec et sans elle, deux sociétés d’un même client), `--imports` (l'import d'un relevé, cas par cas), `--facturation` (l'écran contre la base, geste par geste), `--revision` (écritures libres et révision), `--assurance-maladie` (paiements NOEMIE, associations, facturé, contrôles, restauration), `--deux-facteurs` (le second temps de la double authentification sur une copie), `--fonctions` (la vraie
-                  source des Edge Functions, prestataires simulés) : à rejouer avant une migration qui touche le relevé, les droits du client ou une fonction.
+                  validée, ouverte, sauvegardée et restaurée, par l'OFX enchaîné et les jumeaux (refuse une base `postgres`) → « LA
+                  RÉPÉTITION D'UNE ANNÉE, EN BASE ». `lancer.mjs` et ses passes (leur objet en tête du fichier) : `--second-compte`,
+                  `--deux-comptes`, `--bien-repris-et-deux-comptes` (`--parcours=B4`), `--lever=NOM` (un drapeau baissé levé le temps
+                  d'une passe), `--tout-le-parcours`, `--praticien`, `--espace-client`, `--imports`, `--facturation`, `--revision`,
+                  `--assurance-maladie`, `--deux-facteurs`, `--fonctions` (la vraie source des Edge Functions, prestataires simulés) :
+                  à rejouer avant une migration qui touche le relevé, les droits du client ou une fonction.
 outils/demonstration/  demonstration.sql : le dossier « Démonstration » (2025 validé, 2026 en cours) à coller par le cabinet,
                   généré sur une réplique par script.mts (des jetons ; l'empreinte SHA-256 d'un fichier absent, aucune
                   PieceRef en double), prouvé par preuve.mts ; fichiers/, DEROULE.md → « LE DOSSIER DE DÉMONSTRATION EN PRODUCTION ».
@@ -270,13 +268,13 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
 - **Dans `.sidebar`, une seule `<nav>`** (sur mobile, la barre du bas) ; texte discret par `--color-text-barre`.
 - **Une rangée de boutons ou de champs passe à la ligne** (`flex-wrap`), jamais ne déborde ; un tableau vit dans un
   `.table-scroll` ; un bouton aligné sur le bas des champs passe par `.field-row.aligne-bas`. Un tableau qui se replie
-  en fiches (`table-empilable`, `data-libelle`) vit dans `.tableau-adaptable` (`tableauxFormulaires.test.ts` ; Clôture et Véhicules, repliés le 20/12/2026, Clôture achevée le 24/12/2026 hors du récapitulatif d'une 2035 validée, compté au nombre près) ; le
+  en fiches (`table-empilable`, `data-libelle`) vit dans `.tableau-adaptable` (`tableauxFormulaires.test.ts`, compté au nombre près, le récapitulatif d'une 2035 validée hors de la règle) ; le
   téléphone ne comprime jamais un tableau ; un nom de fichier porte `.nom-fichier`, une adresse électronique `.courriel`
   → « UN MOT NE SE COUPE PLUS AU MILIEU », « L'ADRESSE D'UN CLIENT NE SE COUPE PLUS AU MILIEU D'UN MOT ».
-- **Les gestes secondaires d'une ligne vont sous un menu « … »** (`components/MenuDeLigne.tsx`, 04/12/2026 ; les factures émises) : aucun geste
+- **Les gestes secondaires d'une ligne vont sous un menu « … »** (`components/MenuDeLigne.tsx` ; les factures émises) : aucun geste
   retiré, un geste refusé y reste, désactivé, avec sa raison ; un test le prend par `src/test/menuDeLigne.ts`, le banc par son aide.
 - **Un tableau de liste se trie par un clic sur l'en-tête** (`lib/triDesTableaux.ts`, `EnTeteTriable`, `SelecteurDeTri` pour
-  le tableau replié, `useTriDuTableau` remis à l'origine au changement de dossier, 16/11/2026) : un type déclaré par
+  le tableau replié, `useTriDuTableau` remis à l'origine au changement de dossier) : un type déclaré par
   colonne, les vides en fin, un tri stable sur l'ordre d'origine de l'écran ; il ordonne l'AFFICHAGE et la fiche
   « précédent / suivant », jamais une sélection, un total, un export ni un lot (`recherchesEtTotaux.test.ts`) → « LE TRI
   DES TABLEAUX PAR UN CLIC SUR L'EN-TÊTE ».
@@ -292,9 +290,9 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
 - **Exercice partagé entre onglets** (`useAnnee()`) : toute vue dont un total dépend de l'exercice le rejoint, jamais un
   `useState` local (exceptions légitimes : « sans date » de `PiecesTab`, `AnneeTabs`, `ChecklistTab`) → « BALAYÉ LE
   21/09/2026, RÉSULTAT NÉGATIF ».
-- **Un nombre saisi se lit par `lib/saisieDecimale.ts` seul** (`components/ChampNombre.tsx`, 18/12/2026) : jamais `type="number"`, `parseFloat` ni `Number(` sur la valeur d'un champ (`saisiesNumeriques.test.ts`, exceptions comptées) — un navigateur à l'interface anglaise rendait « 45,90 » en 4590 ; virgule ou point, espaces en milliers, une saisie ambiguë refusée et dite, une valeur réaffichée à la virgule (`nombreEnSaisie`) → « TROISIÈME VAGUE : LA SAISIE DÉCIMALE ».
-- **Français partout** ; un commentaire dit le POURQUOI. **Le cabinet se vouvoie, le client se tutoie** (NEUF-Q4 (A), `registreDuCabinet.test.ts` :
-  aucun pronom « tu » hors des fichiers exceptés et comptés ; il ne voit pas les impératifs ; `registreDesEdgeFunctions.test.ts` garde de même `supabase/functions/*/index.ts`, pronoms et impératifs connus, chaque exception nommée par fonction et extrait avec son nombre, les « À CORRIGER » en attente ; les refus de la base qui tutoient, une seule migration plus tard, après B6a, VOUV-Q1 et Q2 (A)) → « LES ÉCRANS DU CABINET VOUVOIENT ». **Mutations optimistes** quand c'est simple et sûr ; annuler et
+- **Un nombre saisi se lit par `lib/saisieDecimale.ts` seul** (`components/ChampNombre.tsx`) : jamais `type="number"`, `parseFloat` ni `Number(` sur la valeur d'un champ (`saisiesNumeriques.test.ts`, exceptions comptées) — un navigateur à l'interface anglaise rendait « 45,90 » en 4590 ; virgule ou point, espaces en milliers, une saisie ambiguë refusée et dite, une valeur réaffichée à la virgule (`nombreEnSaisie`) → « TROISIÈME VAGUE : LA SAISIE DÉCIMALE ».
+- **Français partout** ; un commentaire dit le POURQUOI. **Le cabinet se vouvoie, le client se tutoie** (`registreDuCabinet.test.ts` :
+  aucun pronom « tu » hors des fichiers exceptés et comptés ; il ne voit pas les impératifs ; `registreDesEdgeFunctions.test.ts` garde de même `supabase/functions/*/index.ts`, pronoms et impératifs connus, chaque exception nommée par fonction et extrait avec son nombre, les « À CORRIGER » en attente ; les refus de la base qui tutoient, une seule migration plus tard, VOUV-Q1 et Q2 (A)) → « LES ÉCRANS DU CABINET VOUVOIENT ». **Mutations optimistes** quand c'est simple et sûr ; annuler et
   dire l'erreur si l'appel échoue.
 - **Un compte s'accorde par `lib/pluriel.ts`, jamais « (s) » dans un texte neuf** (`accorder`, `forme`, et pour un groupe le gabarit
   `pièce[s] validée[s] qui ne [suit|suivent] plus` d'`accorderLeGroupe` ; zéro et un au singulier) → « LES PLURIELS ACCORDÉS SUR LE PARCOURS DU CABINET ».
@@ -313,52 +311,49 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   `est_chef_du_cabinet()`, `admin_du_dossier()`, `admin_du_cabinet()`, `is_super_admin()` (chacune inclut le
   super-admin). Toute table métier d'un dossier : une policy `FOR ALL to authenticated` sur
   `admin_du_dossier(dossier_id)` ; une table enfant remonte à son parent ; vérifiée par impersonation avant d'être crue.
-- **Toute table neuve qui porte une garde `security definer` porte aussi la porte `_acces_avant_les_gardes`** (en base depuis le
-  15/11/2026, GARDES-Q1 : posée directement, ou sous condition que sa fonction existe), éprouvée par l'étape 32 de `accesAvantLesGardes.sql`
+- **Toute table neuve qui porte une garde `security definer` porte aussi la porte `_acces_avant_les_gardes`** (posée directement, ou
+  sous condition que sa fonction existe), éprouvée par l'étape 32 de `accesAvantLesGardes.sql`
   et, pour les préparées, par `porteDevantLesGardes.test.ts` → « LA PORTE COUVRE LES GARDES DES MIGRATIONS PRÉPARÉES ».
-  **Posée EN CLAIR, jamais dans un bloc `do`** (22/11/2026), que `inventaire.py` ne lit pas : la garde de tête exige sa fonction ;
+  **Posée EN CLAIR, jamais dans un bloc `do`**, que `inventaire.py` ne lit pas : la garde de tête exige sa fonction ;
   `creationsDansLesBlocs.test.ts` refuse toute création dans un bloc, hors de cas nommés et comptés ; l'inventaire compte la
   restrictive de `deux_facteurs_exiges` (sa boucle, ses poses sous condition, son retrait) comme la base, et `socle.sql` la rend
-  `as restrictive` (DF-INV-Q1 (A), 23/11/2026) → « LES PORTES POSÉES EN CLAIR DANS LES PRÉPARÉES », « DF-INV-Q1 ».
+  `as restrictive` → « LES PORTES POSÉES EN CLAIR DANS LES PRÉPARÉES », « DF-INV-Q1 ».
 - **Un prédicat de policy ne doit JAMAIS pouvoir être vrai sans session** : sans `to`, une policy vise `public`, donc
-  `anon` ; toute nouvelle porte `to authenticated`, et plus aucune ne vise `public` depuis la 58 (328) → « Une policy sans clause `to` s'applique à `public` ».
+  `anon` ; toute nouvelle porte `to authenticated`, et plus aucune ne vise `public` → « Une policy sans clause `to` s'applique à `public` ».
 - **Les policies se REJOUENT** (`rls.sql`) : quatre profils, boucle sur `pg_class`, écritures annulées par
   sous-transaction, refus exigé en 42501, des mutations qui doivent virer au rouge ; un bloc dont la migration manque se
   dit EN ATTENTE ; le fichier se rejoue ENTIER, son empreinte comparée à la copie transmise ; ce qui contourne la RLS se
   rejoue aussi, et un refus plpgsql (P0001) exige sa RAISON → « CE QUI CONTOURNE LA RLS ».
-- **La clé d'un fichier déposé ne porte pas son nom** (PATIENT-Q2 (A), 02/12/2026) : `<dossier>/[documents/]<horodatage>-<32 hex>.<ext>`
+- **La clé d'un fichier déposé ne porte pas son nom** : `<dossier>/[documents/]<horodatage>-<32 hex>.<ext>`
   par `lib/cleDuFichier.ts` seule (copiée dans `receive-email`, `cleDuFichierCopie.test.ts`) ; le nom reste dans la ligne, l'écran, le
   pack et le ZIP ; les anciennes clés restent lues.
 - **Stockage** : le premier segment du chemin EST le dossier (`(storage.foldername(name))[1]::uuid`) — un chemin
   non-UUID fait lever le cast pour tout le monde ; le seau `ventes` juge d'abord la FORME du chemin dans un `case`. Une
-  suppression de fichier ne se teste pas en SQL : gardée par une lecture du catalogue (RGPD.md §8.6). La base ne
-  vérifie pas encore que le chemin d'une LIGNE (`pieces.storage_path`, `documents_divers.storage_path`) commence par
-  son dossier, et le client en insère (CFCS-Q1) : tout lecteur qui télécharge ou retire avec les droits du cabinet le
-  vérifie lui-même (`lib/cheminDuDossier.ts`, dans `ouvrirApercu` et `retirerFichiers` ; ni barre oblique inversée, ni `%`,
-  ni segment `.`/`..`), gardé par le scanner `cheminsDuStockage.test.ts` ; la contrainte en base est en production depuis
-  le 17/11/2026 (238, `chemin_dans_son_dossier`, par l'outil) → « LE CHEMIN D'UNE LIGNE VÉRIFIÉ PAR CHAQUE
-  LECTEUR DU CABINET », « CFCS-Q1 : LE CHEMIN D'UN FICHIER DANS SON DOSSIER, EN BASE ». Le dépôt du client dit le fichier resté ;
-  le retrait de son orphelin (DEPOT-CLIENT-Q1 (A), `orphelin_du_depot_du_client`) en production depuis le 01/12/2026 (276,
-  collée) → « DEPOT-CLIENT-Q1 », « DEPOT-CLIENT-Q1 EN PRODUCTION (276) ». Le dépôt du cabinet suit la même règle
-  (import, « Ajouter des documents », réception par la plateforme, honoraires : retrait sur un refus rendu seulement, vérifié, dit ;
-  `fichierLaisseAuCabinet`, DEPOT-CABINET-Q1 (A)) → « VALSEL-Q1 ET DEPOT-CABINET-Q1 ».
+  suppression de fichier ne se teste pas en SQL : gardée par une lecture du catalogue (RGPD.md §8.6). Le chemin d'une
+  LIGNE (`pieces.storage_path`, `documents_divers.storage_path`) commence par son dossier, en base (`chemin_dans_son_dossier`), et le
+  client en insère : tout lecteur qui télécharge ou retire avec les droits du cabinet le vérifie aussi lui-même
+  (`lib/cheminDuDossier.ts`, dans `ouvrirApercu` et `retirerFichiers` ; ni barre oblique inversée, ni `%`, ni segment `.`/`..`), gardé
+  par le scanner `cheminsDuStockage.test.ts` → « LE CHEMIN D'UNE LIGNE VÉRIFIÉ PAR CHAQUE LECTEUR DU CABINET », « CFCS-Q1 : LE CHEMIN
+  D'UN FICHIER DANS SON DOSSIER, EN BASE ». Le dépôt du client dit le fichier resté, et son orphelin se retire
+  (`orphelin_du_depot_du_client`) → « DEPOT-CLIENT-Q1 » ; le dépôt du cabinet suit la même règle (import, « Ajouter des documents »,
+  réception par la plateforme, honoraires : retrait sur un refus rendu seulement, vérifié, dit ; `fichierLaisseAuCabinet`) → « VALSEL-Q1
+  ET DEPOT-CABINET-Q1 ».
 - **Une table que le CLIENT écrit** liste ses droits un par un (`piece_commentaires`) ; une parole datée ne se réécrit
   pas (aucune policy `UPDATE`).
-- **Ni une pièce ni un document ne change de dossier, pour tout auteur** (SECU4-Q2 (B), en production depuis le 28/11/2026, 263, par
-  l'outil) : une garde qui ne lit rien, la DERNIÈRE des BEFORE de sa table, après celles qui disent ce qui cite la pièce → « SECU4-Q2 ET
-  MCBR2-Q2 », « TROIS MIGRATIONS EN PRODUCTION (262 À 264) ».
-- **Ce qu'une ligne cite est de son dossier** (CATDOS-Q1 (B), `citations_dans_leur_dossier`, en production depuis le 03/12/2026, 280, par l'outil) : la
+- **Ni une pièce ni un document ne change de dossier, pour tout auteur** (en base) : une garde qui ne lit rien, la DERNIÈRE des BEFORE de sa table, après celles qui disent ce qui cite la pièce → « SECU4-Q2 ET
+  MCBR2-Q2 ».
+- **Ce qu'une ligne cite est de son dossier** (`citations_dans_leur_dossier`, en base) : la
   catégorie, la nature d'un bien, l'échéance de cotisation, la déclaration de TVA, commune ou du dossier ; le cité ne change pas de dossier.
   Toute clé étrangère entre deux tables d'un dossier est balayée par `citationsEntreDossiers.sql` (réplique seule, depuis le catalogue) ;
-  onze couples de plus et cinq cités fermés par `citations_entre_dossiers` (CATDOS2-Q1, en production depuis le 03/12/2026, 281) → « CATDOS2-Q1 (A) », « CINQ MIGRATIONS EN PRODUCTION (278 À 282) ».
+  onze couples de plus et cinq cités fermés par `citations_entre_dossiers` → « CATDOS2-Q1 (A) ».
 - **Edge Functions auto-porteuses** : aucun import de `src/` ; une logique partagée est COPIÉE entre des bornes
   `── DÉBUT/FIN …`, gardée par un test qui l'extrait, la transpile et l'exécute contre `src/lib`, jamais l'une contre
   l'autre → « Une Edge Function auto-portée duplique du code ».
 - **Erreurs** : `invoke()` lève avant de lire le corps — toujours `extraireErreurFonction(error, repli)` ; une erreur
   Postgrest est un OBJET NU : `messageErreur(erreur, repli)` ; `erreursSupabase.test.ts` interdit `instanceof Error`
-  hors de `invokeErreur.ts` (plus aucun depuis le 12/12/2026) ; un refus sans phrase de la fonction se dit par statut, en français impersonnel, jamais l'anglais du client (`erreursDesFonctions.test.ts`) ; côté Edge Functions on ne lève que des `new …` → « ET LE MÊME DÉFAUT VIVAIT SUR L'AUTRE
+  hors de `invokeErreur.ts` (plus aucun) ; un refus sans phrase de la fonction se dit par statut, en français impersonnel, jamais l'anglais du client (`erreursDesFonctions.test.ts`) ; côté Edge Functions on ne lève que des `new …` → « ET LE MÊME DÉFAUT VIVAIT SUR L'AUTRE
   PORTE ».
-- **Une réponse perdue n'est pas un échec** (lot 4, 12/12/2026) : `messageErreur` remplace à la source le message du moteur
+- **Une réponse perdue n'est pas un échec** : `messageErreur` remplace à la source le message du moteur
   (« Failed to fetch », « Load failed ») ; un geste d'écriture coupé dit ce qui est PEUT-ÊTRE fait (`gesteDuCabinetCoupe`,
   `echecDuGeste`, `lib/gesteDuClientCoupe.ts`, `lib/venteCoupee.ts`), l'écran se relit avant de relâcher son verrou, un lot
   s'arrête à la coupure et dit « N sur M », et un geste qui créerait un doublon que la base ne retire plus (facture, avoir,
@@ -366,9 +361,9 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   (`lib/suppressionCoupee.ts`) ; un envoi au stockage coupé rend `envoi_sans_reponse` ; côté Edge Functions, ni message de la
   base, d'AWS, du modèle ou d'un prestataire à l'écran ni au journal : le code ou le statut seul, chaque appel sortant sous un
   délai et une borne de lecture → « LOT 4 : LES RELECTURES ADVERSES ÉCRAN PAR ÉCRAN ET FONCTION PAR FONCTION ».
-  Tenu par un scanner depuis le 25/12/2026 (`messagesDesErreursDesFonctions.test.ts`, toutes les fonctions, exceptions comptées ; `lib/citationDeLErreur.ts`
+  Tenu par un scanner (`messagesDesErreursDesFonctions.test.ts`, toutes les fonctions, exceptions comptées ; `lib/citationDeLErreur.ts`
   copié : le code, le statut ou le nom) et par le harnais HTTP (`textesDesPannes`) ; un refus définitif connu de la base se rend en 409 sous une phrase de la
-  fonction, reconnu au code ET à sa raison confrontée à l'export (`lib/refusDeLaReservation.ts`) ; onze fonctions redéployées le 25/12/2026 au commit `2e8b410c`, par leur ligne d'import (`agent-comptable` v80, `evaluer-extraction` v13, `plateforme-agreee` v24, `proposer-categorie` v8, `send-email` v25, `superpdp-credentials` v10, `superpdp-emit` v26, `superpdp-sync` v18, `create-cabinet` v12, `create-client-access` v26, `create-team-member` v18 ; ERREURS-deploiement (A)) → « 25/12/2026 — ONZE EDGE FUNCTIONS REDÉPLOYÉES », les
+  fonction, reconnu au code ET à sa raison confrontée à l'export (`lib/refusDeLaReservation.ts`) → « 25/12/2026 — ONZE EDGE FUNCTIONS REDÉPLOYÉES » ; les
   règles du validateur de Super PDP gardées à l'écran (VALIDATEUR-Q1 ouverte) → « 25/12/2026 ».
 - **Extraction : le modèle CITE, il ne calcule jamais** (`lib/extractionChamps.ts`) : la chaîne imprimée, vérifiée dans
   le texte source (accents jamais aplatis), puis analysée ; OCR obligatoire, citation best-effort ; jamais les valeurs
@@ -565,7 +560,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
 - **Dossiers, pièces, banque** : trois volets, PWA ; dépôt, OCR et citation, classification, doublons, validation, fil
   de précisions, notes internes, proposition de catégorie, fiche hors de France, bornes du stockage, pièces jointes
   écartées ; import des relevés (contrôle de solde), rapprochement, connexion bancaire (bac à sable) ; plusieurs comptes bancaires
-  par dossier, un 512 chacun (MCB1 à MCB7, l'ouverture éclatée en production le 27/11/2026).
+  par dossier, un 512 chacun.
 - **Comptabilité et déclarations** : chaque mouvement du relevé s'écrit (ligne 26.6) ; inventaire ; validation d'un
   exercice ; engagement, étape 1 ; lettrage ; TVA liquidée ; report des soldes ; 2035, volet social et estimation
   Urssaf, CA3, FEC et piste d'audit, à-nouveaux, 2035-E et calendrier CFE-CVAE.
@@ -575,14 +570,15 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
 - **Bilan**, **révision**, **plan comptable** lu par la base et l'application ; financement ; immobilisations,
   cotisations, Clôture, Estimation, Balance, Virements ; assistant IA.
 - **Exports** : « FEC et sa description » (onglet Écritures, LPF-021 : le FEC, la description de son organisation tirée
-  du fichier et la documentation des traitements, en ZIP, `lib/fecAvecSaDescription.ts`) ; pack, sauvegarde et restauration (l'export d'un cabinet retiré le 14/12/2026 au profit de la copie des fichiers, EXPCAB-Q1 (B)) — **une sauvegarde n'est pas un pack** : le pack
+  du fichier et la documentation des traitements, en ZIP, `lib/fecAvecSaDescription.ts`) ; pack, sauvegarde et restauration (plus d'export d'un cabinet : la copie des fichiers le remplace) — **une sauvegarde n'est pas un pack** : le pack
   porte les fichiers, la sauvegarde les lignes qui les relient, et les logos des factures (PLAN_DE_REPRISE.md §4, point
   6). Avant une suppression, la zone dangereuse renvoie à la sauvegarde et à la copie des fichiers attestée, sans pack,
-  la confirmation disant la dernière copie attestée, ses écarts et manquants (SAUV-Q1, `lib/avantLaSuppression.ts`).
-- **La restauration, éprouvée de bout en bout le 09/11/2026** (MVP-D3) : arrêtée après la création du dossier, elle se
-  retire sur confirmation, le stockage intact (RESTAU-Q2) ; la sauvegarde dit les connexions, les identifiants Super PDP
-  et les compteurs qu'elle ne porte pas (RESTAU-Q3) ; les commentaires se restaurent et une règle du cabinet part avec sa
-  catégorie, en production (RESTAU-Q1, Q4) → « RESTAU-Q2 ET RESTAU-Q3 : LA RESTAURATION INTERROMPUE ET CE QUE LA SAUVEGARDE
+  la confirmation disant la dernière copie attestée, ses écarts et manquants (`lib/avantLaSuppression.ts`), et la dernière
+  sauvegarde gardée : la carte de la sauvegarde atteste chaque téléchargement restaurable et complet (`lib/sauvegardesTelechargees.ts`,
+  la table hors de la sauvegarde d'un dossier).
+- **La restauration, éprouvée de bout en bout** (MVP-D3) : arrêtée après la création du dossier, elle se retire sur
+  confirmation, le stockage intact ; la sauvegarde dit les connexions, les identifiants Super PDP et les compteurs qu'elle ne porte
+  pas ; les commentaires se restaurent et une règle du cabinet part avec sa catégorie → « RESTAU-Q2 ET RESTAU-Q3 : LA RESTAURATION INTERROMPUE ET CE QUE LA SAUVEGARDE
   NE PORTE PAS », « RESTAU-Q1 ET RESTAU-Q4 EN PRODUCTION ».
 
 ## Fonctionnalités actuellement en cours

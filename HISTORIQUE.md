@@ -64217,3 +64217,265 @@ section d'origine ; un renvoi de CLAUDE.md ou un « voir CLAUDE.md » du code qu
   vraie source devant un monde factice (`fonctionsEdge.ts`, `contratsFonctions.ts` : aucune dépense avant un refus, ni
   secret ni valeur de pièce au journal) ; `DEFAUTS_CONNUS` au nombre près → « LES EDGE FUNCTIONS S'APPELLENT EN HTTP ».
 ````
+
+#### Objectif et périmètre — le texte d'avant (lignes 21 à 53 du CLAUDE.md d'avant)
+
+````text
+Application de comptabilité pour cabinets comptables (multi-cabinets, multi-dossiers clients). Pour chaque dossier (=
+client), le cabinet collecte les pièces, tient la comptabilité (rapprochement bancaire, écritures, validation des
+exercices), prépare les déclarations (2035, CA3, volet social), suit les cotisations sociales, facture, et reçoit ou
+transmet des factures électroniques (plateforme agréée du client, Super PDP).
+
+Client historique : JD Consult (cabinet `jeremy.darnis@gmail.com`), mais l'application est multi-cabinets dès l'origine
+(`cabinets`, `cabinet_admins`).
+
+**Le but, fixé par le cabinet le 29/09/2026** : une application qui rend l'expert-comptable indépendant — sans autre
+logiciel, tout centralisé ici, de la pièce à la déclaration. Pas de calendrier : le logiciel le plus complet et le plus
+fiable possible, même si c'est long. Tenir la comptabilité d'autrui étant réservé aux experts-comptables inscrits à
+l'Ordre, l'application est leur logiciel, ou celui d'un praticien qui tient la sienne ; un cabinet non inscrit en reste
+à la précomptabilité.
+
+**Le MVP, fixé par le cabinet le 28/10/2026** : un premier dossier BNC réel — un praticien en trésorerie —, de la pièce
+à la 2035 de l'exercice 2026, avec la facturation et le relevé importé par fichier ; l'application prête à recevoir ses
+données vers la mi-décembre 2026 (sinon la mi-janvier 2027), la 2035 déposée en mai 2027 par l'expert-comptable, qui
+importe le FEC (MVP-D5). La répétition générale rejoue son année 2025 réelle, dans le même dossier (MVP-D7), comparée à
+la 2035 déposée (MVP-D6) : ses données entrent vers le 20 novembre, leurs préalables avant. Le praticien valide ses
+factures (MVP-D1) ; la caisse entre (MVP-D2), terminée le 04/11/2026 de C1 à C13 — la base, les moteurs, le FEC, les
+écrans du cabinet et du praticien, l'assistant —, ses règles sous « La caisse d'un BNC » (Comptabilité, plus bas) → « LA
+CAISSE D'UN DOSSIER BNC : LA CONCEPTION », « LA CAISSE : LA SAISIE DU PRATICIEN ET LA PIÈCE RÉGLÉE PAR LA CAISSE », « LA
+CAISSE EN PRODUCTION : LES DEUX MIGRATIONS ET LE DRAPEAU LEVÉ », « LA CAISSE ET LE FEC D'UN BNC EN PRODUCTION : LES
+QUATRE MIGRATIONS DU 02/11/2026 » ; le plan Pro de Supabase sauvegarde la base chaque jour depuis le 12/11/2026 (MVP-D3,
+le geste du cabinet fait ; les fichiers du stockage n'y sont pas : le pack et la copie des fichiers les portent). La case « MVP » de la feuille de route marque les lignes qui y comptent, souvent pour une partie,
+et rien d'autre ne passe avant elles → « LE MVP : UN PREMIER DOSSIER BNC RÉEL, VERS LA MI-DÉCEMBRE 2026 ».
+
+**La priorité, fixée par le cabinet le 17/11/2026** : l'offre « précomptabilité + plateforme agréée + assurance maladie
+(NOEMIE) + envoi vers le logiciel de l'expert-comptable » pour les BNC de santé passe devant, sans abandonner le plan
+initial ; un choix qui fermerait la porte aux autres professions ou aux sociétés se signale au cabinet avant d'être fait.
+L'expert-comptable ne se sollicite plus : ce qui manque se cherche dans les sources publiques → « LA PRIORITÉ DU 17/11/2026 ».
+````
+
+#### Structure importante du projet — le texte d'avant (lignes 188 à 250 du CLAUDE.md d'avant)
+
+````text
+```
+src/
+  lib/            logique métier sans JSX. Client : lib/supabase.ts. Erreurs : lib/invokeErreur.ts,
+                  lib/messageErreur.ts. Lecture d'une collection : lib/lectureComplete.ts (lireTout).
+  components/     composants transverses (coque, PanneauDroit, modales, widgets). BarreRecherche +
+                  lib/recherche.ts : le moteur de recherche commun — tout écran de liste s'y branche.
+  pages/          un composant par écran ; pages/dossier/ les onglets d'un dossier, dont lib/ongletsDossier.ts
+                  (GROUPES_PARCOURS, DossierTab) est la source UNIQUE de la barre latérale et des onglets.
+  test/           fabriques des tests (faux clients, filtres PostgREST, harnais des Edge Functions). Un tirage
+                  « au hasard » passe par `tirage` (tirage.test.ts) → « TROIS TESTS TIRAIENT LEURS CAS ».
+supabase/
+  functions/      une Edge Function par sous-dossier, auto-portée.
+  essais/         essais à REJOUER, jamais seulement relire, par impersonation. Sans suppression ni mise à
+                  jour sans `where` en production (l'outil les retient et l'appel expire) : ce qu'une
+                  suppression rencontre se joue sur une réplique. rls.sql (toutes les tables, boucle sur
+                  pg_class, se mute lui-même) ; restauration.sql (réplique, psql, gardé par
+                  restaurationEssai.test.ts) ; allerretour.py (après chaque déploiement) ; bordures.py ;
+                  socle.py/.sql et inventaire.py/.sql (après chaque migration) ; signature.sql (réplique ↔
+                  production) ; un essai par mécanisme, à rejouer après toute migration qui touche ses
+                  fonctions, ses tables ou les contraintes de lignes_bancaires et ecritures_brouillon ;
+                  bornesStockage en lecture seule ; logoDesFacturesSuppression, frontiereDesEncaissements et
+                  recompositionDesVentes (une batterie tirée d'une graine fixe) sur une réplique seulement ;
+                  validationExercice, liquidationTva et factures en UNE transaction (psql -1). Joué en
+                  production, un essai ne rend rien qui dépende d'une ligne hors de ses dossiers (pas même un
+                  compte : l'écart seul) ; outils/leurre/banc.py le rejoue avec un leurre, sur une réplique, après
+                  tout changement d'un essai, « Démonstration » collé d'office (`--sans-demonstration`) → « CE QUE RENDENT LES ESSAIS DE LA BASE REJOUÉS EN PRODUCTION », « LES ESSAIS REJOUÉS EN PRODUCTION NE DÉPENDENT PAS DE « DÉMONSTRATION » ».
+                  outils/leurre/semis/replique/ : le jeu FICTIF d'une réplique, à la forme des dossiers d'essai de la production (aucun basculé), jamais ses données.
+  types/          prothèses de type des Edge Functions, HORS de functions/ (que des scanners énumèrent).
+  schema/         export du schéma (voir PLAN_DE_REPRISE.md).
+  config.toml     le réglage verify_jwt de chaque Edge Function, et rien d'autre.
+PLAN_DE_REPRISE.md  quoi faire quand quelque chose a disparu ; RGPD.md, les traitements ; HISTORIQUE.md, le récit.
+.github/workflows/  tests.yml (verifier : tests multi-fuseaux, lint, build), deploy.yml, deployer-fonction.yml (préparé, pas lancé).
+outils/captures/  banc VERSIONNÉ : l'application et un faux Supabase sous Playwright (mode d'emploi en tête de
+                  vitrine.mjs) ; les visites `ereporting/*` (horloge au 5/11/2027) restent EN FIN de `VISITES`.
+                  gestes.mjs : les gestes qui écrivent, sous le levier `banc-ecritures` du faux (l'effet seul, jamais un refus de la base).
+                  fenetres.mjs : chaque fenêtre que les visites de debordements.mjs ouvrent, jugée au clavier (focus, Tab, Échap, ouvreur).
+                  saisies.mjs : les champs de nombre tapés au clavier sous un Chromium français puis anglais, ce qui part confronté (saisiesDuBanc.test.ts).
+                  parcoursDuPraticien.mjs et parcoursDuCabinet.mjs : le parcours entier du praticien, puis du cabinet, sur un iPhone émulé, ses fautes comptées ; parcoursDuCabinetNeuf.mjs : le premier quart d'heure d'un cabinet sans dossier, socle seul puis tout ouvert ; `PARCOURS_DATE` rejoue un parcours à une autre date ; demonstration.mjs et demonstrationClient.mjs : les deux déroulés.
+outils/cotisations/  oracle.mjs : les cas de référence Urssaf (moteur installé à la demande, jamais en dépendance).
+outils/facturation/  valider.mjs, cdar/valider.mjs, ereporting/valider.mjs : les exemples fictifs jugés par les
+                  instruments officiels (hors du dépôt, à leur empreinte), confrontés par leurs tests.
+outils/fec/      lancer.mjs : le FEC FICTIF d'une année à 18 et à 22 champs (FEC22f), et les exports de la démonstration ;
+                  controleur.mjs les juge sans rien de src/ (A47 A-1, une PieceRef une PieceDate par journal ; le plan général de
+                  2026 recopié de lib/compteAuPlanGeneral.ts, confronté par controleurDuFec.test.ts) → « EXPDEMO », « FEC8 ».
+outils/gardefou/ lectureSeule.mjs : le garde-fou de MVP-D9 (un hook qui ne laisse partir seule qu'une LECTURE SIMPLE
+                  par execute_sql) ; préparé, PAS branché — le bloc à poser et ce qu'il retire dans son README.
+outils/preparees/ banc.py : les migrations préparées rejouées sur une COPIE de réplique — seules, puis en chaîne, retours à
+                  rebours —, son tableau dans tableau.json (bancDesPreparees.test.ts) → « LE BANC DES MIGRATIONS PRÉPARÉES » ; `tous` joue les 248 essais
+                  avant et après la chaîne, chacun confronté à la liste fermée `tous` du tableau, `restauration.sql` compris, sur
+                  « Démonstration » et `outils/leurre/semis/restauration/complement.sql` → « LA PASSE « TOUS » DU BANC DES PRÉPARÉES ».
+outils/repetition/ enBase.mts : l'année tirée de la répétition écrite dans une RÉPLIQUE par les fonctions de l'application,
+                  validée, ouverte, sauvegardée et restaurée, par l'OFX enchaîné et les jumeaux (12o ; refuse une base `postgres`) → « LA RÉPÉTITION D'UNE ANNÉE, EN BASE ».
+                  `lancer.mjs` : `--second-compte` (12p, 12q) et `--deux-comptes` (redevable, engagement, assistant) pour un second compte au 512 propre, `--bien-repris-et-deux-comptes` (le bien repris d'un praticien et deux comptes au 512 partagé dès 2025, jusqu'à la validation de 2026 ; `--parcours=B4` le retrait d'un import de la 128 dans une année), `--lever=NOM` (un drapeau baissé de src/lib/ levé le temps d'une passe),
+                  `--tout-le-parcours` (12s, les gestes du cabinet), `--praticien` (les écrans du client sous ses accès), `--espace-client` (chaque case avec et sans elle, deux sociétés d’un même client), `--imports` (l'import d'un relevé, cas par cas), `--facturation` (l'écran contre la base, geste par geste), `--revision` (écritures libres et révision), `--assurance-maladie` (paiements NOEMIE, associations, facturé, contrôles, restauration), `--deux-facteurs` (le second temps de la double authentification sur une copie), `--fonctions` (la vraie
+                  source des Edge Functions, prestataires simulés) : à rejouer avant une migration qui touche le relevé, les droits du client ou une fonction.
+outils/demonstration/  demonstration.sql : le dossier « Démonstration » (2025 validé, 2026 en cours) à coller par le cabinet,
+                  généré sur une réplique par script.mts (des jetons ; l'empreinte SHA-256 d'un fichier absent, aucune
+                  PieceRef en double), prouvé par preuve.mts ; fichiers/, DEROULE.md → « LE DOSSIER DE DÉMONSTRATION EN PRODUCTION ».
+outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `donnees.ts` seule source ; nos
+                  chiffres jamais commités, seule leur empreinte → « LES DOSSIERS DE RÉFÉRENCE ».
+```
+````
+
+#### Décisions techniques déjà prises — le texte d'avant (lignes 303 à 376 du CLAUDE.md d'avant)
+
+````text
+- **RLS multi-cabinets** : `cabinet_admins`, `dossier_assignations`, fonctions `security definer`
+  `est_chef_du_cabinet()`, `admin_du_dossier()`, `admin_du_cabinet()`, `is_super_admin()` (chacune inclut le
+  super-admin). Toute table métier d'un dossier : une policy `FOR ALL to authenticated` sur
+  `admin_du_dossier(dossier_id)` ; une table enfant remonte à son parent ; vérifiée par impersonation avant d'être crue.
+- **Toute table neuve qui porte une garde `security definer` porte aussi la porte `_acces_avant_les_gardes`** (en base depuis le
+  15/11/2026, GARDES-Q1 : posée directement, ou sous condition que sa fonction existe), éprouvée par l'étape 32 de `accesAvantLesGardes.sql`
+  et, pour les préparées, par `porteDevantLesGardes.test.ts` → « LA PORTE COUVRE LES GARDES DES MIGRATIONS PRÉPARÉES ».
+  **Posée EN CLAIR, jamais dans un bloc `do`** (22/11/2026), que `inventaire.py` ne lit pas : la garde de tête exige sa fonction ;
+  `creationsDansLesBlocs.test.ts` refuse toute création dans un bloc, hors de cas nommés et comptés ; l'inventaire compte la
+  restrictive de `deux_facteurs_exiges` (sa boucle, ses poses sous condition, son retrait) comme la base, et `socle.sql` la rend
+  `as restrictive` (DF-INV-Q1 (A), 23/11/2026) → « LES PORTES POSÉES EN CLAIR DANS LES PRÉPARÉES », « DF-INV-Q1 ».
+- **Un prédicat de policy ne doit JAMAIS pouvoir être vrai sans session** : sans `to`, une policy vise `public`, donc
+  `anon` ; toute nouvelle porte `to authenticated`, et plus aucune ne vise `public` depuis la 58 (328) → « Une policy sans clause `to` s'applique à `public` ».
+- **Les policies se REJOUENT** (`rls.sql`) : quatre profils, boucle sur `pg_class`, écritures annulées par
+  sous-transaction, refus exigé en 42501, des mutations qui doivent virer au rouge ; un bloc dont la migration manque se
+  dit EN ATTENTE ; le fichier se rejoue ENTIER, son empreinte comparée à la copie transmise ; ce qui contourne la RLS se
+  rejoue aussi, et un refus plpgsql (P0001) exige sa RAISON → « CE QUI CONTOURNE LA RLS ».
+- **La clé d'un fichier déposé ne porte pas son nom** (PATIENT-Q2 (A), 02/12/2026) : `<dossier>/[documents/]<horodatage>-<32 hex>.<ext>`
+  par `lib/cleDuFichier.ts` seule (copiée dans `receive-email`, `cleDuFichierCopie.test.ts`) ; le nom reste dans la ligne, l'écran, le
+  pack et le ZIP ; les anciennes clés restent lues.
+- **Stockage** : le premier segment du chemin EST le dossier (`(storage.foldername(name))[1]::uuid`) — un chemin
+  non-UUID fait lever le cast pour tout le monde ; le seau `ventes` juge d'abord la FORME du chemin dans un `case`. Une
+  suppression de fichier ne se teste pas en SQL : gardée par une lecture du catalogue (RGPD.md §8.6). La base ne
+  vérifie pas encore que le chemin d'une LIGNE (`pieces.storage_path`, `documents_divers.storage_path`) commence par
+  son dossier, et le client en insère (CFCS-Q1) : tout lecteur qui télécharge ou retire avec les droits du cabinet le
+  vérifie lui-même (`lib/cheminDuDossier.ts`, dans `ouvrirApercu` et `retirerFichiers` ; ni barre oblique inversée, ni `%`,
+  ni segment `.`/`..`), gardé par le scanner `cheminsDuStockage.test.ts` ; la contrainte en base est en production depuis
+  le 17/11/2026 (238, `chemin_dans_son_dossier`, par l'outil) → « LE CHEMIN D'UNE LIGNE VÉRIFIÉ PAR CHAQUE
+  LECTEUR DU CABINET », « CFCS-Q1 : LE CHEMIN D'UN FICHIER DANS SON DOSSIER, EN BASE ». Le dépôt du client dit le fichier resté ;
+  le retrait de son orphelin (DEPOT-CLIENT-Q1 (A), `orphelin_du_depot_du_client`) en production depuis le 01/12/2026 (276,
+  collée) → « DEPOT-CLIENT-Q1 », « DEPOT-CLIENT-Q1 EN PRODUCTION (276) ». Le dépôt du cabinet suit la même règle
+  (import, « Ajouter des documents », réception par la plateforme, honoraires : retrait sur un refus rendu seulement, vérifié, dit ;
+  `fichierLaisseAuCabinet`, DEPOT-CABINET-Q1 (A)) → « VALSEL-Q1 ET DEPOT-CABINET-Q1 ».
+- **Une table que le CLIENT écrit** liste ses droits un par un (`piece_commentaires`) ; une parole datée ne se réécrit
+  pas (aucune policy `UPDATE`).
+- **Ni une pièce ni un document ne change de dossier, pour tout auteur** (SECU4-Q2 (B), en production depuis le 28/11/2026, 263, par
+  l'outil) : une garde qui ne lit rien, la DERNIÈRE des BEFORE de sa table, après celles qui disent ce qui cite la pièce → « SECU4-Q2 ET
+  MCBR2-Q2 », « TROIS MIGRATIONS EN PRODUCTION (262 À 264) ».
+- **Ce qu'une ligne cite est de son dossier** (CATDOS-Q1 (B), `citations_dans_leur_dossier`, en production depuis le 03/12/2026, 280, par l'outil) : la
+  catégorie, la nature d'un bien, l'échéance de cotisation, la déclaration de TVA, commune ou du dossier ; le cité ne change pas de dossier.
+  Toute clé étrangère entre deux tables d'un dossier est balayée par `citationsEntreDossiers.sql` (réplique seule, depuis le catalogue) ;
+  onze couples de plus et cinq cités fermés par `citations_entre_dossiers` (CATDOS2-Q1, en production depuis le 03/12/2026, 281) → « CATDOS2-Q1 (A) », « CINQ MIGRATIONS EN PRODUCTION (278 À 282) ».
+- **Edge Functions auto-porteuses** : aucun import de `src/` ; une logique partagée est COPIÉE entre des bornes
+  `── DÉBUT/FIN …`, gardée par un test qui l'extrait, la transpile et l'exécute contre `src/lib`, jamais l'une contre
+  l'autre → « Une Edge Function auto-portée duplique du code ».
+- **Erreurs** : `invoke()` lève avant de lire le corps — toujours `extraireErreurFonction(error, repli)` ; une erreur
+  Postgrest est un OBJET NU : `messageErreur(erreur, repli)` ; `erreursSupabase.test.ts` interdit `instanceof Error`
+  hors de `invokeErreur.ts` (plus aucun depuis le 12/12/2026) ; un refus sans phrase de la fonction se dit par statut, en français impersonnel, jamais l'anglais du client (`erreursDesFonctions.test.ts`) ; côté Edge Functions on ne lève que des `new …` → « ET LE MÊME DÉFAUT VIVAIT SUR L'AUTRE
+  PORTE ».
+- **Une réponse perdue n'est pas un échec** (lot 4, 12/12/2026) : `messageErreur` remplace à la source le message du moteur
+  (« Failed to fetch », « Load failed ») ; un geste d'écriture coupé dit ce qui est PEUT-ÊTRE fait (`gesteDuCabinetCoupe`,
+  `echecDuGeste`, `lib/gesteDuClientCoupe.ts`, `lib/venteCoupee.ts`), l'écran se relit avant de relâcher son verrou, un lot
+  s'arrête à la coupure et dit « N sur M », et un geste qui créerait un doublon que la base ne retire plus (facture, avoir,
+  modèle, lettre) est retenu tant que sa fenêtre reste ouverte ; une suppression coupée, la liste relue EN ENTIER la tranche
+  (`lib/suppressionCoupee.ts`) ; un envoi au stockage coupé rend `envoi_sans_reponse` ; côté Edge Functions, ni message de la
+  base, d'AWS, du modèle ou d'un prestataire à l'écran ni au journal : le code ou le statut seul, chaque appel sortant sous un
+  délai et une borne de lecture → « LOT 4 : LES RELECTURES ADVERSES ÉCRAN PAR ÉCRAN ET FONCTION PAR FONCTION ».
+  Tenu par un scanner depuis le 25/12/2026 (`messagesDesErreursDesFonctions.test.ts`, toutes les fonctions, exceptions comptées ; `lib/citationDeLErreur.ts`
+  copié : le code, le statut ou le nom) et par le harnais HTTP (`textesDesPannes`) ; un refus définitif connu de la base se rend en 409 sous une phrase de la
+  fonction, reconnu au code ET à sa raison confrontée à l'export (`lib/refusDeLaReservation.ts`) ; onze fonctions redéployées le 25/12/2026 au commit `2e8b410c`, par leur ligne d'import (`agent-comptable` v80, `evaluer-extraction` v13, `plateforme-agreee` v24, `proposer-categorie` v8, `send-email` v25, `superpdp-credentials` v10, `superpdp-emit` v26, `superpdp-sync` v18, `create-cabinet` v12, `create-client-access` v26, `create-team-member` v18 ; ERREURS-deploiement (A)) → « 25/12/2026 — ONZE EDGE FUNCTIONS REDÉPLOYÉES », les
+  règles du validateur de Super PDP gardées à l'écran (VALIDATEUR-Q1 ouverte) → « 25/12/2026 ».
+- **Extraction : le modèle CITE, il ne calcule jamais** (`lib/extractionChamps.ts`) : la chaîne imprimée, vérifiée dans
+  le texte source (accents jamais aplatis), puis analysée ; OCR obligatoire, citation best-effort ; jamais les valeurs
+  au journal → « le modèle CITE, il ne calcule jamais ».
+- **Modèle de citation : Haiku 4.5 (`MODELE_CITATION`)** ; en changer demande une mesure ET un appel réel avec les
+  identifiants de production → « HAIKU 4.5 CITE AUSSI FIDÈLEMENT ». **L'OCR local est écarté** (21/09/2026) ; **l'étage
+  2 tourne aussi sur les documents** : le sauter serait un paramètre de l'APPELANT, jamais la classification → « QUATRE
+  CITATIONS SUR CINQ SONT PAYÉES PUIS JETÉES ».
+- **Proposition de catégorie** (`lib/categorisationIa.ts`) : liste fermée filtrée sur le SENS, indice vérifié dans le
+  texte, rien d'écrit, règles apprises d'abord, sur clic sous verrou → « UN MODÈLE PEUT PROPOSER UNE CATÉGORIE ».
+- **N° de TVA intracommunautaire** calculé du SIREN (`FR` + `(12 + 3 × (SIREN mod 97)) mod 97` + SIREN). **GitHub
+  Pages** malgré un signalement Safe Browsing (remédié) ; à reconsidérer seulement s'il revient.
+````
+
+#### Conventions de développement — le texte d'avant (lignes 252 à 301 du CLAUDE.md d'avant)
+
+````text
+- **Système visuel = `src/index.css` seul, aucune couleur d'accent en dur** : la charte d'un cabinet (`lib/branding.ts`)
+  ne remplace que `--color-primary`, `-hover` et `-light` ; toute nuance dérivée par `color-mix()` depuis
+  `--color-primary` ; fonds plats, ombres `--shadow-*`, rayons `--radius-*`, transitions `var(--duree) var(--ease)`.
+- **Pièges de positionnement** : jamais de `backdrop-filter`, `filter` ni `transform` sur `.sidebar` ; jamais de
+  `container-type` sur un ancêtre d'éléments `position: fixed` → « LA BARRE DU BAS NE RECOUVRE PAS LES BOUTONS D'UNE
+  FENÊTRE ».
+- **Tableaux de bord** : widgets partagés (`src/components/widgets/`) en grille `.bento` de 12 colonnes qui suit SA
+  largeur ; le statut se lit à une pastille, jamais comme une série ; squelettes ; aucune fenêtre superposée dans une
+  grille ni dans une carte.
+- **Dans `.sidebar`, une seule `<nav>`** (sur mobile, la barre du bas) ; texte discret par `--color-text-barre`.
+- **Une rangée de boutons ou de champs passe à la ligne** (`flex-wrap`), jamais ne déborde ; un tableau vit dans un
+  `.table-scroll` ; un bouton aligné sur le bas des champs passe par `.field-row.aligne-bas`. Un tableau qui se replie
+  en fiches (`table-empilable`, `data-libelle`) vit dans `.tableau-adaptable` (`tableauxFormulaires.test.ts` ; Clôture et Véhicules, repliés le 20/12/2026, Clôture achevée le 24/12/2026 hors du récapitulatif d'une 2035 validée, compté au nombre près) ; le
+  téléphone ne comprime jamais un tableau ; un nom de fichier porte `.nom-fichier`, une adresse électronique `.courriel`
+  → « UN MOT NE SE COUPE PLUS AU MILIEU », « L'ADRESSE D'UN CLIENT NE SE COUPE PLUS AU MILIEU D'UN MOT ».
+- **Les gestes secondaires d'une ligne vont sous un menu « … »** (`components/MenuDeLigne.tsx`, 04/12/2026 ; les factures émises) : aucun geste
+  retiré, un geste refusé y reste, désactivé, avec sa raison ; un test le prend par `src/test/menuDeLigne.ts`, le banc par son aide.
+- **Un tableau de liste se trie par un clic sur l'en-tête** (`lib/triDesTableaux.ts`, `EnTeteTriable`, `SelecteurDeTri` pour
+  le tableau replié, `useTriDuTableau` remis à l'origine au changement de dossier, 16/11/2026) : un type déclaré par
+  colonne, les vides en fin, un tri stable sur l'ordre d'origine de l'écran ; il ordonne l'AFFICHAGE et la fiche
+  « précédent / suivant », jamais une sélection, un total, un export ni un lot (`recherchesEtTotaux.test.ts`) → « LE TRI
+  DES TABLEAUX PAR UN CLIC SUR L'EN-TÊTE ».
+- **Vérification visuelle** : `outils/captures/` après toute modification de `index.css` ou de la coque ;
+  `debordements.mjs` rend 0 aux quatre largeurs de référence, à 720 px et aux volets extrêmes ; un bouton de fenêtre
+  qu'aucune position ne dégage est une faute ; la passe du client : `debordements.mjs <largeur> client` (ou
+  `client-banque`). Ne JAMAIS donner au navigateur le mandataire de l'environnement (en-tête de `vitrine.mjs`). Sous un
+  `node_modules` fait de liens, `outils/captures/vite.config.ts` autorise le réel et ne surveille pas `.claude` (jamais
+  `**/.claude/**`) → « LE BANC D'UN WORKTREE MESURAIT LA POLICE DE REPLI ». Un montant ne se coupe pas : `formatMoney`
+  ou `formaterMontant(n)` ; un test lit `textContent` → « UN MONTANT SE COUPAIT EN FIN DE LIGNE ».
+- **Ce qui s'imprime n'a aucune mise en page en ligne** (elle l'emporte sur `@media print`) ; le bloc du téléphone vaut
+  aussi à l'impression ; une impression se mesure sur un vrai PDF → « ET LA FACTURE IMPRIMÉE PORTAIT SES BOUTONS ».
+- **Exercice partagé entre onglets** (`useAnnee()`) : toute vue dont un total dépend de l'exercice le rejoint, jamais un
+  `useState` local (exceptions légitimes : « sans date » de `PiecesTab`, `AnneeTabs`, `ChecklistTab`) → « BALAYÉ LE
+  21/09/2026, RÉSULTAT NÉGATIF ».
+- **Un nombre saisi se lit par `lib/saisieDecimale.ts` seul** (`components/ChampNombre.tsx`, 18/12/2026) : jamais `type="number"`, `parseFloat` ni `Number(` sur la valeur d'un champ (`saisiesNumeriques.test.ts`, exceptions comptées) — un navigateur à l'interface anglaise rendait « 45,90 » en 4590 ; virgule ou point, espaces en milliers, une saisie ambiguë refusée et dite, une valeur réaffichée à la virgule (`nombreEnSaisie`) → « TROISIÈME VAGUE : LA SAISIE DÉCIMALE ».
+- **Français partout** ; un commentaire dit le POURQUOI. **Le cabinet se vouvoie, le client se tutoie** (NEUF-Q4 (A), `registreDuCabinet.test.ts` :
+  aucun pronom « tu » hors des fichiers exceptés et comptés ; il ne voit pas les impératifs ; `registreDesEdgeFunctions.test.ts` garde de même `supabase/functions/*/index.ts`, pronoms et impératifs connus, chaque exception nommée par fonction et extrait avec son nombre, les « À CORRIGER » en attente ; les refus de la base qui tutoient, une seule migration plus tard, après B6a, VOUV-Q1 et Q2 (A)) → « LES ÉCRANS DU CABINET VOUVOIENT ». **Mutations optimistes** quand c'est simple et sûr ; annuler et
+  dire l'erreur si l'appel échoue.
+- **Un compte s'accorde par `lib/pluriel.ts`, jamais « (s) » dans un texte neuf** (`accorder`, `forme`, et pour un groupe le gabarit
+  `pièce[s] validée[s] qui ne [suit|suivent] plus` d'`accorderLeGroupe` ; zéro et un au singulier) → « LES PLURIELS ACCORDÉS SUR LE PARCOURS DU CABINET ».
+- **Aucun appel réseau externe silencieux** : toute API tierce part d'un clic, jamais au chargement ; les polices sont
+  servies par l'application (`polices.test.ts`). **Rien n'est jamais validé ni importé automatiquement** : tout document
+  importé arrive « à valider ».
+- **Une facture validée est figée** par la base : un avoir puis une nouvelle facture, jamais en place ; elle fige aussi
+  ce qu'elle imprime, des VALEURS lues en base, jamais un texte de l'appelant (A7a, en base depuis le 29/10/2026 → « LA
+  FACTURE FIGE SES MENTIONS, EN BASE », « LES DEUX MIGRATIONS D'A7 EN PRODUCTION »). **Doublons** : SHA-256 du fichier
+  avant tout dépôt ; l'empreinte du TEXTE OCR attrape deux exports du même document.
+- **Edge Functions** : fichiers plats, un `Deno.serve`, helpers locaux au fichier.
+````
+
+#### Fonctionnalités déjà implémentées — le texte d'avant (lignes 571 à 597 du CLAUDE.md d'avant)
+
+````text
+- **Cabinets et accès** : multi-cabinets, super-admin, charte, équipe ; accès clients, droits « Ventes » et « Banque » ;
+  client à plusieurs sociétés ; accueil client ; mot de passe oublié.
+- **Espace client** : « Mes ventes » et « Ma banque », écran par écran dans les contraintes ci-dessus.
+- **Dossiers, pièces, banque** : trois volets, PWA ; dépôt, OCR et citation, classification, doublons, validation, fil
+  de précisions, notes internes, proposition de catégorie, fiche hors de France, bornes du stockage, pièces jointes
+  écartées ; import des relevés (contrôle de solde), rapprochement, connexion bancaire (bac à sable) ; plusieurs comptes bancaires
+  par dossier, un 512 chacun (MCB1 à MCB7, l'ouverture éclatée en production le 27/11/2026).
+- **Comptabilité et déclarations** : chaque mouvement du relevé s'écrit (ligne 26.6) ; inventaire ; validation d'un
+  exercice ; engagement, étape 1 ; lettrage ; TVA liquidée ; report des soldes ; 2035, volet social et estimation
+  Urssaf, CA3, FEC et piste d'audit, à-nouveaux, 2035-E et calendrier CFE-CVAE.
+- **Facturation** : factures, avoirs, e-mail ; statut de TVA, CII, facture figée ; transmission et réception (plateforme
+  du client, Super PDP) ; encaissements et leur déclaration ; cycle de vie ; vente entrée deux fois, l'exemplaire
+  d'une facture, la source de la vente en base ; e-reporting e1 à e6.
+- **Bilan**, **révision**, **plan comptable** lu par la base et l'application ; financement ; immobilisations,
+  cotisations, Clôture, Estimation, Balance, Virements ; assistant IA.
+- **Exports** : « FEC et sa description » (onglet Écritures, LPF-021 : le FEC, la description de son organisation tirée
+  du fichier et la documentation des traitements, en ZIP, `lib/fecAvecSaDescription.ts`) ; pack, sauvegarde et restauration (l'export d'un cabinet retiré le 14/12/2026 au profit de la copie des fichiers, EXPCAB-Q1 (B)) — **une sauvegarde n'est pas un pack** : le pack
+  porte les fichiers, la sauvegarde les lignes qui les relient, et les logos des factures (PLAN_DE_REPRISE.md §4, point
+  6). Avant une suppression, la zone dangereuse renvoie à la sauvegarde et à la copie des fichiers attestée, sans pack,
+  la confirmation disant la dernière copie attestée, ses écarts et manquants (SAUV-Q1, `lib/avantLaSuppression.ts`).
+- **La restauration, éprouvée de bout en bout le 09/11/2026** (MVP-D3) : arrêtée après la création du dossier, elle se
+  retire sur confirmation, le stockage intact (RESTAU-Q2) ; la sauvegarde dit les connexions, les identifiants Super PDP
+  et les compteurs qu'elle ne porte pas (RESTAU-Q3) ; les commentaires se restaurent et une règle du cabinet part avec sa
+  catégorie, en production (RESTAU-Q1, Q4) → « RESTAU-Q2 ET RESTAU-Q3 : LA RESTAURATION INTERROMPUE ET CE QUE LA SAUVEGARDE
+  NE PORTE PAS », « RESTAU-Q1 ET RESTAU-Q4 EN PRODUCTION ».
+````
