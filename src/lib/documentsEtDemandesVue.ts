@@ -392,8 +392,19 @@ export const PRESENTATION_DE_MES_DOCUMENTS = 'Les documents que ton cabinet met 
 
 /** La phrase d'en-tête de « Mes demandes ». */
 export const PRESENTATION_DE_MES_DEMANDES = 'Ce que ton cabinet te demande. Pour joindre un fichier, dépose-le d’abord dans '
-  + '« Mes pièces », puis choisis-le ici. Ta réponse ne se modifie pas une fois envoyée ; tu peux en envoyer une autre tant '
-  + 'que la demande n’est pas close.'
+  + '« Mes pièces », puis choisis-le ici ; un document ajouté à ton dossier depuis la demande, par toi, un autre accès ou ton '
+  + 'cabinet, se choisit aussi. Ta réponse ne se modifie pas une fois envoyée ; tu peux en envoyer une autre tant que la '
+  + 'demande n’est pas close.'
+
+// Les mots du choix du fichier (DEMDOC-Q1 (A), tranchée le 27/12/2026 : la règle gardée, les textes rendus vrais) : la liste
+// offre ce que `depotsCitables` rend — une pièce que le client a déposée lui-même, ou tout document du dossier, le sien, celui
+// d'un autre accès ou celui du cabinet, depuis l'ouverture de la demande. Ni « ton dépôt » ni « déposé dans « Mes pièces » »
+// seuls : un document du cabinet y figure aussi. (Le refus de la base, « un dépôt que tu as fait », attend sa migration.)
+export const LIBELLE_DU_FICHIER_A_JOINDRE =
+  'Fichier à joindre (une pièce que tu as déposée, ou un document de ton dossier, depuis l’ouverture de cette demande)'
+export const AUCUN_FICHIER_A_JOINDRE = 'Aucun fichier à joindre'
+/** Le bandeau d'une lecture partielle de ce qui se joint : les pièces de l'appelant et les documents du dossier. */
+export const FICHIERS_A_JOINDRE = 'Les fichiers à joindre'
 
 /** Le lien d'une demande vers « Mes pièces », où se fait le dépôt qu'elle attend. */
 export const LIEN_DEPOSER_DANS_MES_PIECES = 'Déposer dans « Mes pièces »'
