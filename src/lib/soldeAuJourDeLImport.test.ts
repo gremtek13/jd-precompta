@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { AUCUNE_DECISION, interpreterReleve, operationsDuPdf, phraseDuControleSansLesDatesAVenir, type ReglageDeLImport } from './importReleve'
-import { controlerSolde, phraseDuSoldeAuJourDeLImport, soldesAuJourDeLImport } from './soldeReleve'
+import { controlerSolde, phraseDesSoldesDuControle, phraseDuSoldeAuJourDeLImport, soldesAuJourDeLImport } from './soldeReleve'
 
 // IMPORT-FUTUR-Q2 (A), tranchée par le cabinet le 27/12/2026 : un export du 20/12 qui imprime « SOLDE AU 31/12/2026 », égal au
 // solde du jour, faisait garder un contrôle cohérent jusqu'au 31 — décembre entier tenu pour couvert. La fin du contrôle est
@@ -51,6 +51,17 @@ describe('soldesAuJourDeLImport', () => {
     expect(r).toEqual({ soldes: [], ramene: null, sansControle: { du: '2026-12-21', au: '2026-12-31' } })
     expect(phraseDuSoldeAuJourDeLImport(r)).toBe('Les deux soldes du fichier sont datés après aujourd’hui (du 21/12/2026 au 31/12/2026) : '
       + 'aucune période de ce relevé n’est encore passée, et aucun contrôle de solde n’est gardé pour lui.')
+  })
+
+  it('les deux soldes datés après aujourd’hui : « Aucune ligne de solde reconnue » ne se dit pas (diff-11#1, diff-22#1)', () => {
+    const r = interpreterReleve([...EXPORT_DU_20.slice(1, 3), ['21/12/2026', 'SOLDE AU 21/12/2026', '500,00'],
+      ['31/12/2026', 'SOLDE AU 31/12/2026', '607,50']], signe(), AUCUNE_DECISION, [], LE_20)
+    expect(r.soldes).toHaveLength(2)
+    expect(r.soldesDuControle).toEqual([])
+    expect(phraseDesSoldesDuControle(r)).toBeNull()
+    // Sans `sansControle`, la phrase de toujours.
+    const sans = interpreterReleve(EXPORT_DU_20.slice(1, 3), signe(), AUCUNE_DECISION, [], LE_20)
+    expect(phraseDesSoldesDuControle(sans)).toMatch(/^Aucune ligne de solde reconnue/)
   })
 
   it('rien de ramené : rien à dire', () => {

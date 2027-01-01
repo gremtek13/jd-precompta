@@ -51,7 +51,7 @@ import { trierLignes, type ColonneTriable } from '../../lib/triDesTableaux'
 import { useTriDuTableau } from '../../lib/useTriDuTableau'
 import { useTranchesDuTableau } from '../../lib/useTranchesDuTableau'
 import SuiteDuTableau from '../../components/SuiteDuTableau'
-import { controlerSolde, phraseDesSoldes, phraseDuReleveQuiNeBouclePas, phraseDuSoldeAuJourDeLImport, type ControleSolde } from '../../lib/soldeReleve'
+import { controlerSolde, phraseDesSoldesDuControle, phraseDuReleveQuiNeBouclePas, phraseDuSoldeAuJourDeLImport, type ControleSolde } from '../../lib/soldeReleve'
 import {
   colonneDeLaDateDeValeurDuReleve, decoderReleve, lireReleveOfxQif, NOM_DU_FORMAT, phraseDesSensDouteux, phraseDuSoldeAnnonce,
   REGLAGE_OFX_QIF, type EncodageDuReleve, type ReleveOfxQifLu,
@@ -4351,7 +4351,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       // Une ou plus de deux lignes de solde : le relevé n'est pas vérifié, et l'alerte le dit (zéro, l'aperçu l'a dit).
       // La colonne du solde courant qui ne contrôle pas le relevé (IMPORT-Q1) se redit aussi.
       // Un OFX contrôlé par l'enchaînement ou par le solde saisi (OFX-COUV-Q1) ne se dit pas « sans vérification ».
-      const phraseSoldes = [soldes.length > 0 && controleOfx === null ? phraseDesSoldes(soldesDuControle.length) : null,
+      const phraseSoldes = [soldes.length > 0 && controleOfx === null ? phraseDesSoldesDuControle(interpretation) : null,
         phraseDuSoldeCourant(interpretation.soldeCourant)]
         .filter((p): p is string => p !== null).join('\n\n') || null
 
@@ -4614,7 +4614,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
             <ApercuInterprete
               interpretation={interpretation}
               jour={jourDeParis}
-              phraseSoldes={[phraseDesSoldes(interpretation.soldesDuControle.length), phraseDuSoldeCourant(interpretation.soldeCourant)]
+              phraseSoldes={[phraseDesSoldesDuControle(interpretation), phraseDuSoldeCourant(interpretation.soldeCourant)]
                 .filter((p): p is string => p !== null).join(' ') || null}
               doute={[douteDuSens(reglage, interpretation.operations), douteDeLaDerniereLigne(dataRows, reglage, interpretation, finSansRetour && !ofxQif)]
                 .filter((d): d is string => d !== null).join(' ') || null}
