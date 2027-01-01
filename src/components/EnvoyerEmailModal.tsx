@@ -2,6 +2,7 @@ import { useSaisieModifiee } from '../lib/clavierDesFenetres'
 import { useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import { supabase } from '../lib/supabase'
 import { MOTS_DES_REFUS_DES_FONCTIONS, extraireErreurFonction } from '../lib/invokeErreur'
+import { issueDeLEnvoiInconnue } from '../lib/envoisReserves'
 import { messageErreur } from '../lib/messageErreur'
 import { estUneCoupureDuReseau } from '../lib/coupureDuReseau'
 import { useFocusDeLaFenetre } from '../lib/focusApresGeste'
@@ -82,7 +83,10 @@ export default function EnvoyerEmailModal({ espace, dossierId, type, destinatair
       if (data?.error || invokeError) {
         const phrase = data?.error ?? await extraireErreurFonction(invokeError, "Échec de l'envoi.")
         setErreur(phrase)
-        if (phrase === MOTS_DES_REFUS_DES_FONCTIONS.reseau || phrase === MOTS_DES_REFUS_DES_FONCTIONS.delai) await onRelire?.()
+        // Un envoi dont l'issue n'est pas connue — la connexion coupée, le délai dépassé, ou l'issue inconnue que send-email note au
+        // journal (502, envoyer-email#2) — a pu partir : l'onglet se relit, et la relance notée « issue inconnue » se dit.
+        if (invokeError ? await issueDeLEnvoiInconnue(invokeError)
+          : phrase === MOTS_DES_REFUS_DES_FONCTIONS.reseau || phrase === MOTS_DES_REFUS_DES_FONCTIONS.delai) await onRelire?.()
         return
       }
       setEnvoye(true)

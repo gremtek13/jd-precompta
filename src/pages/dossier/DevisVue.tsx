@@ -21,7 +21,7 @@ import {
   type EtatAcomptesDuDevis, type SaisieAcompte,
 } from '../../lib/acomptesDuDevis'
 import { lireLesAcomptesDesDevis, type LectureDesAcomptes } from '../../lib/acomptesDuDevisLecture'
-import { envoyerDevisParEmail } from '../../lib/devisEnvoi'
+import { envoyerDevisParEmail, estUnEnvoiSansIssueConnue } from '../../lib/devisEnvoi'
 import type { ArticleExoneration, Devis, StatutTva } from '../../lib/types'
 import DevisAcompteModal from './DevisAcompteModal'
 import DevisApercu from './DevisApercu'
@@ -236,7 +236,7 @@ export default function DevisVue(props: Props) {
     } catch (e) {
       // Une connexion coupée se dit telle : le geste a pu aboutir sans que sa réponse revienne (`refusDUnGesteDesVentes`).
       surErreur(dire(refusDUnGesteDesVentes(e, repli)))
-      if (retenirLaFenetre && estUneCoupureDuReseau(e)) setFenetreRetenue(true)
+      if (retenirLaFenetre && (estUneCoupureDuReseau(e) || estUnEnvoiSansIssueConnue(e))) setFenetreRetenue(true)
     } finally {
       await relire()
       gesteEnCours.current = false

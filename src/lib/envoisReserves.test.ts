@@ -1,7 +1,8 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
-  BORNE_DU_PLAFOND_DES_ENVOIS, COLONNE_DE_L_ISSUE_INCONNUE, ENVOIS_RESERVES_EN_BASE, FONCTIONS_DES_ENVOIS, PLAFOND_DES_ENVOIS_PAR_JOUR,
+  BORNE_DU_PLAFOND_DES_ENVOIS, COLONNE_DE_L_ISSUE_INCONNUE, DEBUT_DE_L_ISSUE_INCONNUE, ENVOIS_RESERVES_EN_BASE, FONCTIONS_DES_ENVOIS,
+  issueDeLEnvoiInconnue, PLAFOND_DES_ENVOIS_PAR_JOUR,
   TABLE_DES_ENVOIS_DU_JOUR,
 } from './envoisReserves'
 
@@ -81,5 +82,30 @@ describe('le drapeau', () => {
   it('ne se lève qu’avec la migration rangée dans l’export, et redit la constante de send-email', () => {
     expect(ENVOIS_RESERVES_EN_BASE).toBe(rangee)
     expect(SEND_EMAIL).toContain(`\nconst ENVOIS_RESERVES_EN_BASE = ${ENVOIS_RESERVES_EN_BASE}\n`)
+  })
+})
+
+// envoyer-email#1 et #2 (relecture adverse du 01/01/2027) : l'écran reconnaît un envoi dont l'issue n'est pas connue.
+describe('issueDeLEnvoiInconnue : un envoi qui a pu partir', () => {
+  const reponse = (statut: number, error?: string) => ({ context: new Response(error === undefined ? '' : JSON.stringify({ error }), { status: statut }) })
+
+  it('les deux phrases de send-email pour une issue inconnue commencent par le début que l’écran reconnaît', () => {
+    const phrases = [...SEND_EMAIL.matchAll(/const ISSUE_DE_L_ENVOI_INCONNUE(?:_NOTEE)? =\s*\n?\s*"([^"]*)"/g)].map((m) => m[1])
+    expect(phrases).toHaveLength(2)
+    for (const p of phrases) expect(p.startsWith(DEBUT_DE_L_ISSUE_INCONNUE)).toBe(true)
+  })
+
+  it.each([
+    ['la connexion coupée', Object.assign(new Error('x'), { name: 'FunctionsFetchError' }), true],
+    ['le délai (504)', reponse(504), true],
+    ['le délai (546)', reponse(546), true],
+    ['une passerelle 502 sans phrase', reponse(502), true],
+    ['l’issue inconnue de send-email', reponse(502, `${DEBUT_DE_L_ISSUE_INCONNUE}. Il est noté comme tel au journal des envois.`), true],
+    ['un refus certain de Resend (502)', reponse(502, 'Échec de l’envoi : le service d’envoi a refusé l’e-mail (code 422). Il n’est pas parti.'), false],
+    ['un 503 sans phrase', reponse(503), false],
+    ['le plafond (429)', reponse(429, 'Ce dossier a déjà envoyé 30 e-mails aujourd’hui : celui-ci n’est pas parti.'), false],
+    ['aucune erreur', null, false],
+  ])('%s', async (_cas, erreur, attendu) => {
+    expect(await issueDeLEnvoiInconnue(erreur)).toBe(attendu)
   })
 })

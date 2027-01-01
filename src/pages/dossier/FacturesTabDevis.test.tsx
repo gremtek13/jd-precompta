@@ -48,6 +48,8 @@ const faux = vi.hoisted(() => ({
   envoi: false,
   // Ce que `send-email` rendrait à un refus : le message de son corps JSON, sous un statut non-2xx.
   refusEnvoi: null as string | null,
+  // envoyer-email#1 : un envoi de devis dont l'issue n'est pas connue (une réponse forgée, rendue telle quelle par `invoke`).
+  envoiSansReponse: null as null | { error: unknown },
   // Une table dont la lecture lève l'objet nu de PostgREST (PRAT4-Q1).
   leveSur: null as string | null,
 }))
@@ -98,6 +100,7 @@ vi.mock('../../lib/supabase', async () => {
           if (nom === 'send-email') {
             faux.appels.push({ nom, args: options.body })
             await Promise.resolve()
+            if (faux.envoiSansReponse) return { data: null, error: faux.envoiSansReponse.error }
             return faux.refusEnvoi
               ? { data: null, error: { context: new Response(JSON.stringify({ error: faux.refusEnvoi }), { status: 429 }) } }
               : { data: { ok: true }, error: null }
@@ -175,6 +178,7 @@ beforeEach(() => {
   faux.acomptes = true
   faux.envoi = false
   faux.refusEnvoi = null
+  faux.envoiSansReponse = null
   faux.leveSur = null
   faux.lectures = []
   faux.manquantes = {}
@@ -932,6 +936,39 @@ describe.each(['cabinet', 'client'] as const)('Devis — envoyer par e-mail (P6c
     })
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(envois()).toHaveLength(1)
+  })
+
+  // envoyer-email#1 (relecture adverse du 01/01/2027) : DEVQ-1 (B) vaut aussi pour l'envoi — l'e-mail a pu partir, « Envoyer » reste
+  // grisé tant que la fenêtre est ouverte. La phrase levée est française : l'écran ne la reconnaissait pas, et un second e-mail partait.
+  const FETCH = Object.assign(new Error('Failed to send a request to the Edge Function'), { name: 'FunctionsFetchError' })
+  const reponse = (statut: number, error?: string) => ({ context: new Response(error === undefined ? '' : JSON.stringify({ error }), { status: statut }) })
+  const NOTEE = "Resend n'a pas dit si l'e-mail est parti : l'issue de l'envoi n'est pas connue. Il est noté comme tel au journal des envois, " +
+    "et compté dans le plafond du jour. Vérifier auprès du destinataire avant de le renvoyer, pour qu'il ne le reçoive pas deux fois."
+  it.each([
+    ['la connexion coupée (FunctionsFetchError)', FETCH],
+    ['le délai de la plateforme (504)', reponse(504)],
+    ['une passerelle 502 sans phrase', reponse(502)],
+    ['l’issue inconnue notée au journal (502 de send-email)', reponse(502, NOTEE)],
+  ])('envoyer-email#1 : %s — la fenêtre retenue, « Envoyer » grisé, aucun second e-mail', async (_cas, error) => {
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    faux.envoiSansReponse = { error }
+    const fenetre = await ouvrirLEnvoi('D2026-0001')
+    fireEvent.click(envoyerBouton(fenetre))
+    await vi.waitFor(() => expect(screen.getByRole('dialog').querySelector('[data-retenue="coupure"]')).not.toBeNull())
+    expect(envoyerBouton(screen.getByRole('dialog')).disabled).toBe(true)
+    fireEvent.click(envoyerBouton(screen.getByRole('dialog')))
+    expect(envois()).toHaveLength(1)
+    expect(confirmer).toHaveBeenCalledTimes(1)
+  })
+
+  it('envoyer-email#1 : un refus certain de Resend (502 « Il n’est pas parti ») ne retient pas la fenêtre', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    faux.envoiSansReponse = { error: reponse(502, 'Échec de l\'envoi : le service d\'envoi a refusé l\'e-mail (code 422). Il n\'est pas parti.') }
+    const fenetre = await ouvrirLEnvoi('D2026-0001')
+    fireEvent.click(envoyerBouton(fenetre))
+    await within(fenetre).findByRole('alert')
+    expect(screen.getByRole('dialog').querySelector('[data-retenue="coupure"]')).toBeNull()
+    expect(envoyerBouton(fenetre).disabled).toBe(false)
   })
 
   it('une erreur de la fonction se dit sous ses mots, la fenêtre reste, et rien ne se dit envoyé', async () => {

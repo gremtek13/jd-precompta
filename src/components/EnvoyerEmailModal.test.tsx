@@ -142,6 +142,28 @@ describe('EnvoyerEmailModal — une réponse perdue fait relire l’onglet', () 
     expect(relectures).toEqual(['onglet'])
   })
 
+  // envoyer-email#2 (relecture adverse du 01/01/2027) : send-email note au journal l'envoi dont Resend n'a pas dit l'issue, et répond 502
+  // sous sa phrase ; l'onglet se relit, et la ligne de la facture dit « Relancée le … (issue inconnue) » (MAIL-ISSUE-Q2).
+  it('une issue inconnue notée au journal (502, phrase de send-email) : l’onglet relu', async () => {
+    const relectures: string[] = []
+    const bouton = monterAvecRelecture(relectures)
+    await act(async () => { bouton.click() })
+    const phrase = "Resend n'a pas dit si l'e-mail est parti : l'issue de l'envoi n'est pas connue. Il est noté comme tel au journal des envois, " +
+      "et compté dans le plafond du jour. Vérifier auprès du destinataire avant de le renvoyer, pour qu'il ne le reçoive pas deux fois."
+    await act(async () => { faux.resoudre!({ data: null, error: { context: new Response(JSON.stringify({ error: phrase }), { status: 502 }) } }) })
+    expect(document.querySelector('.error-text')?.textContent).toBe(phrase)
+    expect(relectures).toEqual(['onglet'])
+  })
+
+  it('un refus certain de Resend (502 « Il n’est pas parti ») : rien relu', async () => {
+    const relectures: string[] = []
+    const bouton = monterAvecRelecture(relectures)
+    await act(async () => { bouton.click() })
+    const phrase = 'Échec de l’envoi : le service d’envoi a refusé l’e-mail (code 422). Il n’est pas parti.'
+    await act(async () => { faux.resoudre!({ data: null, error: { context: new Response(JSON.stringify({ error: phrase }), { status: 502 }) } }) })
+    expect(relectures).toEqual([])
+  })
+
   it('un refus rendu par la fonction : rien relu', async () => {
     const relectures: string[] = []
     const bouton = monterAvecRelecture(relectures)
