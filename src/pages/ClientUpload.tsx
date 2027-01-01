@@ -250,7 +250,8 @@ export default function ClientUpload() {
     lireLesPiecesHorsDeLaCaisse(supabase.rpc('pieces_hors_de_la_caisse_du_client', { p_dossier_id: id }))
   // LES FACTURES D'ACHAT QUE LE RELEVÉ RÈGLE DÉJÀ (COURSES2-Q1, lib/especesSurUnePieceRegleeParLeReleve.ts) : la lecture de « Mes
   // achats », sous ses cases (« Achats » et « Dossier »), pour ne pas proposer de les payer en espèces — payées deux fois sinon.
-  // Lue avec la caisse, gardée AVEC la société lue ; sans les cases, rien ne se lit et « Mes pièces » est celle d'hier.
+  // Lue avec la caisse, gardée AVEC la société lue ; sans les cases, rien ne se lit et « Mes pièces » est celle d'hier. La lecture
+  // ne rend jamais un avoir d'achat : son paiement en espèces reste offert, et la base le refuse après le clic s'il est réglé.
   const reglementsDemandes = reglementsDuReleveDemandes(caisseOuverte, droits)
   const [reglementsLus, setReglementsLus] = useState<{ dossierId: string; lecture: AchatsReglesLus } | null>(null)
   const lireLesReglements = (id: string) =>

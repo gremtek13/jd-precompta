@@ -5,10 +5,11 @@ réfuter. Personne ne les a exécutés : chaque correction commence par le test 
 premiers groupes sont corrigés (HISTORIQUE.md, « 26/12/2026 — CENT RELECTEURS ADVERSES ») ; ceux-ci attendent le
 signal du cabinet. Les numéros de ligne valent pour le commit `a5780e95b`. Une ligne corrigée se retire d'ici.
 
-## Dépôt et espace client
-
-- **preparees-72-74#1** (mineur) — `supabase/preparees/20261225100000_caisse_hors_des_pieces_reglees_par_le_releve.sql:222` — Le refus 8 bis de la préparée 74 sur l'avoir d'achat n'est pas dit avant le clic dans « Mes pièces »
-  Correction proposée : La plus petite : nommer l'avoir d'achat dans la limite écrite de src/lib/especesSurUnePieceRegleeParLeReleve.ts et dans la fiche CAISSE74-migration, à côté des pièces de vente. Ajouter une étape « avoir d'achat rapproché » à supabase/essais/caisseHorsDesPiecesRegleesParLeReleve.sql. Faire juger les avoirs par la lecture de l'écran demanderait de récrire `achats_regles_par_le_releve` : une migration, à présenter au…
+Aucun ne reste (01/01/2027) : depot-praticien#2, établi par la lecture du code (trois lectures de « Mes pièces » à la fois, et
+chaque photo décodée par libheif gardait sa pleine taille jusqu'à la fin de son encodage), est corrigé — une conversion par libheif
+à la fois (`src/lib/conversionHeic.ts`, `FILE_DE_LIBHEIF`) ; preparees-72-74#1, la limite de l'écran nommée (l'avoir d'achat, dans
+`src/lib/especesSurUnePieceRegleeParLeReleve.ts`) et rejouée (`supabase/essais/caisseHorsDesPiecesRegleesParLeReleve.sql`, étapes 15
+et 16) ; le dire avant le clic demanderait une migration de `achats_regles_par_le_releve`.
 
 ## Laissés hors des corrections
 

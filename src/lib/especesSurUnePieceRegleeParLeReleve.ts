@@ -12,8 +12,13 @@ import type { Piece } from './types'
 // LA LECTURE, CELLE DE « MES ACHATS » (ACHREG-Q2, `achats_regles_par_le_releve`, en production depuis le 08/12/2026, 303 ;
 // lib/achatsReglesParLeReleve.ts), SOUS SES CASES : un accès qui porte « Achats » ET « Dossier » apprend, de chaque facture d'achat
 // de son dossier, si le relevé la règle — un oui, rien d'autre. Rien n'est ouvert de plus : la même fonction, les mêmes cases. Sa
-// LIMITE, celle de l'écran : un accès « Caisse » sans « Achats » n'en lit rien, et une pièce de vente n'y est jamais (la fonction ne
-// juge que les achats) — pour eux, « Mes pièces » est celle d'hier. La base les tient depuis la n° 74
+// LIMITE, celle de l'écran : un accès « Caisse » sans « Achats » n'en lit rien, une pièce de vente n'y est jamais (la fonction ne
+// juge que les achats), ni un AVOIR D'ACHAT (une pièce d'achat au TTC négatif : « un avoir ne l'est jamais », dit le commentaire de
+// la fonction, qui ne retient que `montant_ttc > 0`) — pour eux, « Mes pièces » est celle d'hier, et un avoir d'achat que le relevé
+// règle se voit offrir le paiement en espèces, que la base refuse APRÈS le clic sous la phrase ci-dessous (la section 8 bis juge
+// la valeur absolue du TTC : supabase/essais/caisseHorsDesPiecesRegleesParLeReleve.sql, étape « avoir d'achat rapproché »). Le
+// dire avant le clic demanderait de récrire `achats_regles_par_le_releve` : une migration (relecture adverse du 26/12/2026,
+// preparees-72-74#1). La base les tient depuis la n° 74
 // (`caisse_hors_des_pieces_reglees_par_le_releve`, en production le 27/12/2026, 338, supabase/schema/20261227085430_…), dont le refus au client est la phrase
 // ci-dessous, au caractère près (especesSurUnePieceRegleeParLeReleve.test.ts les confronte).
 //
@@ -88,7 +93,8 @@ export function reglementsDuReleveDeMesPieces(demandes: boolean, lue: { dossierI
 
 /**
  * Le refus avant le clic, sur CETTE pièce : nul pour une pièce qui n'est pas une facture d'achat (la lecture n'en dit rien) ou
- * quand la lecture n'est pas demandée ; la phrase sinon — la lecture en cours ou ratée, ou la pièce réglée par le relevé. Le
+ * quand la lecture n'est pas demandée, et nul, la lecture revenue, pour un avoir d'achat (la lecture n'en rend jamais : la base
+ * le refuse après le clic, voir la LIMITE en tête) ; la phrase sinon — la lecture en cours ou ratée, ou la pièce réglée par le relevé. Le
  * paiement et sa correction ne s'offrent pas sous elle ; le retrait d'un paiement saisi avant, si.
  */
 export function especesRefuseesParLeReleve(piece: Pick<Piece, 'id' | 'type_piece'>, r: ReglementsDuReleve): string | null {

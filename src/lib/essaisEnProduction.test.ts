@@ -497,8 +497,8 @@ describe('les essais de la base, rejoués en production', () => {
     // Un de plus le même jour (COURSES2-Q1, la n° 74 `caisse_hors_des_pieces_reglees_par_le_releve`, préparée, puis appliquée par
     // l'outil le 27/12/2026, 338 ; il reste de réplique) :
     // caisseHorsDesPiecesRegleesParLeReleve sème un dossier jetable dans le cabinet de `test`, sa caisse, ses pièces, ses mouvements
-    // et un accès « Caisse » du client d'essai, fait payer le chef de cabinet et le client sous la RLS, chaque étape dans sa
-    // sous-transaction ; sans la migration, sa seule ligne dit « EN ATTENTE » ; il annule sa transaction.
+    // et un accès « Caisse », « Dossier » et « Achats » du client d'essai, fait payer le chef de cabinet et le client sous la RLS,
+    // chaque étape dans sa sous-transaction ; sans la migration, sa seule ligne dit « EN ATTENTE » ; il annule sa transaction.
     // Un de plus le même jour (VALID-RAPP-Q1, la 75 `rapprochements_des_pieces_a_la_validation`, préparée, puis appliquée par
     // l'outil le 25/12/2026, 337 ; il reste de réplique) :
     // rapprochementsDesPiecesALaValidation sème un dossier jetable, ses pièces, ses mouvements et ses écritures, valide des exercices,
