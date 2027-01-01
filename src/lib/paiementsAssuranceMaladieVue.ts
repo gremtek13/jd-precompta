@@ -280,6 +280,18 @@ export const PRESENTATION_AU_CABINET = 'L’export des paiements du logiciel de 
   + 'partir que ces chiffres. Ils justifient et contrôlent les crédits du relevé ; ils n’entrent ni dans la 2035, ni dans la '
   + 'CA3, ni dans le FEC. Chacun s’associe au crédit qui le verse : dans la fiche du crédit, ou en lot sous les imports.'
 
+/** Les imports dont un paiement a sa journée comptable dans un exercice validé : leur retrait, la base le refuse
+ * (`retirer_import_assurance_maladie`, REFUS_DE_LA_FONCTION.retraitExerciceValide), et le cabinet, qui lit les exercices
+ * validés, le dit avant le clic (scen-noemie-annee#2, relecture du 01/01/2027). Nul pour le client, qui ne les lit pas : la
+ * base tranche, et dit son refus après le clic. */
+export function importsDansUnExerciceValide(
+  paiements: readonly Pick<PaiementAssuranceMaladie, 'import_id' | 'date_journee_comptable'>[], anneesValidees: readonly number[] | null,
+): ReadonlySet<string> {
+  if (anneesValidees === null || anneesValidees.length === 0) return new Set()
+  const validees = new Set(anneesValidees)
+  return new Set(paiements.filter((p) => validees.has(Number(p.date_journee_comptable.slice(0, 4)))).map((p) => p.import_id))
+}
+
 /** La confirmation d'un retrait, qui nomme ce qui part ; et, quand l'import a remplacé des paiements d'un import antérieur
  *  (`remplacesParLui`, lu dans la trace des remplacements, NOE4R-Q2 ; zéro sans elle), qu'ils ne reviennent pas. */
 export function confirmationDuRetrait(imp: ImportAssuranceMaladie, paiements: readonly PaiementAssuranceMaladie[], espace: EspaceVentes,

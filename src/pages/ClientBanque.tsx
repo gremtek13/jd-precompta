@@ -501,7 +501,7 @@ export default function ClientBanque() {
       <div id={ANCRE_DE_L_ASSURANCE_MALADIE}>
       {/* Les paiements de l'assurance maladie (NOE4), sous « Banque » : la section ne se monte que sous son drapeau, sur un code
           NAF de santé (NOE4-Q1 (C) ; ailleurs, rien ne se dit au client), et relit la case à la base avec ses tables. */}
-      {lecture.etat === 'lu' && estOuvert('assurance_maladie', ouverts) && <PaiementsAssuranceMaladie espace="client" dossierId={dossierId} codeNaf={codeNaf} />}
+      {lecture.etat === 'lu' && estOuvert('assurance_maladie', ouverts) && <PaiementsAssuranceMaladie espace="client" dossierId={dossierId} codeNaf={codeNaf} anneesValidees={null} />}
       {/* Le facturé à l'assurance maladie (BOR4), sous « Banque » : ses bordereaux lus dans le navigateur ; la section relit la case
           à la base avec ses tables. */}
       {lecture.etat === 'lu' && estOuvert('assurance_maladie', ouverts) && <FactureAssuranceMaladie espace="client" dossierId={dossierId} codeNaf={codeNaf} />}

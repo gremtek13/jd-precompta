@@ -102,7 +102,7 @@ function regler() {
 describe('les paiements de l’assurance maladie, à l’écran', () => {
   it('drapeau baissé : rien n’est monté, rien n’est lu', () => {
     faux.drapeau = false
-    const { container } = render(<PaiementsAssuranceMaladie espace="client" dossierId="d1" codeNaf="86.90D" />)
+    const { container } = render(<PaiementsAssuranceMaladie anneesValidees={null} espace="client" dossierId="d1" codeNaf="86.90D" />)
     expect(container.innerHTML).toBe('')
     expect(faux.lectures).toBe(0)
   })
@@ -113,7 +113,7 @@ describe('les paiements de l’assurance maladie, à l’écran', () => {
       faux.lecture = lecture
       for (const espace of ['client', 'cabinet'] as const) {
         for (const codeNaf of ['69.20Z', '87.10A', null, undefined, 'Infirmier']) {
-          const { container, unmount } = render(<PaiementsAssuranceMaladie espace={espace} dossierId="d1" codeNaf={codeNaf} />)
+          const { container, unmount } = render(<PaiementsAssuranceMaladie anneesValidees={null} espace={espace} dossierId="d1" codeNaf={codeNaf} />)
           await act(async () => {})
           expect(container.innerHTML, `${espace} ${String(codeNaf)}`).toBe('')
           unmount()
@@ -129,31 +129,31 @@ describe('les paiements de l’assurance maladie, à l’écran', () => {
     }
     const avecUnImport: PaiementsLus = { dossierId: 'd1', etat: 'lus', imports: lue([IMPORT_LU]), paiements: lue([]), associations: null, remplacements: null }
     faux.lecture = avecUnImport
-    const vue = render(<PaiementsAssuranceMaladie espace="cabinet" dossierId="d1" codeNaf="69.20Z" />)
+    const vue = render(<PaiementsAssuranceMaladie anneesValidees={null} espace="cabinet" dossierId="d1" codeNaf="69.20Z" />)
     expect(await screen.findByRole('button', { name: 'Importer un fichier de paiements' })).toBeTruthy()
     vue.unmount()
     // Une lecture partielle qui ne rend aucune ligne ne prouve rien : le code décide seul.
     const enPartie: PaiementsLus = { dossierId: 'd1', etat: 'lus', imports: lue([], false), paiements: lue([]), associations: null, remplacements: null }
     faux.lecture = enPartie
-    const { container } = render(<PaiementsAssuranceMaladie espace="client" dossierId="d1" codeNaf={null} />)
+    const { container } = render(<PaiementsAssuranceMaladie anneesValidees={null} espace="client" dossierId="d1" codeNaf={null} />)
     await act(async () => {})
     expect(container.innerHTML).toBe('')
   })
 
   it('rien avant le retour ; une lecture partielle n’offre aucun geste', async () => {
-    const premier = render(<PaiementsAssuranceMaladie espace="client" dossierId="d1" codeNaf="86.90D" />)
+    const premier = render(<PaiementsAssuranceMaladie anneesValidees={null} espace="client" dossierId="d1" codeNaf="86.90D" />)
     expect(screen.getByText('Chargement…')).toBeTruthy()
     expect(screen.queryByRole('button')).toBeNull()
     premier.unmount()
     faux.lecture = lus([], false)
-    render(<PaiementsAssuranceMaladie espace="client" dossierId="d1" codeNaf="86.90D" />)
+    render(<PaiementsAssuranceMaladie anneesValidees={null} espace="client" dossierId="d1" codeNaf="86.90D" />)
     expect(await screen.findByText(/Tes paiements importés/)).toBeTruthy()
     expect(screen.queryByRole('button')).toBeNull()
   })
 
   it('le fichier ne montre que ses en-têtes et leurs genres ; rien n’est choisi d’avance ; l’aperçu n’a que des agrégats', async () => {
     faux.lecture = lus()
-    render(<PaiementsAssuranceMaladie espace="cabinet" dossierId="d1" codeNaf="86.90D" />)
+    render(<PaiementsAssuranceMaladie anneesValidees={null} espace="cabinet" dossierId="d1" codeNaf="86.90D" />)
     await ouvrirEtDeposer()
     // Le champ se vide à chaque choix : le nom du fichier lu se dit dessous, jamais « aucun fichier » à côté de l'aperçu (banc, 360 px,
     // 18/12/2026).
@@ -174,7 +174,7 @@ describe('les paiements de l’assurance maladie, à l’écran', () => {
 
   it('un fichier SANS en-tête : sa première ligne de données ne s’affiche jamais, les colonnes se nomment par leur rang, la case décochée', async () => {
     faux.lecture = lus()
-    render(<PaiementsAssuranceMaladie espace="client" dossierId="d1" codeNaf="86.90D" />)
+    render(<PaiementsAssuranceMaladie anneesValidees={null} espace="client" dossierId="d1" codeNaf="86.90D" />)
     await ouvrirEtDeposer(EXPORT.split('\n').slice(1).join('\n'))
     const f = within(fenetre())
     const caseEnTete = f.getByLabelText('La première ligne est un en-tête (les noms des colonnes)') as HTMLInputElement
@@ -194,7 +194,7 @@ describe('les paiements de l’assurance maladie, à l’écran', () => {
 
   it('la lecture du fichier ne se refait qu’à une clé qui change : un clic sur « Importer » ne relit rien, un réglage changé relit', async () => {
     faux.lecture = lus()
-    render(<PaiementsAssuranceMaladie espace="cabinet" dossierId="d1" codeNaf="86.90D" />)
+    render(<PaiementsAssuranceMaladie anneesValidees={null} espace="cabinet" dossierId="d1" codeNaf="86.90D" />)
     await ouvrirEtDeposer()
     expect((within(fenetre()).getByLabelText('La première ligne est un en-tête (les noms des colonnes)') as HTMLInputElement).checked).toBe(true)
     expect(within(fenetre()).queryByText(PREMIERE_LIGNE_SANS_EN_TETE)).toBeNull()
@@ -214,14 +214,14 @@ describe('les paiements de l’assurance maladie, à l’écran', () => {
       part: 'obligatoire', montant_centimes: montant, regularisations_centimes: 0, nombre_de_factures: 2,
     })
     faux.lecture = lus([enBase(9999)])
-    const premier = render(<PaiementsAssuranceMaladie espace="client" dossierId="d1" codeNaf="86.90D" />)
+    const premier = render(<PaiementsAssuranceMaladie anneesValidees={null} espace="client" dossierId="d1" codeNaf="86.90D" />)
     await ouvrirEtDeposer()
     regler()
     expect(within(fenetre()).getByText(refusDuConflit('2026-11-02'))).toBeTruthy()
     expect((screen.getByRole('button', { name: 'Importer' }) as HTMLButtonElement).disabled).toBe(true)
     premier.unmount()
     faux.lecture = lus([enBase(4550)])
-    render(<PaiementsAssuranceMaladie espace="client" dossierId="d1" codeNaf="86.90D" />)
+    render(<PaiementsAssuranceMaladie anneesValidees={null} espace="client" dossierId="d1" codeNaf="86.90D" />)
     await ouvrirEtDeposer()
     regler()
     expect(within(fenetre()).getByText(REFUS_DE_LA_FONCTION.rienDeNeuf)).toBeTruthy()
@@ -230,7 +230,7 @@ describe('les paiements de l’assurance maladie, à l’écran', () => {
 
   it('la confirmation nomme ce qui part ; un envoi pour deux clics, tel qu’il part ; puis la phrase de NOE3-Q1 et la relecture', async () => {
     faux.lecture = lus()
-    render(<PaiementsAssuranceMaladie espace="client" dossierId="d1" codeNaf="86.90D" />)
+    render(<PaiementsAssuranceMaladie anneesValidees={null} espace="client" dossierId="d1" codeNaf="86.90D" />)
     await ouvrirEtDeposer()
     regler()
     fireEvent.click(screen.getByRole('button', { name: 'Importer 1 paiement' }))
@@ -263,7 +263,7 @@ describe('les paiements de l’assurance maladie, à l’écran', () => {
     for (const espace of ['client', 'cabinet'] as const) {
       faux.lecture = lus()
       faux.erreur = { message: 'TypeError: Load failed', details: 'TypeError: Load failed', hint: '', code: '' }
-      const { unmount } = render(<PaiementsAssuranceMaladie espace={espace} dossierId="d1" codeNaf="86.90D" />)
+      const { unmount } = render(<PaiementsAssuranceMaladie anneesValidees={null} espace={espace} dossierId="d1" codeNaf="86.90D" />)
       await ouvrirEtDeposer()
       regler()
       fireEvent.click(screen.getByRole('button', { name: 'Importer 1 paiement' }))
@@ -283,7 +283,7 @@ describe('les paiements de l’assurance maladie, à l’écran', () => {
   it('une connexion coupée pendant l’import : la liste est relue, et l’import que la base a pris n’est plus réoffert', async () => {
     faux.lecture = lus()
     faux.erreur = { message: 'TypeError: Load failed', code: '' }
-    render(<PaiementsAssuranceMaladie espace="cabinet" dossierId="d1" codeNaf="86.90D" />)
+    render(<PaiementsAssuranceMaladie anneesValidees={null} espace="cabinet" dossierId="d1" codeNaf="86.90D" />)
     await ouvrirEtDeposer()
     regler()
     fireEvent.click(screen.getByRole('button', { name: 'Importer 1 paiement' }))
@@ -306,7 +306,7 @@ describe('les paiements de l’assurance maladie, à l’écran', () => {
     for (const espace of ['cabinet', 'client'] as const) {
       faux.lecture = avecAssociations([])
       faux.erreur = { message: 'TypeError: Failed to fetch', code: '' }
-      const vue = render(<PaiementsAssuranceMaladie espace={espace} dossierId="d1" codeNaf="86.90D" />)
+      const vue = render(<PaiementsAssuranceMaladie anneesValidees={null} espace={espace} dossierId="d1" codeNaf="86.90D" />)
       fireEvent.click(await screen.findByRole('button', { name: 'Retirer' }))
       fireEvent.click(screen.getByRole('button', { name: 'Retirer cet import' }))
       const avant = faux.lectures
@@ -339,7 +339,7 @@ describe('les paiements de l’assurance maladie, à l’écran', () => {
     for (const espace of ['cabinet', 'client'] as const) {
       faux.lecture = avecAssociations([])
       faux.erreur = { message: 'TypeError: Failed to fetch', code: '' }
-      const vue = render(<PaiementsAssuranceMaladie espace={espace} dossierId="d1" codeNaf="62.01Z" />)
+      const vue = render(<PaiementsAssuranceMaladie anneesValidees={null} espace={espace} dossierId="d1" codeNaf="62.01Z" />)
       fireEvent.click(await screen.findByRole('button', { name: 'Retirer' }))
       fireEvent.click(screen.getByRole('button', { name: 'Retirer cet import' }))
       faux.lecture = { dossierId: 'd1', etat: 'echec', motif: 'la connexion à internet s’est coupée pendant la lecture : il suffit de relire, ou de recharger la page' }
@@ -352,7 +352,7 @@ describe('les paiements de l’assurance maladie, à l’écran', () => {
   it('un code hors de la santé : une lecture entière qui ne rend plus aucun import retire la section', async () => {
     faux.lecture = avecAssociations([])
     faux.erreur = null
-    const { container } = render(<PaiementsAssuranceMaladie espace="cabinet" dossierId="d1" codeNaf="62.01Z" />)
+    const { container } = render(<PaiementsAssuranceMaladie anneesValidees={null} espace="cabinet" dossierId="d1" codeNaf="62.01Z" />)
     fireEvent.click(await screen.findByRole('button', { name: 'Retirer' }))
     fireEvent.click(screen.getByRole('button', { name: 'Retirer cet import' }))
     faux.lecture = { dossierId: 'd1', etat: 'lus', imports: lue([]), paiements: lue([]), associations: lue([]), remplacements: null }
@@ -361,7 +361,7 @@ describe('les paiements de l’assurance maladie, à l’écran', () => {
   })
 
   it('un code hors de la santé, la lecture partagée : un import prouvé, puis aucun lu en entier, puis une lecture refusée — rien ne revient', () => {
-    const vue = (lu: PaiementsLus) => <PaiementsAssuranceMaladie espace="cabinet" dossierId="d1" codeNaf="62.01Z" partagee={{ lu, relire: async () => {} }} />
+    const vue = (lu: PaiementsLus) => <PaiementsAssuranceMaladie anneesValidees={null} espace="cabinet" dossierId="d1" codeNaf="62.01Z" partagee={{ lu, relire: async () => {} }} />
     const echec: PaiementsLus = { dossierId: 'd1', etat: 'echec', motif: 'refus de la base' }
     const { container, rerender } = render(vue(avecAssociations([])))
     expect(container.innerHTML).not.toBe('')
@@ -376,7 +376,7 @@ describe('les paiements de l’assurance maladie, à l’écran', () => {
   it('un import associé : « Retirer » n’est pas offert, et la raison se dit avant le clic, dans les deux espaces', async () => {
     for (const espace of ['cabinet', 'client'] as const) {
       faux.lecture = avecAssociations([ASSOCIEE])
-      const vue = render(<PaiementsAssuranceMaladie espace={espace} dossierId="d1" codeNaf="86.90D" />)
+      const vue = render(<PaiementsAssuranceMaladie anneesValidees={null} espace={espace} dossierId="d1" codeNaf="86.90D" />)
       // La cellule courte, la raison dite une fois sous le tableau.
       expect(await screen.findByText(`Associé au relevé. ${refusDuRetraitDImportDit(espace)}`)).toBeTruthy()
       expect(screen.getByText('Associé au relevé').getAttribute('title')).toBe(refusDuRetraitDImportDit(espace))
@@ -384,9 +384,28 @@ describe('les paiements de l’assurance maladie, à l’écran', () => {
       vue.unmount()
     }
     faux.lecture = avecAssociations([])
-    render(<PaiementsAssuranceMaladie espace="cabinet" dossierId="d1" codeNaf="86.90D" />)
+    render(<PaiementsAssuranceMaladie anneesValidees={null} espace="cabinet" dossierId="d1" codeNaf="86.90D" />)
     expect(await screen.findByRole('button', { name: 'Retirer' })).toBeTruthy()
     expect(screen.queryByText(/^Associé au relevé/)).toBeNull()
+  })
+
+  // scen-noemie-annee#2 (relecture du 01/01/2027) : un import dont un paiement tombe dans un exercice validé s'offrait au retrait
+  // et se confirmait (« le même fichier pourra s'importer de nouveau »), puis la base le refusait. Le cabinet, qui lit les
+  // exercices validés, le dit avant le clic ; le client, qui ne les lit pas, reste sur la règle d'hier (la base tranche).
+  it('côté cabinet, un import d’un exercice validé n’offre pas « Retirer » et dit pourquoi ; le client garde le geste', async () => {
+    faux.lecture = avecAssociations([])
+    const vue = render(<PaiementsAssuranceMaladie anneesValidees={[2026]} espace="cabinet" dossierId="d1" codeNaf="86.90D" />)
+    expect(await screen.findByText(`Exercice validé. ${REFUS_DE_LA_FONCTION.retraitExerciceValide}`)).toBeTruthy()
+    expect(screen.getByText('Exercice validé').getAttribute('title')).toBe(REFUS_DE_LA_FONCTION.retraitExerciceValide)
+    expect(screen.queryByRole('button', { name: 'Retirer' })).toBeNull()
+    vue.unmount()
+    // Une autre année validée : rien ne change.
+    const autre = render(<PaiementsAssuranceMaladie anneesValidees={[2025]} espace="cabinet" dossierId="d1" codeNaf="86.90D" />)
+    expect(await screen.findByRole('button', { name: 'Retirer' })).toBeTruthy()
+    expect(screen.queryByText(/^Exercice validé/)).toBeNull()
+    autre.unmount()
+    render(<PaiementsAssuranceMaladie anneesValidees={null} espace="client" dossierId="d1" codeNaf="86.90D" />)
+    expect(await screen.findByRole('button', { name: 'Retirer' })).toBeTruthy()
   })
 
   // Le banc de la démonstration du 03/12/2026 : la cellule « Rejets du fichier » portait une phrase à chaque ligne. Elle est
@@ -395,7 +414,7 @@ describe('les paiements de l’assurance maladie, à l’écran', () => {
     const SANS_REJETS = { ...IMPORT, nombre_de_rejets: null, montant_rejete_centimes: null }
     faux.lecture = { dossierId: 'd1', etat: 'lus', imports: lue([SANS_REJETS, { ...SANS_REJETS, id: 'i2' }]), paiements: lue([PAYE]),
       associations: lue([]), remplacements: null }
-    const vue = render(<PaiementsAssuranceMaladie espace="cabinet" dossierId="d1" codeNaf="86.90D" />)
+    const vue = render(<PaiementsAssuranceMaladie anneesValidees={null} espace="cabinet" dossierId="d1" codeNaf="86.90D" />)
     const cellules = await screen.findAllByText(REJETS_NON_DITS_COURT)
     expect(cellules).toHaveLength(2)
     expect(cellules[0].getAttribute('title')).toBe(EXPLICATION_DES_REJETS_NON_DITS)
@@ -403,21 +422,21 @@ describe('les paiements de l’assurance maladie, à l’écran', () => {
     expect(screen.queryByText(/pas dits par le fichier/)).toBeNull()
     vue.unmount()
     faux.lecture = avecAssociations([])
-    render(<PaiementsAssuranceMaladie espace="cabinet" dossierId="d1" codeNaf="86.90D" />)
+    render(<PaiementsAssuranceMaladie anneesValidees={null} espace="cabinet" dossierId="d1" codeNaf="86.90D" />)
     expect(await screen.findByText('aucun rejet')).toBeTruthy()
     expect(screen.queryByText(EXPLICATION_DES_REJETS_NON_DITS)).toBeNull()
   })
 
   it('des associations lues en partie : le bandeau, et aucun geste', async () => {
     faux.lecture = avecAssociations([ASSOCIEE], false)
-    render(<PaiementsAssuranceMaladie espace="cabinet" dossierId="d1" codeNaf="86.90D" />)
+    render(<PaiementsAssuranceMaladie anneesValidees={null} espace="cabinet" dossierId="d1" codeNaf="86.90D" />)
     expect(await screen.findByText(/Les associations des paiements au relevé n.ont pas pu être/)).toBeTruthy()
     expect(screen.queryByRole('button')).toBeNull()
   })
 
   it('une lecture partagée : la section ne lit pas elle-même, et montre ce qu’on lui confie sous ses imports', async () => {
     const lecture = { lu: avecAssociations([]), relire: () => Promise.resolve() }
-    render(<PaiementsAssuranceMaladie espace="cabinet" dossierId="d1" codeNaf="86.90D" partagee={lecture}><p>le rapprochement</p></PaiementsAssuranceMaladie>)
+    render(<PaiementsAssuranceMaladie anneesValidees={null} espace="cabinet" dossierId="d1" codeNaf="86.90D" partagee={lecture}><p>le rapprochement</p></PaiementsAssuranceMaladie>)
     expect(screen.getByText('le rapprochement')).toBeTruthy()
     expect(faux.lectures).toBe(0)
   })
@@ -439,7 +458,7 @@ describe('le remplacement d’une journée, à l’écran (NOE4R-Q2)', () => {
   it('drapeau levé : la journée à remplacer est nommée avec ses deux totaux ; la confirmation la nomme ; un seul envoi, la version lue', async () => {
     faux.remplacement = true
     faux.lecture = avecLaBase()
-    render(<PaiementsAssuranceMaladie espace="client" dossierId="d1" codeNaf="86.90D" />)
+    render(<PaiementsAssuranceMaladie anneesValidees={null} espace="client" dossierId="d1" codeNaf="86.90D" />)
     await ouvrirEtDeposer()
     regler()
     const journees = within(fenetre()).getByRole('list', { name: 'Journées à remplacer' })
@@ -473,7 +492,7 @@ describe('le remplacement d’une journée, à l’écran (NOE4R-Q2)', () => {
   it('au cabinet, la journée et la confirmation gardent leurs mots : « en base »', async () => {
     faux.remplacement = true
     faux.lecture = avecLaBase()
-    render(<PaiementsAssuranceMaladie espace="cabinet" dossierId="d1" codeNaf="86.90D" />)
+    render(<PaiementsAssuranceMaladie anneesValidees={null} espace="cabinet" dossierId="d1" codeNaf="86.90D" />)
     await ouvrirEtDeposer()
     regler()
     const journees = within(fenetre()).getByRole('list', { name: 'Journées à remplacer' })
@@ -486,7 +505,7 @@ describe('le remplacement d’une journée, à l’écran (NOE4R-Q2)', () => {
   it('un refus de la base au clic (la version a changé) : il se dit, la section relit, et la confirmation donnée sur l’ancien aperçu tombe', async () => {
     faux.remplacement = true
     faux.lecture = avecLaBase()
-    render(<PaiementsAssuranceMaladie espace="cabinet" dossierId="d1" codeNaf="86.90D" />)
+    render(<PaiementsAssuranceMaladie anneesValidees={null} espace="cabinet" dossierId="d1" codeNaf="86.90D" />)
     await ouvrirEtDeposer()
     regler()
     fireEvent.click(screen.getByRole('button', { name: 'Remplacer la journée et importer' }))
@@ -508,7 +527,7 @@ describe('le remplacement d’une journée, à l’écran (NOE4R-Q2)', () => {
     faux.remplacement = true
     for (const espace of ['client', 'cabinet'] as const) {
       faux.lecture = avecLaBase(['p1'])
-      const vue = render(<PaiementsAssuranceMaladie espace={espace} dossierId="d1" codeNaf="86.90D" />)
+      const vue = render(<PaiementsAssuranceMaladie anneesValidees={null} espace={espace} dossierId="d1" codeNaf="86.90D" />)
       await ouvrirEtDeposer()
       regler()
       expect(within(fenetre()).getByText(refusDeLaJourneeAssocieeDit('2026-11-02', espace))).toBeTruthy()
@@ -525,14 +544,14 @@ describe('le remplacement d’une journée, à l’écran (NOE4R-Q2)', () => {
       ancien_montant_centimes: 8000, ancien_regularisations_centimes: 0, ancien_nombre_de_factures: 1, nouveau_montant_centimes: 9999,
       nouveau_regularisations_centimes: 0, nouveau_nombre_de_factures: 2, remplace_par: 'u1', remplace_le: '2026-11-04T09:00:00Z' }
     faux.lecture = avecLaBase([], [trace])
-    const vue = render(<PaiementsAssuranceMaladie espace="cabinet" dossierId="d1" codeNaf="86.90D" />)
+    const vue = render(<PaiementsAssuranceMaladie anneesValidees={null} espace="cabinet" dossierId="d1" codeNaf="86.90D" />)
     const tableau = await screen.findByRole('table', { name: 'Journées remplacées' })
     expect(lisible(within(tableau).getAllByRole('row')[1].textContent)).toBe('02/11/202604/11/2026180,00 €99,99 €')
     fireEvent.click(screen.getByRole('button', { name: 'Retirer' }))
     expect(screen.getByText(/Il avait remplacé 1 paiement d’un import antérieur : il ne reviendra pas/)).toBeTruthy()
     vue.unmount()
     faux.lecture = avecLaBase([], [trace], false)
-    render(<PaiementsAssuranceMaladie espace="cabinet" dossierId="d1" codeNaf="86.90D" />)
+    render(<PaiementsAssuranceMaladie anneesValidees={null} espace="cabinet" dossierId="d1" codeNaf="86.90D" />)
     expect(await screen.findByText(/Les journées remplacées n.ont pas pu être/)).toBeTruthy()
     expect(screen.queryByRole('button')).toBeNull()
   })
@@ -558,7 +577,7 @@ describe('la fenêtre d’import, relue (12/12/2026)', () => {
   it('un fichier que l’appareil ne lit pas (iCloud, retiré depuis son choix) : une phrase française, jamais le message du navigateur, dans les deux registres', async () => {
     for (const espace of ['client', 'cabinet'] as const) {
       faux.lecture = lus()
-      const vue = render(<PaiementsAssuranceMaladie espace={espace} dossierId="d1" codeNaf="86.90D" />)
+      const vue = render(<PaiementsAssuranceMaladie anneesValidees={null} espace={espace} dossierId="d1" codeNaf="86.90D" />)
       fireEvent.click(await screen.findByRole('button', { name: 'Importer un fichier de paiements' }))
       const illisible = new File(['x'], 'paiements.csv', { type: 'text/csv' })
       Object.defineProperty(illisible, 'arrayBuffer', {
@@ -578,7 +597,7 @@ describe('la fenêtre d’import, relue (12/12/2026)', () => {
     for (const espace of ['client', 'cabinet'] as const) {
       for (const texte of ['', `${EXPORT.split('\n')[0]}\n`]) {
         faux.lecture = lus()
-        const vue = render(<PaiementsAssuranceMaladie espace={espace} dossierId="d1" codeNaf="86.90D" />)
+        const vue = render(<PaiementsAssuranceMaladie anneesValidees={null} espace={espace} dossierId="d1" codeNaf="86.90D" />)
         await ouvrirEtDeposer(texte)
         expect(within(fenetre()).getByRole('alert').textContent).toBe(espace === 'client'
           ? 'Ton fichier ne porte aucune ligne de paiement : rien ne peut partir. Vérifie que c’est le bon fichier.'
@@ -593,7 +612,7 @@ describe('la fenêtre d’import, relue (12/12/2026)', () => {
   it('une connexion coupée pendant un remplacement, la relecture refusée : la phrase reste dite, le remplacement peut-être fait', async () => {
     faux.remplacement = true
     faux.lecture = avecLaBase()
-    render(<PaiementsAssuranceMaladie espace="cabinet" dossierId="d1" codeNaf="86.90D" />)
+    render(<PaiementsAssuranceMaladie anneesValidees={null} espace="cabinet" dossierId="d1" codeNaf="86.90D" />)
     await ouvrirEtDeposer()
     regler()
     fireEvent.click(screen.getByRole('button', { name: 'Remplacer la journée et importer' }))
@@ -609,7 +628,7 @@ describe('la fenêtre d’import, relue (12/12/2026)', () => {
 
   it('un refus de la base, puis un autre fichier choisi : le refus d’avant ne se dit plus sous le nouvel aperçu', async () => {
     faux.lecture = lus()
-    render(<PaiementsAssuranceMaladie espace="cabinet" dossierId="d1" codeNaf="86.90D" />)
+    render(<PaiementsAssuranceMaladie anneesValidees={null} espace="cabinet" dossierId="d1" codeNaf="86.90D" />)
     await ouvrirEtDeposer()
     regler()
     faux.erreur = { message: 'Ces paiements sont déjà tous importés : rien de neuf.', code: '22023' }
