@@ -38,6 +38,17 @@ const faux = vi.hoisted(() => ({
   // La liste que la section relit elle-même après une coupure, pour juger si l'écriture neuve est passée.
   relue: { dossierId: 'd1', etat: 'illisibles', motif: 'la lecture a échoué' } as LectureDesEcrituresLibres,
   relectures: 0,
+  // Les déductions du médecin que l'évaluation du blanchissage lit (BLANCH-Q2 (A)) : absentes par défaut, celles d'un médecin
+  // de secteur 1 qui a choisi les 2 % dans leurs cas, plus bas.
+  deductions: { dossierId: 'd1', etat: 'absentes' } as import('../../lib/deductionsDuMedecinLecture').LectureDesDeductionsDuMedecin | null,
+  lecturesDesDeductions: [] as string[],
+}))
+vi.mock('../../lib/deductionsDuMedecinLecture', () => ({
+  // `null` : une lecture qui ne revient pas.
+  lireLesDeductionsDuMedecin: (dossierId: string) => {
+    faux.lecturesDesDeductions.push(dossierId)
+    return faux.deductions === null ? new Promise(() => {}) : Promise.resolve(faux.deductions)
+  },
 }))
 vi.mock('../../lib/ecrituresLibresLecture', async (original) => {
   const m = await original<typeof import('../../lib/ecrituresLibresLecture')>()
@@ -814,6 +825,58 @@ describe('EcrituresLibresSection — le blanchissage à domicile (BNC-067)', () 
     fireEvent.click(screen.getByText('Évaluer le blanchissage à domicile'))
     expect(screen.getByText(/linge professionnel lavé au domicile/)).toBeTruthy()
     expect(screen.queryByText(/dépense vestimentaire/)).toBeNull()
+  })
+
+  // BLANCH-Q2 (A) : l'option des 2 % d'un médecin de secteur 1, lue des déductions du médecin, se dit avant la proposition, jamais
+  // un refus ; muette hors du secteur 1 ou sans l'option ; une lecture ratée se dit illisible.
+  describe('l’option des 2 % du médecin de secteur 1 (BLANCH-Q2)', () => {
+    const ligne = (o: Record<string, unknown>) => ({
+      id: 'dm1', dossier_id: 'd1', annee: 2025, secteur: 'secteur_1', categorie: null, option_2_pourcent: true,
+      option_2_pourcent_saisie_le: '2025-01-05T09:00:00Z', honoraires_conventionnels_centimes: null, depot_de_la_2035: null,
+      modifiee_le: '2025-01-05T09:00:00Z', ...o,
+    }) as never
+    const lues = (lignes: never[]) => ({
+      dossierId: 'd1', etat: 'lues', lignes, codeNaf: '86.21Z', formeJuridique: '1000', voletSocial: { etat: 'lu', annees: [] },
+    }) as typeof faux.deductions
+    beforeEach(() => { faux.deductions = { dossierId: 'd1', etat: 'absentes' }; faux.lecturesDesDeductions = [] })
+
+    it('un médecin qui a choisi les 2 % voit l’avis du renoncement avant de proposer l’écriture, qui reste offerte', async () => {
+      faux.deductions = lues([ligne({})])
+      monterAvecCategories(LUES)
+      remplirLEvaluation()
+      const avis = await screen.findByText(/L’option des 2 % du médecin conventionné de secteur 1 \(DF\) est choisie pour 2025/)
+      expect(avis.textContent).toContain('vaut renoncement à l’option pour l’année')
+      expect(faux.lecturesDesDeductions).toEqual(['d1'])
+      expect((screen.getByText('Proposer l’écriture libre') as HTMLButtonElement).disabled).toBe(false)
+    })
+
+    it('muet hors du secteur 1, sans l’option, pour une autre année, et sans la table', async () => {
+      for (const lecture of [lues([ligne({ secteur: 'secteur_2' })]), lues([ligne({ option_2_pourcent: false })]),
+        lues([ligne({ annee: 2024 })]), lues([]), { dossierId: 'd1', etat: 'absentes' } as typeof faux.deductions]) {
+        faux.deductions = lecture
+        monterAvecCategories(LUES)
+        fireEvent.click(screen.getByText('Évaluer le blanchissage à domicile'))
+        await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+        expect(screen.queryByText(/option des 2 %/)).toBeNull()
+        cleanup()
+      }
+    })
+
+    it('avant le retour de la lecture, elle se dit en cours, sans avis ni silence', () => {
+      faux.deductions = null
+      monterAvecCategories(LUES)
+      fireEvent.click(screen.getByText('Évaluer le blanchissage à domicile'))
+      expect(screen.getByText('Lecture de l’option des 2 % du médecin conventionné…')).toBeTruthy()
+      expect(screen.queryByText(/vaut renoncement/)).toBeNull()
+    })
+
+    it('une lecture ratée ou partielle se dit illisible, jamais le silence', async () => {
+      faux.deductions = { dossierId: 'd1', etat: 'illisibles', motif: 'les données : lecture incomplète' }
+      monterAvecCategories(LUES)
+      fireEvent.click(screen.getByText('Évaluer le blanchissage à domicile'))
+      const avis = await screen.findByText(/L’option des 2 % du médecin conventionné de 2025 est illisible/)
+      expect(avis.textContent).toContain('(les données : lecture incomplète)')
+    })
   })
 
   it('sans à-nouveaux lus en entier, l’évaluation ne s’ouvre pas', () => {
