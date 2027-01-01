@@ -13,8 +13,10 @@
 //     du relevé ;
 //   - la PART DES REPAS d'une pièce (lib/partNonDeductibleLecture.ts, `jugerLaPart`, `poser_part_des_repas`) ;
 //   - le MODE DE RÈGLEMENT de deux mouvements (`argumentsDuMode`, `poser_modes_de_reglement`), que le FEC de 2026 doit porter ;
-//   - deux échéances RÉUNIES (`refusDeLaReunion`, `valeursReunies`, la mise à jour qui retient la version lue, puis
-//     `supprimer_echeance_cotisation`), rapprochées (`rapprocher_cotisation`), MODIFIÉES (`jugerLaModification`, sa réécriture), le
+//   - deux échéances RÉUNIES (`refusDeLaReunion`, `valeursReunies`, puis, comme l'onglet Cotisations depuis le 29/12/2026, la
+//     fonction de la n° 192 `reunir_echeances_de_cotisation` d'un seul tenant, `parametresDeLaReunion` ; le drapeau
+//     `REUNION_DES_ECHEANCES_EN_BASE_PREVUE` baissé, la mise à jour qui retient la version lue puis `supprimer_echeance_cotisation`,
+//     comme hier), rapprochées (`rapprocher_cotisation`), MODIFIÉES (`jugerLaModification`, sa réécriture), le
 //     rapprochement annulé (`retirer_rapprochement_cotisation`) puis rétabli ;
 //   - la CAISSE : un mois saisi d'un seul tenant (`enregistrer_operations_de_caisse`), une opération corrigée
 //     (`remplacer_operation_caisse`), une retirée (`retirer_operation_caisse`), une pièce réglée par la caisse puis son paiement
@@ -39,6 +41,7 @@ import {
   type ContexteDesGestes, type ValeursDeLEcheance,
 } from '../../src/lib/gestesDesEcheances'
 import { ecritureDeLaCotisation, refusRapprochementCotisation } from '../../src/lib/cotisationRapprochee'
+import { FONCTION_DE_LA_REUNION, REUNION_DES_ECHEANCES_EN_BASE_PREVUE, parametresDeLaReunion } from '../../src/lib/reunionDesEcheancesEnBase'
 import { ecritureDeLOperation, type SaisieDeCaisse } from '../../src/lib/caisse'
 import type { BanquesDuDossier } from '../../src/lib/banqueDuMouvement'
 import type { PaiementsDesPieces } from '../../src/lib/rattachement'
@@ -285,7 +288,10 @@ export async function jouerLeParcours(ctx: ContexteDuParcours): Promise<SuiteDuP
     else {
       const refus = refusDeLaReunion(k1, k2, contexte(lire()))
       if (refus) ctx.constat(`12s. « Réunir » : l’écran refuse (« ${refus} »)`)
-      else {
+      else if (REUNION_DES_ECHEANCES_EN_BASE_PREVUE) {
+        // La voie de l'onglet (CotisationsTab, `reunir`) : une seule fonction, les deux versions lues et la somme nommée.
+        await rpc('12s. « Réunir » d’un seul tenant', FONCTION_DE_LA_REUNION, parametresDeLaReunion(dossier, k1, k2, valeursReunies(k1, k2)))
+      } else {
         const echec = await mettreAJour(k1, valeursReunies(k1, k2))
         if (echec) ctx.constat(`12s. « Réunir » : la gardée n’est pas portée à la somme (${echec})`)
         else await rpc('12s. « Réunir » : l’autre retirée', 'supprimer_echeance_cotisation', { p_cotisation_id: K2 })
