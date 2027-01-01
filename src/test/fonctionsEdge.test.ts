@@ -262,15 +262,106 @@ describe('la base applique ce qu’on lui demande', () => {
     expect(r.maj).toMatchObject({ data: { nom: 'Renommé' } })
   })
 
-  it('la RLS d’un jeton d’utilisateur : le client voit les pièces de SON dossier, l’inscrit rien, l’anonyme rien des catégories', async () => {
+  // Depuis B6c (297, faux-clients#1 du 01/01/2027) : sans la case « Dossier », le client ne lit que les pièces dont il est l'auteur —
+  // le faux lui ouvrait tout le dossier, la règle d'avant.
+  it('la RLS d’un jeton d’utilisateur : le client voit SES dépôts, tout SON dossier sous « Dossier », l’inscrit rien, l’anonyme rien des catégories', async () => {
     const monde = base()
+    monde.base.pieces[1].uploaded_by = PERSONNES.client.id
     monde.base.categories = [{ id: 'c0000000-0000-4000-8000-000000000001', dossier_id: null, code: 'x' }]
     const lire = 'return { pieces: (await appelant.from("pieces").select("tiers")).data, categories: (await appelant.from("categories").select("code")).data }'
-    expect(await sonde(lire, monde).rendre('client')).toEqual({ pieces: [{ tiers: 'Alpha' }, { tiers: 'beta' }], categories: [{ code: 'x' }] })
+    expect(await sonde(lire, monde).rendre('client')).toEqual({ pieces: [{ tiers: 'beta' }], categories: [{ code: 'x' }] })
     expect(await sonde(lire, monde).rendre('inscrit')).toEqual({ pieces: [], categories: [{ code: 'x' }] })
     expect(await sonde(lire, monde).rendre('chefAutreCabinet')).toEqual({ pieces: [{ tiers: 'Gamma' }], categories: [{ code: 'x' }] })
+    monde.base.memberships[0].droit_dossier = true
+    expect(await sonde(lire, monde).rendre('client')).toEqual({ pieces: [{ tiers: 'Alpha' }, { tiers: 'beta' }], categories: [{ code: 'x' }] })
     const anonyme = 'const c = createClient(Deno.env.get("SUPABASE_URL"), "' + CLE_PUBLIABLE + '"); return (await c.from("categories").select("code")).data'
     expect(await sonde(anonyme, monde).rendre()).toEqual([])
+  })
+
+  // faux-clients#1 (01/01/2027) : le faux appliquait aux pièces, aux textes lus et aux catégories la RLS d'avant B6c — un accès
+  // quelconque lisait tout le dossier, quand la base ne lui rend que ses propres dépôts. Ses prédicats, confrontés à l'export.
+  it('la RLS du faux sur pieces, piece_textes_ocr et categories suit 297 (lectures_du_client_resserrees)', async () => {
+    const monde = base()
+    const [alpha, beta, gamma] = monde.base.pieces
+    alpha.uploaded_by = PERSONNES.client.id
+    monde.base.documents_divers = [
+      { id: 'd1000000-0000-4000-8000-000000000001', dossier_id: ID.dossier, deposant: PERSONNES.client.id },
+      { id: 'd2000000-0000-4000-8000-000000000002', dossier_id: ID.dossier, deposant: PERSONNES.chef.id },
+    ]
+    monde.base.piece_textes_ocr = [
+      { id: 't1000000-0000-4000-8000-000000000001', dossier_id: ID.dossier, piece_id: alpha.id, document_id: null, texte: 'a' },
+      { id: 't2000000-0000-4000-8000-000000000002', dossier_id: ID.dossier, piece_id: beta.id, document_id: null, texte: 'b' },
+      { id: 't3000000-0000-4000-8000-000000000003', dossier_id: ID.dossier, piece_id: null, document_id: monde.base.documents_divers[0].id, texte: 'c' },
+      { id: 't4000000-0000-4000-8000-000000000004', dossier_id: ID.dossier, piece_id: null, document_id: monde.base.documents_divers[1].id, texte: 'd' },
+      { id: 't5000000-0000-4000-8000-000000000005', dossier_id: ID.dossierAutreCabinet, piece_id: gamma.id, document_id: null, texte: 'e' },
+    ]
+    monde.base.categories = [
+      { id: 'c0000000-0000-4000-8000-000000000001', dossier_id: null, code: 'x' },
+      { id: 'c0000000-0000-4000-8000-000000000002', dossier_id: ID.dossier, code: 'y' },
+      { id: 'c0000000-0000-4000-8000-000000000003', dossier_id: ID.dossierAutreCabinet, code: 'z' },
+    ]
+    const lire = 'return { pieces: (await appelant.from("pieces").select("tiers").order("tiers")).data.map((p) => p.tiers), '
+      + 'textes: (await appelant.from("piece_textes_ocr").select("texte").order("texte")).data.map((t) => t.texte), '
+      + 'categories: (await appelant.from("categories").select("code").order("code")).data.map((c) => c.code) }'
+    // Sans « Dossier » : ses dépôts, leur texte et celui de ses documents, les seules catégories communes.
+    expect(await sonde(lire, monde).rendre('client')).toEqual({ pieces: ['Alpha'], textes: ['a', 'c'], categories: ['x'] })
+    expect(await sonde(lire, monde).rendre('chef')).toEqual({ pieces: ['Alpha', 'beta'], textes: ['a', 'b', 'c', 'd'], categories: ['x', 'y'] })
+    expect(await sonde(lire, monde).rendre('chefAutreCabinet')).toEqual({ pieces: ['Gamma'], textes: ['e'], categories: ['x', 'z'] })
+    expect(await sonde(lire, monde).rendre('inscrit')).toEqual({ pieces: [], textes: [], categories: ['x'] })
+    // Sous « Dossier » : le dossier entier, comme le cabinet.
+    monde.base.memberships[0].droit_dossier = true
+    expect(await sonde(lire, monde).rendre('client')).toEqual({ pieces: ['Alpha', 'beta'], textes: ['a', 'b', 'c', 'd'], categories: ['x', 'y'] })
+    // Un dépôt d'un autre dossier ne s'ouvre pas par son auteur : l'accès est au dossier de la ligne.
+    monde.base.memberships[0].droit_dossier = false
+    gamma.uploaded_by = PERSONNES.client.id
+    expect((await sonde(lire, monde).rendre('client')).pieces).toEqual(['Alpha'])
+
+    // Les prédicats recopiés, confrontés à la dernière définition de chaque policy dans l'export.
+    const derniere = (nom: string, table: string) => {
+      const motif = new RegExp(`(?:create|alter) policy "?${nom}"? on public\\.${table}\\b[\\s\\S]*?;`, 'gi')
+      const trouvees = fichiersDuSchema().flatMap(({ chemin, texte }) => [...texte.matchAll(motif)].map((m) => ({ chemin, texte: m[0].replace(/\s+/g, ' ') })))
+      expect(trouvees.length, nom).toBeGreaterThan(0)
+      return trouvees[trouvees.length - 1]
+    }
+    const pieces = derniere('pieces_select', 'pieces')
+    expect(pieces.chemin).toMatch(/_lectures_du_client_resserrees\.sql$/)
+    expect(pieces.texte).toContain("public.admin_du_dossier(dossier_id) or public.client_du_dossier(dossier_id, 'dossier') "
+      + "or (uploaded_by = (select auth.uid()) and public.client_du_dossier(dossier_id, 'membre'))")
+    const textes = derniere('piece_textes_ocr_select', 'piece_textes_ocr')
+    expect(textes.chemin).toMatch(/_lectures_du_client_resserrees\.sql$/)
+    expect(textes.texte).toContain("public.admin_du_dossier(dossier_id) or public.client_du_dossier(dossier_id, 'dossier')")
+    expect(textes.texte).toContain('p.uploaded_by = (select auth.uid())')
+    expect(textes.texte).toContain('d.deposant = (select auth.uid())')
+    expect(textes.texte).toContain("and public.client_du_dossier(dossier_id, 'membre')")
+    const categories = derniere('categories_select', 'categories')
+    expect(categories.chemin).toMatch(/_lectures_du_client_resserrees\.sql$/)
+    expect(categories.texte).toContain("dossier_id is null or public.admin_du_dossier(dossier_id) or public.client_du_dossier(dossier_id, 'dossier')")
+  })
+
+  // faux-clients#2 (01/01/2027) : un filtre sur une colonne embarquée s'applique à ELLE ; seule `!inner` écarte le parent sans
+  // elle, comme PostgREST. Le faux l'écartait sous toute jointure : un oubli de `!inner` dans une fonction passait au vert.
+  it('un filtre sur une colonne embarquée sans !inner garde le parent, la ressource à null ou ses enfants filtrés', async () => {
+    const monde = base()
+    const [alpha, , gamma] = monde.base.pieces
+    monde.base.piece_textes_ocr = [
+      { id: 't1000000-0000-4000-8000-000000000001', dossier_id: ID.dossier, piece_id: alpha.id, document_id: null, texte: 'a' },
+      { id: 't5000000-0000-4000-8000-000000000005', dossier_id: ID.dossierAutreCabinet, piece_id: gamma.id, document_id: null, texte: 'e' },
+    ]
+    const { rendre } = sonde(`
+      const gauche = await client.from("piece_textes_ocr").select("texte, pieces(dossier_id)", { count: "exact" }).eq("pieces.dossier_id", "${ID.dossier}").order("texte")
+      const interne = await client.from("piece_textes_ocr").select("texte, pieces!inner(dossier_id)", { count: "exact" }).eq("pieces.dossier_id", "${ID.dossier}").order("texte")
+      const enfants = await client.from("pieces").select("tiers, piece_textes_ocr(texte)").eq("piece_textes_ocr.texte", "a").order("tiers")
+      const enfantsInterne = await client.from("pieces").select("tiers, piece_textes_ocr!inner(texte)").eq("piece_textes_ocr.texte", "a").order("tiers")
+      return { gauche: [gauche.data, gauche.count], interne: [interne.data, interne.count], enfants: enfants.data, enfantsInterne: enfantsInterne.data }`, monde)
+    expect(await rendre()).toEqual({
+      gauche: [[{ texte: 'a', pieces: { dossier_id: ID.dossier } }, { texte: 'e', pieces: null }], 2],
+      interne: [[{ texte: 'a', pieces: { dossier_id: ID.dossier } }], 1],
+      enfants: [{ tiers: 'Alpha', piece_textes_ocr: [{ texte: 'a' }] }, { tiers: 'Gamma', piece_textes_ocr: [] }, { tiers: 'beta', piece_textes_ocr: [] }],
+      enfantsInterne: [{ tiers: 'Alpha', piece_textes_ocr: [{ texte: 'a' }] }],
+    })
+    // Une ressource que la sélection n'embarque pas ne se filtre pas : PostgREST refuse, le faux aussi.
+    const sansEmbarquement = sonde(`return await client.from("piece_textes_ocr").select("texte").eq("pieces.dossier_id", "${ID.dossier}")`, monde)
+    await expect(sansEmbarquement.rendre()).rejects.toThrow(/que la sélection n’embarque pas/)
   })
 
   it('admin_du_dossier : le chef, l’assigné et le super-admin ; ni le voisin, ni l’autre chef, ni le client', async () => {

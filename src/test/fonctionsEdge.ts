@@ -718,12 +718,40 @@ export function droitsSurLeDossier(monde: Monde, utilisateur: string | null, dos
       : clientDuDossier(monde, utilisateur, dossierId, terme.slice('client_du_dossier:'.length)))]))
 }
 
-// `pieces_select` et `piece_textes_ocr_select` (le cabinet sur ses dossiers, le client sur le sien) ;
-// `categories_select`, réservée aux connectés (migration `categories_et_natures_reservees_aux_connectes`).
+// LES LECTURES DU CLIENT RESSERRÉES (B6c, la migration `lectures_du_client_resserrees`, en production depuis le 06/12/2026, 297) :
+// sans la case « Dossier », un accès client ne lit que ses propres dépôts — les pièces dont il est l'auteur, leur texte lu et celui
+// des documents qu'il a déposés — et aucune catégorie propre au dossier. Le faux appliquait encore la règle d'avant, un accès
+// quelconque lisant tout le dossier (faux-clients#1, 01/01/2027) ; `fonctionsEdge.test.ts` confronte ces prédicats à l'export. Un
+// monde d'avant B1 (`troisCasesEnBase`, donc sans la case « Dossier ») garde la règle d'hier.
+export const LECTURES_DU_CLIENT_RESSERREES_EXPORTEE = fichiersDuSchema()
+  .some((f) => /\/\d{14}_lectures_du_client_resserrees\.sql$/.test(f.chemin))
+
+function lecturesResserrees(monde: Monde): boolean {
+  return LECTURES_DU_CLIENT_RESSERREES_EXPORTEE && casesDeB1EtB6a(monde).caseDossier
+}
+
+/** La branche du client qui lit le dossier ENTIER : l'accès « Dossier » depuis B6c, un accès quelconque avant. */
+function clientQuiLitLeDossier(monde: Monde, utilisateur: string | null, dossierId: unknown): boolean {
+  return lecturesResserrees(monde) ? clientDuDossier(monde, utilisateur, dossierId, 'dossier') : membreDuDossier(monde, utilisateur, dossierId)
+}
+
+/** La branche de ses dépôts (B6c) : une pièce dont l'accès est l'auteur, ou le texte de sa pièce ou de son document, sur SON dossier. */
+function texteDeSesDepots(ligne: Ligne, utilisateur: string, monde: Monde): boolean {
+  const piece = ligne.piece_id != null && (monde.base.pieces ?? []).some((p) =>
+    p.id === ligne.piece_id && p.dossier_id === ligne.dossier_id && p.uploaded_by === utilisateur)
+  const document = ligne.document_id != null && (monde.base.documents_divers ?? []).some((d) =>
+    d.id === ligne.document_id && d.dossier_id === ligne.dossier_id && d.deposant === utilisateur)
+  return piece || document
+}
+
+// `pieces_select`, `piece_textes_ocr_select` et `categories_select`, dans leur dernière définition (297, ci-dessus) ;
+// `categories_select` réservée aux connectés depuis `categories_et_natures_reservees_aux_connectes`.
 const POLITIQUES_LECTURE: Record<string, Politique> = {
-  pieces: (l, u, m) => adminDuDossier(m, u, l.dossier_id) || membreDuDossier(m, u, l.dossier_id),
-  piece_textes_ocr: (l, u, m) => adminDuDossier(m, u, l.dossier_id) || membreDuDossier(m, u, l.dossier_id),
-  categories: (l, u, m) => !!u && (l.dossier_id == null || adminDuDossier(m, u, l.dossier_id) || membreDuDossier(m, u, l.dossier_id)),
+  pieces: (l, u, m) => adminDuDossier(m, u, l.dossier_id) || clientQuiLitLeDossier(m, u, l.dossier_id)
+    || (lecturesResserrees(m) && !!u && l.uploaded_by === u && clientDuDossier(m, u, l.dossier_id, 'membre')),
+  piece_textes_ocr: (l, u, m) => adminDuDossier(m, u, l.dossier_id) || clientQuiLitLeDossier(m, u, l.dossier_id)
+    || (lecturesResserrees(m) && !!u && texteDeSesDepots(l, u, m) && clientDuDossier(m, u, l.dossier_id, 'membre')),
+  categories: (l, u, m) => !!u && (l.dossier_id == null || adminDuDossier(m, u, l.dossier_id) || clientQuiLitLeDossier(m, u, l.dossier_id)),
   // `pieces_des_factures_reprises_lecture` (migration `piece_d_une_facture_reprise`, A8-Q5) : le cabinet du dossier seul.
   pieces_des_factures_reprises: (l, u, m) => adminDuDossier(m, u, l.dossier_id),
   // L'INVENTAIRE (ligne 35, INV7), que l'assistant lit au jeton de l'appelant le drapeau levé : les lectures des trois
@@ -1255,16 +1283,17 @@ function predicatMotif(colonne: string, motif: string, casse: boolean): Predicat
   return (ligne) => typeof ligne[colonne] === 'string' && expression.test(ligne[colonne] as string)
 }
 
-/** Un filtre sur une ressource embarquée (`pieces.dossier_id`) s'applique à elle ; sous `!inner`, il écarte le parent. */
-function surColonne(colonne: string, fabrique: (c: string) => Predicat): Predicat {
+/** Un filtre : sur la ligne lue (`relation` nulle), ou sur une ressource qu'elle embarque (`pieces.dossier_id`). */
+interface Filtre { texte: string; relation: string | null; predicat: Predicat }
+
+// UN FILTRE SUR UNE RESSOURCE EMBARQUÉE S'APPLIQUE À ELLE, COMME DANS PostgREST (faux-clients#2, 01/01/2027). Le parent qui ne le
+// remplit pas la perd — nulle pour un parent, ses enfants filtrés pour une liste — et reste ; seule la jointure `!inner` l'écarte
+// ensuite, faute de ressource (`lire`). Le faux écartait le parent sous toute jointure : un oubli de `!inner` dans une fonction, qui
+// lit alors en production des lignes qu'elle croyait écartées (celles d'un autre dossier, sous la clé du service), passait au vert.
+function surColonne(colonne: string, fabrique: (c: string) => Predicat): { relation: string | null; predicat: Predicat } {
   const point = colonne.indexOf('.')
-  if (point < 0) return fabrique(colonne)
-  const relation = colonne.slice(0, point)
-  const predicat = fabrique(colonne.slice(point + 1))
-  return (ligne) => {
-    const embarquee = ligne[relation] as Ligne | null | undefined
-    return !!embarquee && predicat(embarquee)
-  }
+  if (point < 0) return { relation: null, predicat: fabrique(colonne) }
+  return { relation: colonne.slice(0, point), predicat: fabrique(colonne.slice(point + 1)) }
 }
 
 export interface ReponseBase {
@@ -1290,7 +1319,7 @@ class RequeteFactice {
   private colonnes = '*'
   private compte = false
   private tete = false
-  private readonly filtres: { texte: string; predicat: Predicat }[] = []
+  private readonly filtres: Filtre[] = []
   private readonly ordres: { colonne: string; croissant: boolean; nullsEnPremier: boolean | undefined }[] = []
   private plage: [number, number] | null = null
   private limite: number | null = null
@@ -1347,8 +1376,8 @@ class RequeteFactice {
     return this
   }
 
-  private filtre(texte: string, predicat: Predicat) {
-    this.filtres.push({ texte, predicat })
+  private filtre(texte: string, { relation, predicat }: { relation: string | null; predicat: Predicat }) {
+    this.filtres.push({ texte, relation, predicat })
     return this
   }
 
@@ -1361,7 +1390,7 @@ class RequeteFactice {
   in(colonne: string, valeurs: readonly unknown[]) { return this.filtre(`in ${colonne} ${valeurs.map(String).join(',')}`, surColonne(colonne, (c) => predicatIn(c, valeurs))) }
   is(colonne: string, valeur: unknown) { return this.filtre(`is ${colonne} ${String(valeur)}`, surColonne(colonne, (c) => predicatIs(c, valeur))) }
   not(colonne: string, operateur: string, valeur: unknown) { return this.filtre(`not ${colonne} ${operateur} ${String(valeur)}`, surColonne(colonne, (c) => predicatNot(c, operateur, valeur))) }
-  or(expression: string) { return this.filtre(`or ${expression}`, predicatOr(expression)) }
+  or(expression: string) { return this.filtre(`or ${expression}`, { relation: null, predicat: predicatOr(expression) }) }
   like(colonne: string, motif: string) { return this.filtre(`like ${colonne} ${motif}`, surColonne(colonne, (c) => predicatMotif(c, motif, true))) }
   ilike(colonne: string, motif: string) { return this.filtre(`ilike ${colonne} ${motif}`, surColonne(colonne, (c) => predicatMotif(c, motif, false))) }
 
@@ -1450,7 +1479,20 @@ class RequeteFactice {
       if (!politique) throw new Error(`Faux PostgREST : la RLS de « ${this.table} » n'est pas modélisée pour un jeton d'utilisateur`)
       lignes = lignes.filter((l) => politique(l, role === 'authentifie' ? utilisateur : null, monde))
     }
-    lignes = lignes.filter((l) => this.filtres.every((f) => f.predicat(l)))
+    for (const f of this.filtres) {
+      if (f.relation === null) { lignes = lignes.filter((l) => f.predicat(l)); continue }
+      const relation = f.relation
+      if (!selection.jointures.some((j) => j.relation === relation)) {
+        throw new Error(`Faux PostgREST : le filtre « ${f.texte} » vise « ${relation} », que la sélection n’embarque pas`)
+      }
+      // La ressource perd ce qui ne remplit pas le filtre ; le parent reste (surColonne).
+      for (const l of lignes) {
+        const embarquee = l[relation]
+        l[relation] = Array.isArray(embarquee)
+          ? embarquee.filter((e) => f.predicat(e as Ligne))
+          : embarquee != null && f.predicat(embarquee as Ligne) ? embarquee : null
+      }
+    }
     for (const j of selection.jointures) if (j.interne) lignes = lignes.filter((l) => presente(l[j.relation]))
     const total = lignes.length
     lignes = this.trier(lignes)
@@ -1543,6 +1585,10 @@ class RequeteFactice {
 
   private ecrire(): ReponseBase {
     const { monde } = this.contexte
+    // Une écriture n'embarque rien : un filtre sur une ressource embarquée n'y a pas de sens (faux-clients#2). Hier il ne visait
+    // aucune ligne, en silence ; il se lirait aujourd'hui sur la ligne elle-même — une forme non modélisée se signale.
+    const embarque = this.filtres.find((f) => f.relation !== null)
+    if (embarque) throw new Error(`Faux PostgREST : le filtre « ${embarque.texte} » sur une ressource embarquée, dans une écriture, n'est pas modélisé`)
     const lignes = this.lignes()
     let touchees: Ligne[] = []
     if (this.operation === 'insert' || this.operation === 'upsert') {
