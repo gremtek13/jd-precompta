@@ -57,7 +57,16 @@ function refusDuCompteNonReconnu(erreur: unknown): { phrase: string; statut: num
   if (typeof statut === "number" && statut >= 400 && statut < 500) {
     return { phrase: `Le service d'authentification refuse de créer ce compte (code ${code}) : vérifiez l'adresse et le mot de passe saisis, puis recommencez.`, statut: 400 }
   }
-  return { phrase: `Le service d'authentification n'a pas pu créer le compte (code ${code}) : réessayez dans un instant.`, statut: 500 }
+  // UNE RÉPONSE PERDUE N'EST PAS UN ÉCHEC (relecture du 01/01/2027) : sans statut, ou en 5xx (une coupure, la passerelle en 502 ou
+  // 504, une AuthRetryableFetchError d'auth-js), le service a pu écrire le compte avant que sa réponse se perde. Le cabinet se
+  // retire quand même (la compensation) ; la phrase ne dit plus l'échec certain, mais ce que le super-administrateur vérifie
+  // avant de recommencer sous la même adresse — sinon « Un compte existe déjà » l'y attend, le compte resté sans cabinet.
+  return {
+    phrase: `Le service d'authentification n'a pas répondu à la création du compte (code ${code}) : le compte a peut-être été créé ` +
+      "quand même. Avant de recommencer sous la même adresse, vérifiez au tableau de bord de Supabase (Authentication) s'il " +
+      "existe, et retirez-le s'il n'est rattaché à aucun cabinet.",
+    statut: 500,
+  }
 }
 
 // Retire le cabinet créé quand une étape suivante a échoué, et REND ce qu'il faut dire quand ce

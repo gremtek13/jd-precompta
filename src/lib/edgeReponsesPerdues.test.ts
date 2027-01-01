@@ -185,3 +185,41 @@ describe('delete-cabinet : deux demandes croisées sur un cabinet créé par err
     expect(stockage(monde)).toEqual([])
   })
 })
+
+// ── create-cabinet : la réponse perdue de createUser (edge-create-cabinet-1#1) ─────────────────────────────────────────────────
+const CREER = contrat('create-cabinet')
+const CABINET_ET_SON_CHEF = scenarioDe(CREER, 'super-admin : le cabinet et son chef, et le mot de passe ne revient nulle part')
+
+beforeAll(() => { prechauffer(sourceDe('create-cabinet')) })
+
+describe('create-cabinet : le compte écrit, la réponse du service perdue', () => {
+  it('502 sans code (AuthRetryableFetchError) : le cabinet se retire, et la phrase dit que le compte a peut-être été créé', async () => {
+    let comptesAvant = -1
+    const { monde, r } = await jouerScenario(CREER, {
+      ...CABINET_ET_SON_CHEF,
+      preparer: (m, voisine) => {
+        CABINET_ET_SON_CHEF.preparer?.(m, voisine)
+        comptesAvant = m.comptes.length
+        m.pannes.push({ auth: 'createUser', erreur: { message: 'An error occurred while fetching', status: 502 }, apresEcriture: true })
+      },
+    }, contexte)
+    expect(r.statut).toBe(500)
+    expect(phrase(r)).toContain('le compte a peut-être été créé')
+    expect(phrase(r)).not.toContain('n\'a pas pu créer le compte')
+    // Le compte est bien là (l'écriture passée), le cabinet non.
+    expect(monde.comptes.length).toBe(comptesAvant + 1)
+    expect(monde.journal.some((e) => e.genre === 'ecriture' && e.table === 'cabinets' && e.operation === 'delete')).toBe(true)
+  })
+
+  it('un refus 4xx garde sa phrase d’échec certain', async () => {
+    const { r } = await jouerScenario(CREER, {
+      ...CABINET_ET_SON_CHEF,
+      preparer: (m, voisine) => {
+        CABINET_ET_SON_CHEF.preparer?.(m, voisine)
+        m.pannes.push({ auth: 'createUser', erreur: { message: 'Forbidden', status: 403, code: 'not_admin' } })
+      },
+    }, contexte)
+    expect(r.statut).toBe(400)
+    expect(phrase(r)).toContain('refuse de créer ce compte')
+  })
+})
