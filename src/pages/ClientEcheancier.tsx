@@ -3,12 +3,12 @@ import BandeauLecturePartielle from '../components/BandeauLecturePartielle'
 import ListeEcheances from '../components/ListeEcheances'
 import { useDroitsAffiches } from '../context/OptionsDuCabinetContext'
 import {
-  ECHEANCIER_CONDITIONS, ECHEANCIER_ILLISIBLE, ECHEANCIER_INTRODUCTION, ECHEANCIER_LECTURE_PARTIELLE, ECHEANCIER_MONTANTS_INVERIFIABLES, ECHEANCIER_SANS_MONTANTS,
-  ECHEANCIER_VIDE, composerEcheancier,
+  ECHEANCIER_CONDITIONS, ECHEANCIER_ILLISIBLE, ECHEANCIER_INTRODUCTION, ECHEANCIER_MONTANTS_INVERIFIABLES, ECHEANCIER_SANS_MONTANTS,
+  ECHEANCIER_VIDE, composerEcheancier, phraseDeLaLecturePartielle,
 } from '../lib/echeancierClient'
 import { useEcheancierDuClient } from '../lib/echeancierClientLecture'
 import { SANS_IMPOT_SUR_LES_SOCIETES } from '../lib/echeancesFiscales'
-import { aujourdHuiAParis } from '../lib/format'
+import { useJourDeParis } from '../lib/jourDeParis'
 
 // « MON ÉCHÉANCIER » (ligne 51.5, partie C, étape C1) : ouvert à TOUT accès client. Les dates de ce que le client va devoir
 // déclarer ou payer sur les douze mois qui viennent ; les montants de ses cotisations seulement avec la case « Banque » de la
@@ -16,7 +16,7 @@ import { aujourdHuiAParis } from '../lib/format'
 //
 // Le vide est une affirmation : « Aucune échéance » ne se dit que d'une lecture complète ; avant elle, « Chargement… » ; lue en
 // partie, le bandeau le dit au-dessus de ce qui a été lu ; illisible, l'écran le dit et ne montre rien d'autre. « Aujourd'hui »
-// est le jour de Paris, lu au rendu.
+// est le jour de Paris, relu à minuit et au retour sur l'onglet (echeancier#1) : l'application installée reste ouverte des jours.
 export default function ClientEcheancier() {
   const { dossierActifId } = useAuth()
   // Les cases masquées par leur module (conception 56, OPT3) : le drapeau baissé, les droits d'hier.
@@ -24,6 +24,7 @@ export default function ClientEcheancier() {
   // `?? {}` : une doublure de contexte sans droits n'en accorde aucun (seul `true` accorde, lib/droitsAcces.ts).
   const avecMontants = droits.banque === true
   const lecture = useEcheancierDuClient(dossierActifId, avecMontants)
+  const aujourdHui = useJourDeParis()
 
   if (!dossierActifId) {
     return <p className="muted">Aucun dossier ne t'est encore rattaché — contacte ton cabinet comptable.</p>
@@ -35,7 +36,7 @@ export default function ClientEcheancier() {
   const droitIllisible = lecture !== null && lecture.etat !== 'illisible' ? lecture.droitIllisible : null
   const echeancier = lecture && lecture.etat !== 'illisible'
     ? composerEcheancier({
-      aujourdHui: aujourdHuiAParis(), dossier: lecture.dossier, cotisations: lecture.cotisations, avecMontants: montantsLus,
+      aujourdHui, dossier: lecture.dossier, cotisations: lecture.cotisations, avecMontants: montantsLus,
       // Le régime d'imposition ne se lit pas encore en base (LIA4) : aucun dossier n'a d'IS au calendrier (LIA8).
       impot: SANS_IMPOT_SUR_LES_SOCIETES,
     })
@@ -47,7 +48,7 @@ export default function ClientEcheancier() {
       <p className="muted" style={{ marginTop: -12, marginBottom: 20 }}>{ECHEANCIER_INTRODUCTION}</p>
 
       {lecture?.etat === 'partiel' && (
-        <BandeauLecturePartielle quoi="Ton échéancier" accord="lu" motif={lecture.motif} technique={false} consequence={ECHEANCIER_LECTURE_PARTIELLE} />
+        <BandeauLecturePartielle quoi="Ton échéancier" accord="lu" motif={lecture.motif} technique={false} consequence={phraseDeLaLecturePartielle({ dossierLu: lecture.dossier !== null, cotisationsCompletes: lecture.cotisationsCompletes })} />
       )}
 
       <div className="card">

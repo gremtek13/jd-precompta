@@ -389,5 +389,12 @@ export const ECHEANCIER_MONTANTS_INVERIFIABLES =
   'Les montants de tes cotisations ne s’affichent pas : ton accès à ta banque n’a pas pu être vérifié. Recharge la page.'
 export const ECHEANCIER_ILLISIBLE = 'Ton échéancier n’a pas pu être lu : recharge la page dans un moment.'
 export const ECHEANCIER_VIDE = 'Aucune échéance sur les douze mois qui viennent.'
-export const ECHEANCIER_LECTURE_PARTIELLE =
-  'Recharge la page : il peut manquer des échéances ci-dessous, celles de ta TVA ou de tes cotisations.'
+/** La phrase du bandeau d'une lecture partielle, d'après ce qui manque (echeancier#2, 01/01/2027) : le dossier non lu tait la TVA et
+ *  la 2035 (`echeancesFiscalesDuClient`, la 2035 retirée sur un mode inconnu), les cotisations lues en partie taisent les leurs —
+ *  elle nommait « ta TVA ou tes cotisations » quand c'était la 2035 qui manquait, cotisations lues en entier. */
+export function phraseDeLaLecturePartielle(p: { dossierLu: boolean; cotisationsCompletes: boolean }): string {
+  const manque = !p.dossierLu
+    ? (p.cotisationsCompletes ? 'celles de ta TVA ou ta déclaration de revenus (2035)' : 'celles de ta TVA, ta déclaration de revenus (2035) ou tes cotisations')
+    : 'celles de tes cotisations'
+  return `Recharge la page : il peut manquer des échéances ci-dessous, ${manque}.`
+}

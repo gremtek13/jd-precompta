@@ -28,7 +28,9 @@ import { supabase } from './supabase'
 
 export type LectureEcheancier =
   | { etat: 'lu'; dossier: DossierDeLEcheancier; cotisations: CotisationDeLEcheancier[]; motif: null; montants: boolean; droitIllisible: string | null }
-  | { etat: 'partiel'; dossier: DossierDeLEcheancier | null; cotisations: CotisationDeLEcheancier[]; motif: string; montants: boolean; droitIllisible: string | null }
+  | { etat: 'partiel'; dossier: DossierDeLEcheancier | null; cotisations: CotisationDeLEcheancier[]; motif: string; montants: boolean; droitIllisible: string | null
+    /** Les cotisations lues en entier (le dossier, lui, manque) : le bandeau ne nomme que ce qui peut manquer (echeancier#2). */
+    cotisationsCompletes: boolean }
   | { etat: 'illisible'; motif: string }
 
 // Chaîne pour chaîne : le compilateur confronte chaque colonne à son type.
@@ -74,7 +76,10 @@ export async function lireLEcheancier(dossierId: string, avecMontants: boolean):
       return { etat: 'lu', dossier, cotisations: cotisations.lignes, motif: null, montants: avecMontants, droitIllisible: null }
     }
     if (dossier === null && cotisations.lignes.length === 0 && !cotisations.complete) return { etat: 'illisible', motif: motifs.join(' ; ') }
-    return { etat: 'partiel', dossier, cotisations: cotisations.lignes, motif: motifs.join(' ; '), montants: avecMontants, droitIllisible: null }
+    return {
+      etat: 'partiel', dossier, cotisations: cotisations.lignes, motif: motifs.join(' ; '), montants: avecMontants, droitIllisible: null,
+      cotisationsCompletes: cotisations.complete,
+    }
   } catch (e) {
     return { etat: 'illisible', motif: messageErreur(e, 'la lecture a échoué') }
   }
