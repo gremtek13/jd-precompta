@@ -458,3 +458,16 @@ describe(`la batterie : ${NOMBRE_DE_DEVIS} devis tirés de la graine ${GRAINE}`,
     expect(tvaNegative).toBe(TVA_NEGATIVE)
   })
 })
+
+describe('Filet du 01/01/2027 — l’acompte ne porte pas de ligne pour un taux qui ne reçoit rien', () => {
+  it('1 % d’un devis de 1 000,00 € à 20 % et de 0,10 € à 5,5 % : une seule ligne, de 10,00 € à 20 % (filet-acomptes#3)', () => {
+    // Cible : 1 % de 1 000,10 € = 10,001 € → 1 000 c. Au plancher, 999 c au 20 % (reste de division 90 010) et 0 c au 5,5 %
+    // (reste 10 000) : le centime manquant va au 20 %, les parts sont [1 000, 0].
+    const r = preparerAcompte(entree([ligne(1, 1000, 20), ligne(1, 0.1, 5.5)], pct(1)))
+    expect(r).toMatchObject({ ok: true, cibleHt: 1000, ttc: 1200 })
+    if (!r.ok) throw new Error(r.refus)
+    expect(r.lignes).toEqual([
+      { designation: 'Acompte de 1 % sur le devis D2026-0001', quantite: 1, prix_unitaire_ht: 10, taux_tva: 20, nature: null, reprise_facture_id: null },
+    ])
+  })
+})

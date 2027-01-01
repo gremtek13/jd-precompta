@@ -885,3 +885,19 @@ describe('l’envoi d’un devis par e-mail (P6c3)', () => {
     expect(expire.startsWith('Sa validité a pris fin le 01/10/2026 ; il part tel quel. Envoyer le devis D2026-0001')).toBe(true)
   })
 })
+
+describe('Filet du 01/01/2027 — le cabinet émet un devis sans forme juridique posée', () => {
+  // Le contrôle M15 de devis.sql : le chef émet le devis d'un dossier sans forme ni dénomination ; le client est refusé (29zi).
+  // La base (`enregistrer_devis`) : `forme_juridique is null and not v_cabinet`.
+  const e = {
+    devis: { tiers_nom: 'ESSAI', date_emission: '2026-09-15', date_validite: '2026-10-15', montant_ht: 100, montant_tva: 20, montant_ttc: 120 },
+    lignes: [{ designation: 'x', quantite: 1, prix_unitaire_ht: 100, taux_tva: 20 }],
+    emettre: true,
+  }
+  const sansForme = { nom: 'ESSAI DEVIS A', siret: '12345678200010', adresse: "1 rue de l'Essai, 75001 Paris", forme_juridique: null, denomination_imprimee: null }
+
+  it('le cabinet : accepté ; le client : « forme juridique à régler » (filet-devis#1)', () => {
+    expect(refusEnregistrementDevis(DA, { nouveau: true }, e, AUJOURD_HUI, { dossier: sansForme, cabinet: true })).toBeNull()
+    expect(refusEnregistrementDevis(DA, { nouveau: true }, e, AUJOURD_HUI, { dossier: sansForme, cabinet: false })?.cle).toBe('forme_a_regler')
+  })
+})

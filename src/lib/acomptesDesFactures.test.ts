@@ -1,6 +1,6 @@
 import { montantsAuFormatDeLApplication as auFormat } from './montantsDesRefus'
 import { describe, expect, it } from 'vitest'
-import { REFUS_ACOMPTE, enTaux } from './acompteDevis'
+import { REFUS_ACOMPTE, enTaux, refusDeTvaNegative } from './acompteDevis'
 import {
   LIGNES_D_ACOMPTE_FIGEES, REFUS_FINALE_ACOMPTE_EN_BROUILLON, SANS_ACOMPTE, acompteDeLaFacture, confirmationDeLaValidation,
   marqueDeLaFacture, motsDeLaMarque, refusAcompteRepris, refusAvoirPartielDAcompte, refusCumulDesAcomptes, refusDeLAvoir,
@@ -179,5 +179,55 @@ describe('l’avoir', () => {
       autres: { lignesDesFinales: [REPRISE, { ...REPRISE, facture_id: 'av3', quantite: 1 }] },
     })
     expect(refusDeLAvoir(FINALE, acompteDeLaFacture(dejaDefaite, 'ff1'), '2026-11-04', lignes, 0, null)).toBe(refusRepriseDefaite('F2026-0020'))
+  })
+})
+
+describe('Filet du 01/01/2027 — la finale que laisserait la validation d’un acompte', () => {
+  const ligne = (prix: number, taux = 20) => ({ quantite: 1, prix_unitaire_ht: prix, taux_tva: taux, nature: null })
+  // Le brouillon fb1 seul lié au devis : aucun acompte en vigueur, ce que la finale laissée se calcule du devis et de lui.
+  const seul = (devis: typeof DEVIS) => de(acompteDeLaFacture(lus({
+    brouillon: true,
+    autres: {
+      devis: [devis], lignes: [],
+      liens: [lien('l3', devis.id, 'fb1', 'acompte')],
+      factures: [facture({ id: 'fb1', statut: 'brouillon', acompte: true })],
+    },
+  }), 'fb1'), 'acompte')
+
+  it('un devis à 0 % (un dossier exonéré) : la finale laissée a une TVA NULLE, l’acompte se valide (filet-acomptes#1)', () => {
+    // Devis 1 000,00 € HT à 0 %, acompte validé fa1 de 300,00 € à 0 %, brouillon de 200,00 € : la finale garde 500,00 € HT,
+    // 0,00 € de TVA — nulle, pas négative.
+    const a = de(acompteDeLaFacture(lus({
+      brouillon: true,
+      autres: {
+        devis: [{ ...DEVIS, lignes: [{ designation: 'Mission', quantite: 1, prix_unitaire_ht: 1000, taux_tva: 0 }] }],
+        lignes: [{ facture_id: 'fa1', ordre: 0, quantite: 1, prix_unitaire_ht: 300, taux_tva: 0, nature: null }],
+      },
+    }), 'fb1'), 'acompte')
+    expect(a.acomptes.acomptesValides.map((v) => v.id)).toEqual(['fa1'])
+    expect(refusDeLaValidationDeLAcompte(a, [ligne(200, 0)])).toBeNull()
+  })
+
+  it('à 20 %, une TVA laissée à 0,00 € passe ; à −0,01 €, le refus de la TVA négative (filet-acomptes#1)', () => {
+    // Devis 1 000,00 € HT à 20 % (TVA 200,00 €), acompte de 999,99 € (TVA 199,998 → 200,00 €) : la finale garde 0,01 € HT et
+    // 0,00 € de TVA.
+    expect(refusDeLaValidationDeLAcompte(seul(DEVIS), [ligne(999.99)])).toBeNull()
+    // Deux lignes de 10,02 € à 20 % (2,004 → 2,00 € de TVA chacune, 4,00 €) ; un acompte de 20,03 € (4,006 → 4,01 €) : la finale
+    // garde 0,01 € HT et −0,01 € de TVA.
+    const deuxLignes = { ...DEVIS, lignes: [
+      { designation: 'A', quantite: 1, prix_unitaire_ht: 10.02, taux_tva: 20 },
+      { designation: 'B', quantite: 1, prix_unitaire_ht: 10.02, taux_tva: 20 },
+    ] }
+    expect(refusDeLaValidationDeLAcompte(seul(deuxLignes), [ligne(20.03)])).toBe(refusDeTvaNegative(20, -1))
+  })
+
+  it('un taux soldé par l’arrondi alors qu’un autre reste : la finale n’est pas couverte en entier (filet-acomptes#2)', () => {
+    // Devis 1 000,00 € à 20 % et 0,01 € à 5,5 % ; l’acompte de 50 % porte 500,00 € à 20 % et 0,01 € à 5,5 % : la finale garde
+    // 500,00 € HT à 20 % (TVA 100,00 €) et 0 à 5,5 %.
+    const deuxTaux = { ...DEVIS, lignes: [
+      { designation: 'A', quantite: 1, prix_unitaire_ht: 1000, taux_tva: 20 },
+      { designation: 'B', quantite: 1, prix_unitaire_ht: 0.01, taux_tva: 5.5 },
+    ] }
+    expect(refusDeLaValidationDeLAcompte(seul(deuxTaux), [ligne(500, 20), ligne(0.01, 5.5)])).toBeNull()
   })
 })

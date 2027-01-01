@@ -368,3 +368,65 @@ describe('le journal', () => {
     }
   })
 })
+
+describe('Filet du 01/01/2027 — la lecture d’une facture reprise', () => {
+  // L'UBL d'une ligne (1,5 × 84 € = 126,00 € HT) dans une catégorie sans taux écrit : ni Percent de ligne ni de ventilation,
+  // aucune TVA.
+  const sansTaux = (categorie: string) => ubl({ tva: '0.00', ttc: '126.00' })
+    .replaceAll('<cbc:ID>S</cbc:ID><cbc:Percent>20</cbc:Percent>', `<cbc:ID>${categorie}</cbc:ID>`)
+    .replace('<cbc:TaxAmount currencyID="EUR">25.20</cbc:TaxAmount>', '<cbc:TaxAmount currencyID="EUR">0.00</cbc:TaxAmount>')
+
+  it('une ligne hors du champ (O) ou exonérée (E) sans taux écrit compte à 0 % (filet-reprises#1)', () => {
+    for (const categorie of ['O', 'E']) {
+      const texte = sansTaux(categorie)
+      expect(texte).not.toContain('<cbc:Percent>')
+      const f = lue(xml(texte))
+      expect(f, categorie).toMatchObject({ ht_centimes: 12600, tva_centimes: 0, ttc_centimes: 12600 })
+      expect(f.lignes.map((l) => l.taux_tva), categorie).toEqual([0])
+    }
+  })
+
+  // Trois lignes de 1 × 10,07 € à 20 % : 30,21 € HT ; ligne à ligne 3 × 2,014 → 3 × 2,01 = 6,03 € ; par taux 30,21 × 20 % =
+  // 6,042 → 6,04 €.
+  const troisLignes = (tva: string, ttc: string) => {
+    const base = ubl({ tva, ttc }).replaceAll('126.00', '30.21')
+      .replace('<cbc:TaxAmount currencyID="EUR">25.20</cbc:TaxAmount>', `<cbc:TaxAmount currencyID="EUR">${tva}</cbc:TaxAmount>`)
+    const debut = base.indexOf('<cac:InvoiceLine>')
+    const fin = base.indexOf('</cac:InvoiceLine>') + '</cac:InvoiceLine>'.length
+    const ligne = (n: number) => `<cac:InvoiceLine><cbc:ID>${n}</cbc:ID><cbc:InvoicedQuantity unitCode="HUR">1</cbc:InvoicedQuantity>
+    <cbc:LineExtensionAmount currencyID="EUR">10.07</cbc:LineExtensionAmount>
+    <cac:Item><cbc:Name>Séance ${n}</cbc:Name><cac:ClassifiedTaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>20</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory></cac:Item>
+    <cac:Price><cbc:PriceAmount currencyID="EUR">10.07</cbc:PriceAmount></cac:Price>
+  </cac:InvoiceLine>`
+    return base.slice(0, debut) + [1, 2, 3].map(ligne).join('\n  ') + base.slice(fin)
+  }
+
+  it('la TVA arrondie ligne à ligne est admise, comme celle par taux (filet-reprises#2)', () => {
+    expect(lue(xml(troisLignes('6.03', '36.24')))).toMatchObject({ ht_centimes: 3021, tva_centimes: 603, ttc_centimes: 3624 })
+    expect(lue(xml(troisLignes('6.04', '36.25')))).toMatchObject({ ht_centimes: 3021, tva_centimes: 604, ttc_centimes: 3625 })
+    // Ni l'une ni l'autre : refusée, et le refus dit les deux calculs.
+    expect(refus(xml(troisLignes('6.05', '36.26')))).toContain(
+      'La facture déclare 6,05 € de TVA ; ses lignes en font 6,04 € par taux (EN 16931, BR-CO-17), 6,03 € ligne à ligne.')
+  })
+
+  it('un avoir qui cite deux factures (BT-25) se refuse (filet-reprises#3)', () => {
+    const une = ubl({ racine: 'CreditNote', reference: 'FA-2025/100' })
+    expect(lue(xml(une)).origine_numero).toBe('FA-2025/100')
+    const deux = une.replace('</cac:BillingReference>',
+      '</cac:BillingReference><cac:BillingReference><cac:InvoiceDocumentReference><cbc:ID>FA-2025/101</cbc:ID></cac:InvoiceDocumentReference></cac:BillingReference>')
+    expect(refus(xml(deux))).toEqual(['L’avoir cite plusieurs factures : une reprise n’en crédite qu’une.'])
+  })
+
+  it('l’exigibilité (BT-8) : au paiement (72), pas d’option ; à la facture et au paiement, une contradiction (filet-reprises#4)', () => {
+    const code5 = '<ram:DueDateTypeCode>5</ram:DueDateTypeCode>'
+    expect(SERVICES).toContain(code5)
+    expect(lue(xml(SERVICES.replace(code5, '<ram:DueDateTypeCode>72</ram:DueDateTypeCode>'))).option_debits_lue).toBe(false)
+    // Une seconde ventilation d'en-tête qui date la TVA du paiement, à côté de celle qui la date de la facture.
+    const debut = SERVICES.indexOf('<ram:ApplicableTradeTax>', SERVICES.indexOf('<ram:ApplicableHeaderTradeSettlement>'))
+    const fin = SERVICES.indexOf('</ram:ApplicableTradeTax>', debut) + '</ram:ApplicableTradeTax>'.length
+    const bloc = SERVICES.slice(debut, fin)
+    expect(bloc).toContain(code5)
+    const deuxDates = SERVICES.slice(0, fin) + bloc.replace(code5, '<ram:DueDateTypeCode>72</ram:DueDateTypeCode>') + SERVICES.slice(fin)
+    expect(refus(xml(deuxDates))).toContain('La date d’exigibilité de la TVA (BT-8) se contredit d’un taux à l’autre.')
+  })
+})
