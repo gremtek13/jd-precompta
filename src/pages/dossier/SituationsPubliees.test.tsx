@@ -45,10 +45,11 @@ function publiee(id: string, arretee: string): SituationPubliee {
     remplace_id: null, auteur: 'a', publiee_le: '2025-07-01T08:00:00Z' }
 }
 
-const lecture = (lignes: SituationPubliee[], complete = true): LectureDuCabinet => ({
+const lecture = (lignes: SituationPubliee[], complete = true, p: { premiereAnneeTenue?: number | null; anneesValidees?: number[] } = {}): LectureDuCabinet => ({
   dossierId: 'd1',
   situations: { lignes, complete, motif: complete ? null : 'lecture interrompue' },
-  anneesValidees: { lignes: [], complete: true, motif: null },
+  anneesValidees: { lignes: p.anneesValidees ?? [], complete: true, motif: null },
+  premiereAnneeTenue: p.premiereAnneeTenue ?? null,
 })
 
 describe('publier une situation (cabinet)', () => {
@@ -145,5 +146,44 @@ describe('publier une situation (cabinet)', () => {
     const alerte = await screen.findByRole('alert')
     expect(alerte.textContent).toMatch(/s’est coupée avant la réponse/)
     expect(alerte.textContent).not.toMatch(/n’a pas été publiée|Load failed/)
+  })
+})
+
+// situations-publiees#3 : la comparaison, jointe d'office, publiait des zéros pour une année que l'application n'a jamais tenue ;
+// situations-publiees#4 : une situation « provisoire » restée en place après la validation de son exercice ne se signalait pas.
+describe('publier une situation : la première année tenue et le statut figé', () => {
+  it('ne joint pas l’exercice précédent quand il précède la première année tenue, et le dit', async () => {
+    faux.lecture = lecture([], true, { premiereAnneeTenue: 2025 })
+    render(<SituationsPubliees dossierId="d1" arreteeAu="2025-06-30" assujettiTva={false} lectureDeLaSituation={null} calculer={calculer} />)
+    const caseN1 = await screen.findByRole('checkbox', { name: /Joindre la même période/ }) as HTMLInputElement
+    expect(caseN1.checked).toBe(false)
+    expect(caseN1.disabled).toBe(true)
+    expect(screen.getByText(/L’exercice 2024 n’est pas tenu dans l’application/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Publier cette situation' }))
+    expect(screen.getByRole('alertdialog').textContent).not.toContain('du 01/01/2024 au 30/06/2024')
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Publier' })) })
+    expect((faux.appels[0].args.p_contenu as { n_moins_1: unknown }).n_moins_1).toBeNull()
+  })
+
+  it('une première année non dite, ou l’exercice précédent tenu : la comparaison jointe d’emblée, comme hier', async () => {
+    faux.lecture = lecture([], true, { premiereAnneeTenue: 2024 })
+    render(<SituationsPubliees dossierId="d1" arreteeAu="2025-06-30" assujettiTva={false} lectureDeLaSituation={null} calculer={calculer} />)
+    const caseN1 = await screen.findByRole('checkbox', { name: /Joindre la même période/ }) as HTMLInputElement
+    expect(caseN1.checked).toBe(true)
+    expect(caseN1.disabled).toBe(false)
+    expect(screen.queryByText(/n’est pas tenu dans l’application/)).toBeNull()
+  })
+
+  it('signale une situation provisoire d’un exercice validé depuis', async () => {
+    faux.lecture = lecture([publiee('s1', '2025-06-30')], true, { anneesValidees: [2025] })
+    render(<SituationsPubliees dossierId="d1" arreteeAu="2025-09-30" assujettiTva={false} lectureDeLaSituation={null} calculer={calculer} />)
+    expect(await screen.findByText(/exercice validé depuis/)).toBeTruthy()
+  })
+
+  it('une situation provisoire d’un exercice toujours ouvert ne se signale pas', async () => {
+    faux.lecture = lecture([publiee('s1', '2025-06-30')])
+    render(<SituationsPubliees dossierId="d1" arreteeAu="2025-09-30" assujettiTva={false} lectureDeLaSituation={null} calculer={calculer} />)
+    expect(await screen.findByText('30/06/2025')).toBeTruthy()
+    expect(screen.queryByText(/exercice validé depuis/)).toBeNull()
   })
 })
