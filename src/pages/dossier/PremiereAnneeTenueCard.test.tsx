@@ -66,7 +66,7 @@ function retenue(): { promesse: Promise<void>; relacher: () => void } {
 interface Rendue { premiere_annee_tenue: number | null; updated_at?: string }
 
 // Comme la page du dossier : ce que la base a écrit devient l'année que la carte reçoit, et la version rendue est gardée.
-function Hote({ depart, rendus }: { depart: number | null; rendus: Rendue[] }) {
+function Hote({ depart, rendus, closes = [] }: { depart: number | null; rendus: Rendue[]; closes?: readonly number[] }) {
   const [annee, setAnnee] = useState(depart)
   const [version, setVersion] = useState(faux.version)
   return (
@@ -80,11 +80,12 @@ function Hote({ depart, rendus }: { depart: number | null; rendus: Rendue[] }) {
         if (rendue.updated_at) setVersion(rendue.updated_at)
       }}
       onDossierARelire={() => { faux.relectures += 1; setVersion(faux.version) }}
+      anneesQuiNeSeReclamentPlus={closes}
     />
   )
 }
 
-function monter(depart: number | null) {
+function monter(depart: number | null, closes: readonly number[] = []) {
   faux.ecritures = []
   faux.refus = null
   faux.retenue = null
@@ -94,7 +95,7 @@ function monter(depart: number | null) {
   faux.relectures = 0
   faux.leve = null
   const rendus: Rendue[] = []
-  render(<Hote depart={depart} rendus={rendus} />)
+  render(<Hote depart={depart} rendus={rendus} closes={closes} />)
   return rendus
 }
 
@@ -313,6 +314,36 @@ describe('PremiereAnneeTenueCard — ce que le choix réclame (CABNEUF-Q4)', () 
     expect(document.getElementById('premiere-annee-reclamee')?.textContent).toMatch(/chaque mois fini|Aucun mois/)
     saisir('26')
     expect(document.getElementById('premiere-annee-reclamee')).toBeNull()
+  })
+})
+
+// an-exercice-propose#1 (relecture adverse du 01/01/2027) : au 15/01/2027, un dossier tenu depuis 2026, 2026 clos — la phrase
+// réclamait encore « les 12 mois de 2026 » et conseillait de choisir 2027 pour les taire, quand rien ne les réclame plus.
+describe('PremiereAnneeTenueCard — l’exercice précédent clos ne se réclame pas (an-exercice-propose#1)', () => {
+  it('au 15/01/2027, 2026 clos : ni ses 12 mois, ni le conseil de changer l’année', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2027-01-15T10:00:00+01:00'))
+    try {
+      monter(2026, [2026])
+      fireEvent.click(bouton('Changer l’année'))
+      const phrase = document.getElementById('premiere-annee-reclamee')?.textContent ?? ''
+      expect(phrase).toContain('L’exercice 2026, clos ou validé, ne se réclame plus.')
+      expect(phrase).not.toContain('12 mois de 2026')
+      expect(phrase).not.toContain('rien de 2026 ne sera réclamé')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+  it('2026 ni clos ni validé : ses 12 mois se réclament, comme hier', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2027-01-15T10:00:00+01:00'))
+    try {
+      monter(2026)
+      fireEvent.click(bouton('Changer l’année'))
+      expect(document.getElementById('premiere-annee-reclamee')?.textContent).toContain('Les relevés des 12 mois de 2026 seront réclamés')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

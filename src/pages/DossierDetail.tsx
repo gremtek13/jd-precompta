@@ -24,7 +24,7 @@ import { ExercicesValidesProvider } from '../context/ExercicesValidesContext'
 import Avatar from '../components/widgets/Avatar'
 import BandeauLecturePartielle from '../components/BandeauLecturePartielle'
 import { anneeDe, aujourdHuiAParis } from '../lib/format'
-import { exerciceEncoreReclame } from '../lib/resteAEnvoyer'
+import { anneesQuiNeSeReclamentPlus, exerciceEncoreReclame } from '../lib/resteAEnvoyer'
 import { exerciceOuvertParDefaut } from '../lib/exerciceOuvertParDefaut'
 import { lireAnneesCloturees } from '../lib/clotureExercice'
 import { lireTout } from '../lib/lectureComplete'
@@ -773,6 +773,10 @@ function PageDuDossier() {
                     // Sans `?? null`, comme l'identité légale : une colonne que la lecture du dossier n'a pas portée reste ABSENTE
                     // (`undefined`) et la carte ne s'offre pas — nulle, elle écraserait d'une valeur qu'elle ignore (NEUF3-Q3).
                     dossierPremiereAnneeTenue={dossier ? dossier.premiere_annee_tenue : undefined}
+                    // Les exercices clos ou validés, que la phrase de la première année tenue ne réclame pas : la règle de
+                    // `exerciceReclame` ; l'onglet ne se monte qu'avec eux lus (`pret`).
+                    anneesQuiNeSeReclamentPlus={annees && annees.id === id && exercicesValides
+                      ? anneesQuiNeSeReclamentPlus(annees.cloturees, exercicesValides.map((e) => e.annee)) : []}
                     modele={modele}
                     // Les valeurs que la base a RENDUES après l'écriture : le dossier lu les prend telles quelles.
                     onIdentiteUpdated={(identite) => modifierDossier(id, identite)}

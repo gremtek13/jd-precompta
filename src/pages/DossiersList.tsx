@@ -1028,7 +1028,7 @@ function NewDossierModal({ onClose, onCreated }: { onClose: () => void; onCreate
               />
               <span id="premiere-annee-nouveau-dossier-aide" className={refusDeLAnnee ? 'error-text' : 'muted'} style={{ fontSize: '0.82rem' }}>
                 {refusDeLAnnee ?? (lectureDeLAnnee.etat === 'dite'
-                  ? phraseDeLaPremiereAnnee(lectureDeLAnnee.annee, aujourdHuiAParis(), PREMIERE_ANNEE_PRECEDENTE_EN_JANVIER_PREVUE)
+                  ? phraseDeLaPremiereAnnee(lectureDeLAnnee.annee, aujourdHuiAParis(), PREMIERE_ANNEE_PRECEDENTE_EN_JANVIER_PREVUE, [])
                   : 'Vide, la première année reste « non dite » et tout se réclame comme avant.')}
               </span>
             </div>

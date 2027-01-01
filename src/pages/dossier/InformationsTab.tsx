@@ -104,6 +104,9 @@ interface Props {
   // lue : nulle quand il ne l'a pas dite, `undefined` quand la lecture ne portait pas la colonne (le dossier pas encore lu, ou la
   // colonne absente) — la carte ne s'offre pas : nulle, elle écraserait d'une valeur qu'elle ignore. Sans valeur par défaut.
   dossierPremiereAnneeTenue: number | null | undefined
+  // Les exercices clos ou validés (`anneesQuiNeSeReclamentPlus`, lib/resteAEnvoyer.ts), tels que `DossierDetail` les a lus : la phrase
+  // de la carte « Première année tenue » ne réclame pas l'exercice précédent qui y figure (an-exercice-propose#1). Sans valeur par défaut.
+  anneesQuiNeSeReclamentPlus: readonly number[]
   // Le modèle comptable du dossier : le forfait kilométrique s'écrit face au compte du dirigeant qu'il désigne
   // (voir VehiculesCard).
   modele: ModeleComptable
@@ -129,7 +132,7 @@ interface Props {
 
 export default function InformationsTab({
   dossierId, dossierNom, dossierSiret, dossierAdresse, dossierCabinetId, dossierDenomination, dossierRcsVille, dossierFormeJuridique, dossierCapital,
-  dossierCodeNaf, onCodeNafUpdated, dossierPremiereAnneeTenue, modele, onIdentiteUpdated, onPremiereAnneeTenueUpdated, versionDuDossier, onDossierARelire,
+  dossierCodeNaf, onCodeNafUpdated, dossierPremiereAnneeTenue, anneesQuiNeSeReclamentPlus, modele, onIdentiteUpdated, onPremiereAnneeTenueUpdated, versionDuDossier, onDossierARelire,
   onReglageUpdated, onPlanRelu, onDepartEcrit,
 }: Props) {
   const { estChef, isSuperAdmin } = useAuth()
@@ -561,6 +564,7 @@ export default function InformationsTab({
       <PremiereAnneeTenueCard
         key={`premiere-annee-${dossierId}`} dossierId={dossierId} premiereAnnee={dossierPremiereAnneeTenue} versionDuDossier={versionDuDossier}
         onPremiereAnneeUpdated={onPremiereAnneeTenueUpdated} onDossierARelire={onDossierARelire}
+        anneesQuiNeSeReclamentPlus={anneesQuiNeSeReclamentPlus}
       />
     )}
 
