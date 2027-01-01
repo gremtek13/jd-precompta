@@ -101,6 +101,15 @@ export default function DossierPermanentSection(p: PropsDossierPermanent) {
     : p.inventaire === null ? null
       : propositionsDuDossierPermanent(contratsDuDossierPermanent(lues.entrees), p.inventaire, p.annee)
 
+  // Le refus d'un retrait vise la version courante LUE au clic ; la relecture qui le suit peut rendre une version de plus (un
+  // autre compte a remplacé l'entrée) ou l'avoir retirée : il se rattache donc à la CHAÎNE qui porte cette version, et se dit
+  // en tête de la section quand aucune chaîne courante ne la porte plus (dossier-permanent#1) — sinon il était avalé.
+  const erreurDeLaChaine = (e: EntreeDuDossierPermanent): string | null =>
+    p.erreur !== null && e.versions.some((v) => v.id === p.erreur?.entreeId) ? p.erreur.message : null
+  const erreurSansChaine = p.erreur !== null
+    && !courantes.some((g) => g.entrees.some((e) => e.versions.some((v) => v.id === p.erreur?.entreeId)))
+    ? p.erreur.message : null
+
   async function retirer(e: EntreeDuDossierPermanent) {
     const cite = e.courante.piece_id !== null || e.courante.document_id !== null
     if (!window.confirm(
@@ -153,6 +162,7 @@ export default function DossierPermanentSection(p: PropsDossierPermanent) {
               Consigner une entrée
             </button>
           </div>
+          {erreurSansChaine !== null && <p className="error-text">{erreurSansChaine}</p>}
 
           {courantes.length === 0 && <p className="muted">Aucune entrée n’est consignée au dossier permanent.</p>}
           {courantes.map((g) => (
@@ -171,7 +181,7 @@ export default function DossierPermanentSection(p: PropsDossierPermanent) {
                   documentsParId={documentsParId}
                   occupe={p.occupe}
                   ouverte={p.ouverte === e.versions[0].id}
-                  erreur={p.erreur !== null && p.erreur.entreeId === e.courante.id ? p.erreur.message : null}
+                  erreur={erreurDeLaChaine(e)}
                   onNouvelleVersion={p.onNouvelleVersion}
                   onRetirer={retirer}
                 />
