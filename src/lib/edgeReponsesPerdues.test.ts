@@ -107,3 +107,81 @@ describe('create-client-access : une insertion de l’accès sans réponse', () 
     expect(phrase(r)).not.toContain('Rien n\'a changé')
   })
 })
+
+// ── delete-cabinet : la suppression sans réponse, et deux demandes croisées (edge-delete-cabinet-1#1 et #2) ─────────────────────
+const SUPPRIMER = contrat('delete-cabinet')
+const CABINET_VIDE = 'c9000000-0000-4000-8000-000000000009'
+const CHEF_NEUF = { id: 'c9000000-0000-4000-8000-0000000000c1', email: 'chef@cabinet-neuf.invalid' }
+const AVEC_SON_CHEF = scenarioDe(SUPPRIMER, 'CABNEUF-Q1 : l’adresse du chef confirmée — le cabinet, la ligne du chef et son compte partent')
+const SANS_CHEF = scenarioDe(SUPPRIMER, 'super-admin : un cabinet vide sans logo disparaît, et la liste de son préfixe revient vide')
+const suppressionPerdue = (s: Scenario): Scenario => ({
+  ...s,
+  nom: `${s.nom} — la suppression faite, sa réponse perdue`,
+  preparer: (m, voisine) => {
+    s.preparer?.(m, voisine)
+    m.pannes.push({ table: 'cabinets', operation: 'delete', erreur: { ...REPONSE_PERDUE }, apresEcriture: true })
+  },
+})
+const stockage = (m: { journal: readonly { genre: string }[] }) => m.journal.filter((e) => e.genre === 'stockage')
+
+beforeAll(() => { prechauffer(sourceDe('delete-cabinet')) })
+
+describe('delete-cabinet : une réponse perdue après la suppression', () => {
+  it('avec son chef : le cabinet relu parti, la suite du succès — le logo se liste, le compte du chef se retire, aucun « n’a pas pu être supprimé »', async () => {
+    const s = suppressionPerdue(AVEC_SON_CHEF)
+    expect(await jugerScenario(SUPPRIMER, s, contexte)).toEqual([])
+    const { monde, r } = await jouerScenario(SUPPRIMER, s, contexte)
+    expect(phrase(r)).not.toContain('n\'a pas pu être supprimé')
+    expect(monde.journal.some((e) => e.genre === 'comptes' && e.operation === 'deleteUser')).toBe(true)
+    expect(monde.journal.some((e) => e.genre === 'ecriture' && e.table === 'cabinet_admins' && e.operation === 'insert')).toBe(false)
+  })
+
+  it('sans chef : le logo se retire, et la réponse ne dit pas « rien n’a été retiré »', async () => {
+    const s = suppressionPerdue({
+      ...SANS_CHEF,
+      preparer: (m, voisine) => { SANS_CHEF.preparer?.(m, voisine); m.fichiers.set(`cabinet-logos/${CABINET_VIDE}/logo-1.png`, 'logo') },
+    })
+    const { monde, r } = await jouerScenario(SUPPRIMER, s, contexte)
+    expect(r.statut).toBe(200)
+    expect(phrase(r)).not.toContain('rien n\'a été retiré')
+    expect(monde.fichiers.has(`cabinet-logos/${CABINET_VIDE}/logo-1.png`)).toBe(false)
+  })
+
+  it('la relecture du cabinet en échec : 503 qui dit l’issue inconnue, rien de rétabli ni de retiré à l’aveugle', async () => {
+    const s = suppressionPerdue(AVEC_SON_CHEF)
+    const { monde: temoin } = await jouerScenario(SUPPRIMER, s, contexte)
+    const suppression = temoin.journal.findIndex((e) => e.genre === 'ecriture' && e.table === 'cabinets')
+    const avant = temoin.journal.slice(0, suppression).filter((e) => e.genre === 'lecture' && e.table === 'cabinets').length
+    const { monde, r } = await jouerScenario(SUPPRIMER, {
+      ...s,
+      preparer: (m, voisine) => {
+        s.preparer?.(m, voisine)
+        m.pannes.push({ table: 'cabinets', operation: 'select', erreur: { ...REPONSE_PERDUE }, sauter: avant })
+      },
+    }, contexte)
+    expect(r.statut).toBe(503)
+    expect(phrase(r)).toContain('il a peut-être été supprimé')
+    expect(phrase(r)).toContain(CHEF_NEUF.email)
+    expect(stockage(monde)).toEqual([])
+    expect(monde.journal.some((e) => e.genre === 'comptes' && e.operation === 'deleteUser')).toBe(false)
+  })
+})
+
+describe('delete-cabinet : deux demandes croisées sur un cabinet créé par erreur', () => {
+  it('le cabinet parti entre le retrait du chef et sa suppression : 404, le compte du chef retiré et dit, le stockage intact', async () => {
+    const { monde, r } = await jouerScenario(SUPPRIMER, {
+      ...AVEC_SON_CHEF,
+      nom: 'le cabinet supprimé par un autre appel entre-temps',
+      // L'autre appel a supprimé le cabinet sans son chef (il n'a pas lu d'équipe) ; celle-ci retire le chef, puis ne trouve plus rien.
+      preparer: (m, voisine) => {
+        AVEC_SON_CHEF.preparer?.(m, voisine)
+        m.base.cabinets = m.base.cabinets.filter((c) => c.id !== CABINET_VIDE)
+      },
+    }, contexte)
+    expect(r.statut).toBe(404)
+    expect((r.json as { chefRetire?: unknown }).chefRetire).toBe(CHEF_NEUF.email)
+    expect(monde.journal.some((e) => e.genre === 'comptes' && e.operation === 'deleteUser')).toBe(true)
+    expect(monde.comptes.some((c) => c.id === CHEF_NEUF.id)).toBe(false)
+    expect(stockage(monde)).toEqual([])
+  })
+})

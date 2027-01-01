@@ -140,6 +140,24 @@ async function retirerLeCompteDuChef(admin: ReturnType<typeof createClient>, che
   return `Le compte de ${chef.email} n'a pas pu être retiré : il reste, sans cabinet. Il se retire depuis le tableau de bord de Supabase avant de recréer un cabinet à cette adresse.`
 }
 
+/** Une erreur de la base sans code (ni SQLSTATE ni code de PostgREST) : un `fetch` qui a levé — la requête a pu aboutir, sa
+ *  réponse s'est perdue (la règle de `refusRenduParLaBase`, src/lib/retraitDuDepot.ts, à l'envers). */
+function reponseDeLaBasePerdue(erreur: unknown): boolean {
+  const code = erreur !== null && typeof erreur === "object" ? (erreur as { code?: unknown }).code : undefined
+  return typeof code !== "string" || code.trim() === ""
+}
+
+/** Le cabinet relu après une suppression sans réponse : « present », « absent », ou « illisible » (la relecture en échec). */
+async function cabinetRelu(admin: ReturnType<typeof createClient>, cabinetId: string): Promise<"present" | "absent" | "illisible"> {
+  try {
+    const { data, error } = await admin.from("cabinets").select("id").eq("id", cabinetId).maybeSingle()
+    if (error) return "illisible"
+    return data ? "present" : "absent"
+  } catch {
+    return "illisible"
+  }
+}
+
 /** Le code d'une erreur de la base, jamais son message (anglais : « permission denied… »), que l'écran recopierait. */
 function codeDe(erreur: unknown): string {
   const code = erreur !== null && typeof erreur === "object" ? (erreur as { code?: unknown }).code : undefined
@@ -398,7 +416,26 @@ Deno.serve(async (req: Request) => {
 
   // La ligne retirée se lit : sans elle, le cabinet n'existait plus (une suppression d'un autre onglet), et rien du
   // stockage ne se touche.
-  const { data: retire, error: deleteError } = await admin.from("cabinets").delete().eq("id", cabinetId).select("id").maybeSingle()
+  const suppression = await admin.from("cabinets").delete().eq("id", cabinetId).select("id").maybeSingle()
+  let retire: unknown = suppression.data
+  let deleteError = suppression.error
+  // UNE RÉPONSE PERDUE N'EST PAS UN REFUS (relecture du 01/01/2027) : sans code, la suppression a pu aboutir. Le cabinet se relit
+  // avant de rétablir son chef : parti, la suite est celle du succès (le logo public et le compte du chef se retirent) ; encore là,
+  // le refus d'hier ; la relecture en échec, l'issue est dite inconnue, et rien ne se rétablit ni ne se retire à l'aveugle.
+  if (deleteError && reponseDeLaBasePerdue(deleteError)) {
+    const relu = await cabinetRelu(admin, cabinetId)
+    if (relu === "illisible") {
+      const duChef = chefRetire === null ? "" : ` Son comptable en chef, ${chefRetire.email}, a été retiré de l'équipe juste avant.`
+      return json({
+        error: "La base n'a pas répondu à la suppression du cabinet : il a peut-être été supprimé. Rechargez la liste des cabinets " +
+          `avant de recommencer.${duChef}`,
+      }, 503)
+    }
+    if (relu === "absent") {
+      retire = { id: cabinetId }
+      deleteError = null
+    }
+  }
   if (deleteError && chefRetire !== null) {
     // Le cabinet reste : son chef revient, tel qu'il était (CABNEUF-Q1). Un retour qui échoue se dit.
     const { error: retourError } = await admin.from("cabinet_admins")
@@ -425,7 +462,14 @@ Deno.serve(async (req: Request) => {
     return json({ error: `La suppression du cabinet a échoué (code ${codeDe(deleteError)}) : rien n'a été retiré.` }, 500)
   }
   if (!retire) {
-    return json({ error: "Ce cabinet n'existe plus : il a déjà été supprimé. Rechargez la liste des cabinets." }, 404)
+    // Deux demandes croisées (deux onglets) : celle-ci a retiré le chef, l'autre a supprimé le cabinet sans lui. Le compte du chef
+    // que CET appel a retiré de l'équipe se retire ici, et la réponse le dit ; le stockage ne se touche pas (l'autre appel a
+    // retiré les logos).
+    const duChef = chefRetire === null ? null : await retirerLeCompteDuChef(admin, chefRetire)
+    return json({
+      error: "Ce cabinet n'existe plus : il a déjà été supprimé. Rechargez la liste des cabinets.",
+      ...(chefRetire === null ? {} : { chefRetire: chefRetire.email }), ...(duChef === null ? {} : { avertissement: duChef }),
+    }, 404)
   }
 
   // La ligne est partie : le logo suit, en meilleur effort, et le bilan se dit sans jamais devenir une erreur HTTP.

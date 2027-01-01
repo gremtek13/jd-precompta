@@ -354,7 +354,7 @@ interface AppelantDeLAttestation {
 /** Une erreur de la base sans code (ni SQLSTATE ni code de PostgREST) : la requête a pu aboutir, sa réponse s'est perdue. */
 function reponseDeLaBasePerdue(erreur: unknown): boolean {
   const code = erreur !== null && typeof erreur === "object" ? (erreur as { code?: unknown }).code : undefined
-  return typeof code !== "string" || code === ""
+  return typeof code !== "string" || code.trim() === ""
 }
 
 /** L'accès de ce compte sur ce dossier, relu sous la clé du service après une réponse perdue : son identifiant, « absent », ou
