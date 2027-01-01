@@ -1,4 +1,5 @@
 import { chargesMarquees, sansAccents, type AmendeEnCharge, type EntreesDesChargesMarquees } from './amendesEnCharge'
+import { caseDuPoste } from './cases2035'
 import { formatDate, formatMoney } from './format'
 
 // UN IMPÔT PERSONNEL CLASSÉ EN CHARGE (référentiel des règles, NOT-084 ; docs/referentiel/comparaison-8-bnc-complement.txt, « À
@@ -35,8 +36,16 @@ const MARQUES_D_IMPOT_PERSONNEL =
 /** Les mots de l'impôt retenu sur la paie des salariés, reversé par l'employeur : écartés. */
 const MARQUES_ECARTEES = /\b(salaires?|salaries?|dsn|paie)\b/
 
-/** Les postes de la 2035 sous lesquels le reversement de l'impôt retenu sur les salaires se range : jamais nommés. */
-export const POSTES_DES_SALAIRES: readonly string[] = ['Salaires nets et avantages en nature', 'Charges sociales sur salaires']
+/** Les cases de la 2035 sous lesquelles le reversement de l'impôt retenu sur les salaires se range (lignes 9 et 10) : rien de ce
+ *  qu'une catégorie y range n'est nommé. Le poste se juge à sa CASE, jamais à son libellé : « Salaires », que le rattachement
+ *  range aussi en BB et que la base admet, s'écartait sinon (attentions-charges#1). */
+export const CASES_DES_SALAIRES: readonly string[] = ['BB', 'BC']
+
+/** Une catégorie rangée sous les salaires ou leurs charges sociales ? */
+function sousLesSalaires(poste: string | null | undefined): boolean {
+  const code = poste ? caseDuPoste(poste)?.code : undefined
+  return code !== undefined && CASES_DES_SALAIRES.includes(code)
+}
 
 /** Un texte porte-t-il la marque d'un impôt personnel, sans celle des salaires ? */
 export function porteLaMarqueDUnImpotPersonnel(texte: string | null | undefined): boolean {
@@ -47,7 +56,7 @@ export function porteLaMarqueDUnImpotPersonnel(texte: string | null | undefined)
 
 /** Les impôts personnels probables classés en charge, triés par date (sans date en fin), puis par identifiant. */
 export function impotsPersonnelsEnCharge(entrees: EntreesDesChargesMarquees): AmendeEnCharge[] {
-  const categories = entrees.categories.filter((c) => !POSTES_DES_SALAIRES.includes(c.poste_2035 ?? ''))
+  const categories = entrees.categories.filter((c) => !sousLesSalaires(c.poste_2035))
   return chargesMarquees({ ...entrees, categories }, porteLaMarqueDUnImpotPersonnel)
 }
 
