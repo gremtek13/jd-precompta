@@ -569,3 +569,32 @@ describe('sensDuMouvement', () => {
     expect(sensDuMouvement({ montant: 0 })).toBeNull()
   })
 })
+
+// Filet du 01/01/2027 — les bornes des motifs et le départage des règles (filet-regles#2 à #4).
+describe('Filet du 01/01/2027 — reglesAffectation : les bornes', () => {
+  it('deux règles d’accord sur la catégorie, motifs de même longueur : la première l’emporte, et son taux avec elle (#2)', () => {
+    // « cpam » et « soin » ont quatre lettres, la même catégorie, des taux différents (0 et 20) : aujourd'hui, l'ordre des
+    // règles tranche, et c'est celle à 0 % qui est proposée.
+    const r1 = regle({ id: 'r1', motif: 'cpam', sens: 'encaissement', categorie_id: 'cat-recettes', taux_tva: 0 })
+    const r2 = regle({ id: 'r2', motif: 'soin', sens: 'encaissement', categorie_id: 'cat-recettes', taux_tva: 20 })
+    const credit = ligne({ libelle: 'VIR CPAM SOIN', montant: 120 })
+    expect(regleApplicable(credit, [r1, r2])).toEqual({ etat: 'proposee', regle: r1 })
+    expect(regleApplicable(credit, [r2, r1])).toEqual({ etat: 'proposee', regle: r2 })
+  })
+
+  it('une référence de lettres et de chiffres est distinctive à six caractères, pas à cinq (#3)', () => {
+    expect(motDistinctif('ab1234')).toBe(true)
+    expect(motDistinctif('ab123')).toBe(false)
+    expect(refusMotif('AB1234')).toBeNull()
+    expect(refusMotif('AB123')).toMatch(/type d’opération/)
+  })
+
+  it('une référence seule de cinq chiffres exactement ne propose rien ; de six, si sa famille la partage (#4)', () => {
+    const a = ligne({ id: 'a', libelle: 'VIR 12345', montant: 50 })
+    const b = ligne({ id: 'b', libelle: 'VIR 12345', montant: 60 })
+    expect(motifPropose(a, [a, b])).toBeNull()
+    const a6 = ligne({ id: 'a', libelle: 'VIR 123456', montant: 50 })
+    const b6 = ligne({ id: 'b', libelle: 'VIR 123456', montant: 60 })
+    expect(motifPropose(a6, [a6, b6])).toBe('123456')
+  })
+})

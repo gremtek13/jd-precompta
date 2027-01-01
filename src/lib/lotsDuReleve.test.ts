@@ -259,3 +259,21 @@ describe('comptesDuReleve et texteDesNonRapproches : le réservé se compte à p
     }
   })
 })
+
+// Filet du 01/01/2027 — l'ordre des deux gardes de « Tout rapprocher » (filet-appariement#3) : un mouvement réservé aux ventes
+// facturées ET disputé par une concurrente se compte parmi les écartés par les ventes, jamais parmi les ambigus.
+describe('Filet du 01/01/2027 — planRapprochementAutomatique : le réservé disputé par une concurrente', () => {
+  const vide = { pieces: new Set<string>(), cotisations: new Set<string>() }
+
+  it('se dit réservé aux ventes facturées, pas à choisir', () => {
+    const p = planRapprochementAutomatique(
+      [RESERVE], [piece({ id: 'p1', date_piece: '2026-03-10' })], [], vide, HORS, AUCUNE_FACTURE_SOURCE,
+      [piece({ id: 'p1-bis', statut: 'a_valider', date_piece: '2026-03-10' })])
+    expect(p).toEqual({ retenus: [], ecartesPourAmbiguite: 0, ecartesParLesVentes: [RESERVE] })
+    // La concurrente compte bien : sans la réserve des ventes, le même mouvement est ambigu.
+    expect(planRapprochementAutomatique(
+      [RESERVE], [piece({ id: 'p1', date_piece: '2026-03-10' })], [], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE,
+      [piece({ id: 'p1-bis', statut: 'a_valider', date_piece: '2026-03-10' })]))
+      .toEqual({ retenus: [], ecartesPourAmbiguite: 1, ecartesParLesVentes: [] })
+  })
+})

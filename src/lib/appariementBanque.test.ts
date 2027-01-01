@@ -916,3 +916,25 @@ describe('piecesEnDeviseEnFace', () => {
     expect(auChangePres(ligne({ montant: -21.64 }), [enDevise({ taux_change: 1.165 })])).toEqual([])
   })
 })
+
+// Filet du 01/01/2027 — l'unicité d'une échéance dans « Tout rapprocher » (filet-appariement#1). Une échéance que deux
+// mouvements du même montant attendent n'est pas certaine : le lot n'en retient aucun, dans la fenêtre des concurrents (sept
+// jours) et non dans celle de l'association (cinq).
+describe('Filet du 01/01/2027 — planRapprochementAutomatique : une échéance que deux mouvements attendent', () => {
+  const vide = { pieces: new Set<string>(), cotisations: new Set<string>() }
+  const cot: CotisationRapprochable = { id: 'c1', echeance: '2025-06-05', montant_appele: 38.4, montant_verse: null, paiement_personnel_le: null }
+  const plan = (date: string) => planRapprochementAutomatique(
+    [ligne({ id: 'l1', date: '2025-06-05' }), ligne({ id: 'l2', date })], [], [cot], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE, [])
+
+  it('deux débits à trois jours l’un de l’autre, tous deux à cinq jours de l’échéance : aucun ne part, deux ambigus', () => {
+    expect(plan('2025-06-08')).toEqual({ retenus: [], ecartesPourAmbiguite: 2, ecartesParLesVentes: [] })
+  })
+
+  it('le second débit à six jours (hors de l’association, dans la fenêtre des concurrents) retient encore le premier', () => {
+    expect(plan('2025-06-11')).toEqual({ retenus: [], ecartesPourAmbiguite: 1, ecartesParLesVentes: [] })
+  })
+
+  it('le second débit à huit jours ne retient plus rien : le premier part sur l’échéance', () => {
+    expect(plan('2025-06-13')).toEqual({ retenus: [{ ligneId: 'l1', cotisationId: 'c1' }], ecartesPourAmbiguite: 0, ecartesParLesVentes: [] })
+  })
+})

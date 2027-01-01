@@ -381,3 +381,53 @@ describe('2035-REJET-Q1 (A) — la pièce au paiement rejeté sans reprise atten
     expect(piecesEnAttenteDeLeurReprise([piece({ montant_ttc: null })], paiements([DEBIT, rapproche(REJET)]), 'tresorerie')).toEqual([])
   })
 })
+
+// Filet du 01/01/2027 — les bornes du rejet et de l'état du paiement (filet-paiements-pieces#1 à #4). Chaque attendu se
+// recalcule à la main sur la prime de 1 200 € du 01/12/2025.
+describe('Filet du 01/01/2027 — rejetDuPaiement : les bornes', () => {
+  it('un rejet daté du même jour que le paiement qu’il défait est offert, proposé, et retient le lot (#1)', () => {
+    const memeJour = { ...REJET, date: '2025-12-20' }
+    const candidates = piecesDuRejet(memeJour, [piece()], paiements([DEBIT]), new Set())
+    expect(candidates).toMatchObject([{ piece: { id: 'prime' }, defait: { id: 'debit' }, signal: true }])
+    expect(rejetPropose(candidates)?.piece.id).toBe('prime')
+    expect(rejetPossible(memeJour, [piece()], paiements([DEBIT]))).toBe(true)
+    expect(signauxDuRejet(candidates[0], memeJour)[1]).toEqual({ ok: true, texte: 'Le même jour que ce paiement' })
+  })
+
+  it('au second rejet, le paiement défait est la reprise la plus récente, pas le premier prélèvement (#2)', () => {
+    // D1 le 01/10, son rejet R1 le 06/10, la reprise D2 le 20/12 ; R2 le 28/12 défait D2, à 8 jours (D1 serait à 88 jours).
+    const D1 = ligne({ id: 'd1', date: '2025-10-01' })
+    const R1 = rapproche(ligne({ id: 'r1', date: '2025-10-06', montant: 1200 }))
+    const D2 = ligne({ id: 'd2', date: '2025-12-20' })
+    const R2 = { ...REJET, id: 'r2', date: '2025-12-28' }
+    const candidates = piecesDuRejet(R2, [piece()], paiements([D1, R1, D2]), new Set())
+    expect(candidates).toMatchObject([{ defait: { id: 'd2' }, signal: true }])
+    expect(rejetPropose(candidates)?.piece.id).toBe('prime')
+    expect(rejetPossible(R2, [piece()], paiements([D1, R1, D2]))).toBe(true)
+    expect(signauxDuRejet(candidates[0], R2)[1]).toEqual({ ok: true, texte: '8 jours après ce paiement' })
+  })
+
+  it('un paiement à 57 jours, hors des huit semaines, ne retient pas le crédit hors du lot des règles (#3)', () => {
+    const loin = new Date(Date.UTC(2025, 11, 28 - JOURS_DU_REJET - 1)).toISOString().slice(0, 10)
+    expect(loin).toBe('2025-11-01')
+    const p = paiements([{ ...DEBIT, date: loin }])
+    // La pièce reste au choix de la fiche…
+    expect(piecesDuRejet(REJET, [piece()], p, new Set())).toHaveLength(1)
+    // … mais aucun signal : ni `rejetPossible`, ni le motif du rejet dans `justificatifPossible`.
+    expect(rejetPossible(REJET, [piece()], p)).toBe(false)
+    const justificatifs = {
+      pieces: [piece()], piecesRapprochees: new Set(['prime']), restesARegler: new Map<string, number>(), cotisations: [],
+      cotisationsRapprochees: new Set<string>(), ventes: AUCUN_CANDIDAT, facturesSources: SANS_FACTURE_SOURCE,
+    }
+    expect(justificatifPossible(REJET, { ...justificatifs, paiements: p })).toBeNull()
+  })
+
+  it('une reprise qui laisse un reste pile au seuil d’alignement (5 €) passe la pièce à « payée » (#4)', () => {
+    // Seuil de la prime : min(2 % de 1 200, 5) = 5 €. Reprise de 1 195 € : reste 5, réglée ; 1 194 € : reste 6, en partie.
+    const rejetee = paiements([DEBIT, rapproche(REJET)]).get('prime') ?? []
+    expect(effetDuPaiementAjoute(piece(), rejetee, { ...REPRISE, montant: -1195 }, 'tresorerie', false, CONTEXTE))
+      .toMatchObject({ avant: { etat: 'a_regler', reste: 1200 }, apres: { etat: 'payee' } })
+    expect(effetDuPaiementAjoute(piece(), rejetee, { ...REPRISE, montant: -1194 }, 'tresorerie', false, CONTEXTE))
+      .toMatchObject({ apres: { etat: 'payee_en_partie', reste: 6 } })
+  })
+})
