@@ -8,6 +8,7 @@ import {
   type CompositionDeLaSituation, type ContenuDeLaSituation, type SituationDuMoteur, type SituationPubliee,
 } from '../../lib/situationsPubliees'
 import { lireLesSituationsDuCabinet, type LectureDuCabinet } from '../../lib/situationsPublieesLecture'
+import { exerciceReclame } from '../../lib/premiereAnneeTenue'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import ConfirmationArticle from './ConfirmationArticle'
 
@@ -71,6 +72,12 @@ export default function SituationsPubliees({ dossierId, arreteeAu, assujettiTva,
   const entiere = lue !== null && lue.situations.complete && lue.anneesValidees.complete
   const enCours = entiere ? situationsEnCoursTriees(lue.situations.lignes) : []
   const remplace = entiere ? situationEnCoursA(lue.situations.lignes, arreteeAu) : null
+  // L'exercice précédent, d'avant la première année tenue (situations-publiees#3) : l'application ne l'a pas tenu, sa même période
+  // se calculerait à zéro et le client lirait une activité nulle. La case ne s'offre pas, décochée ; une première année non dite,
+  // tout comme hier.
+  const anneeAffichee = DATE.test(arreteeAu) ? Number(arreteeAu.slice(0, 4)) : null
+  const nMoins1NonTenu = lue !== null && anneeAffichee !== null && !exerciceReclame(anneeAffichee - 1, lue.premiereAnneeTenue)
+  const joindreNMoins1 = avecNMoins1 && !nMoins1NonTenu
 
   // La composition, sur la date affichée : elle dit son refus, ou le contenu tel qu'il partira.
   let composition: CompositionDeLaSituation | null = null
@@ -86,7 +93,7 @@ export default function SituationsPubliees({ dossierId, arreteeAu, assujettiTva,
         anneesValidees: lue.anneesValidees.lignes,
         situation: calculer(`${annee}-01-01`, arreteeAu),
         tva: { assujetti: false },
-        nMoins1: avecNMoins1 ? { situation: calculer(`${annee - 1}-01-01`, finN1), tva: { assujetti: false } } : null,
+        nMoins1: joindreNMoins1 ? { situation: calculer(`${annee - 1}-01-01`, finN1), tva: { assujetti: false } } : null,
       })
     }
   }
@@ -160,9 +167,15 @@ export default function SituationsPubliees({ dossierId, arreteeAu, assujettiTva,
             consequence="Le statut de la situation ne se lit pas, et rien ne se publie : rechargez la page."
           />
           <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
-            <input type="checkbox" checked={avecNMoins1} disabled={occupe} onChange={(e) => setAvecNMoins1(e.target.checked)} />
+            <input type="checkbox" checked={joindreNMoins1} disabled={occupe || nMoins1NonTenu} onChange={(e) => setAvecNMoins1(e.target.checked)} />
             Joindre la même période de l’exercice précédent
           </label>
+          {nMoins1NonTenu && anneeAffichee !== null && (
+            <p className="muted" style={{ marginTop: -4 }}>
+              L’exercice {anneeAffichee - 1} n’est pas tenu dans l’application (première année tenue : {lue.premiereAnneeTenue}) : il
+              n’y a rien à comparer.
+            </p>
+          )}
           {refus && <p className="error-text">{refus}</p>}
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
             <button
@@ -189,7 +202,14 @@ export default function SituationsPubliees({ dossierId, arreteeAu, assujettiTva,
                   {enCours.map((s) => (
                     <tr key={s.id}>
                       <td data-libelle="Arrêtée au">{formatDate(s.arretee_au)}</td>
-                      <td data-libelle="Statut">{s.statut ? STATUT_DIT[s.statut] : '—'}</td>
+                      <td data-libelle="Statut">
+                        {s.statut ? STATUT_DIT[s.statut] : '—'}
+                        {/* Le statut est figé à la publication (situations-publiees#4) : une situation « provisoire » dont
+                            l'exercice a été validé depuis le dit, pour être republiée ou retirée. */}
+                        {s.statut === 'provisoire' && lue.anneesValidees.lignes.includes(s.annee) && (
+                          <span className="muted"> — exercice validé depuis : republiez-la à cette date pour la dire « validée », ou retirez-la</span>
+                        )}
+                      </td>
                       <td data-libelle="Résultat">{montantOuIllisible(contenuLu(s.contenu))}</td>
                       <td className="td-actions">
                         <button

@@ -44,6 +44,16 @@ describe('« Mes comptes »', () => {
     expect(screen.queryByText(/aucune situation/)).toBeNull()
   })
 
+  // situations-publiees#4 : le statut est figé à la publication ; au présent, la phrase disait « pas encore validé » d'un
+  // exercice validé depuis.
+  it('dit au passé le statut provisoire d’une situation publiée', async () => {
+    faux.reponse = Promise.resolve(lue([situation('a', '2025-03-31', '2025-04-01T08:00:00Z')]))
+    render(<ClientComptes />)
+    await screen.findByText(/Situation arrêtée au 31\/03\/2025/)
+    expect(document.body.textContent).toContain('l’exercice n’était pas encore validé quand ton cabinet a publié la situation')
+    expect(document.body.textContent).not.toContain('l’exercice n’est pas encore validé')
+  })
+
   it('la plus récente situation, son statut, N face à N−1, en euros ; aucun geste, les mots du client', async () => {
     faux.reponse = Promise.resolve(lue([situation('a', '2025-03-31', '2025-04-01T08:00:00Z'), situation('b', '2025-06-30', '2025-07-01T08:00:00Z')]))
     render(<ClientComptes />)

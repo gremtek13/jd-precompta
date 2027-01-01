@@ -61,8 +61,8 @@ export default function ClientComptes() {
       <div className="topbar"><h1>Mes comptes</h1></div>
       <p className="muted" style={{ marginTop: 0 }}>
         Les chiffres de ton activité tels que ton cabinet les a arrêtés à une date et te les a publiés : ils ne bougent pas
-        d’un jour à l’autre. « Provisoire » : l’exercice n’est pas encore validé, les chiffres peuvent encore changer ;
-        « validée » : ton cabinet a validé l’exercice.
+        d’un jour à l’autre. « Provisoire » : l’exercice n’était pas encore validé quand ton cabinet a publié la situation, ses chiffres
+        pouvaient encore changer ; « validée » : ton cabinet avait validé l’exercice.
       </p>
 
       {lue === null ? (

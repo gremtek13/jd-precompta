@@ -1,5 +1,6 @@
 import { lireTout, type LectureComplete } from './lectureComplete'
 import { messageErreur } from './messageErreur'
+import { lireLaPremiereAnneeTenue, PREMIERE_ANNEE_TENUE_PREVUE } from './premiereAnneeTenue'
 import { supabase } from './supabase'
 import type { SituationPubliee } from './situationsPubliees'
 
@@ -23,11 +24,14 @@ export interface LectureDuCabinet {
   dossierId: string
   situations: LectureComplete<SituationPubliee>
   anneesValidees: LectureComplete<number>
+  /** La première année tenue du dossier (NEUF3-Q3 (A)), nulle si non dite ou non lue : la comparaison à l'exercice précédent ne
+   *  se joint pas d'un exercice que l'application n'a pas tenu (situations-publiees#3). */
+  premiereAnneeTenue: number | null
 }
 
 export async function lireLesSituationsDuCabinet(dossierId: string): Promise<LectureDuCabinet> {
   try {
-    const [situations, exercices] = await Promise.all([
+    const [situations, exercices, premiereAnneeTenue] = await Promise.all([
       lireTout<SituationPubliee>((debut, fin) =>
         supabase.from('situations_publiees').select(COLONNES, { count: 'exact' })
           .eq('dossier_id', dossierId).order('publiee_le').order('id').range(debut, fin)),
@@ -35,6 +39,10 @@ export async function lireLesSituationsDuCabinet(dossierId: string): Promise<Lec
         supabase.from('exercices_valides').select('annee, dossier_id', { count: 'exact' })
           .eq('dossier_id', dossierId).order('annee').order('dossier_id').range(debut, fin),
       ),
+      // Ne rejette jamais : une lecture ratée se lit « non dite », et la comparaison se joint comme hier (le sens d'avant).
+      PREMIERE_ANNEE_TENUE_PREVUE
+        ? lireLaPremiereAnneeTenue(supabase.from('dossiers').select('premiere_annee_tenue').eq('id', dossierId).maybeSingle())
+        : Promise.resolve(null),
     ])
     // Une lecture incomplète se rend telle quelle, son motif avec elle : l'écran n'offre alors aucun geste.
     const exercicesGardes = exercices.complete ? duDossier(exercices, dossierId) : exercices
@@ -42,6 +50,7 @@ export async function lireLesSituationsDuCabinet(dossierId: string): Promise<Lec
       dossierId,
       situations: situations.complete ? duDossier(situations, dossierId) : situations,
       anneesValidees: { ...exercicesGardes, lignes: exercicesGardes.lignes.map((e) => e.annee) },
+      premiereAnneeTenue,
     }
   } catch (erreur) {
     const motif = messageErreur(erreur, 'lecture refusée')
@@ -49,6 +58,7 @@ export async function lireLesSituationsDuCabinet(dossierId: string): Promise<Lec
       dossierId,
       situations: { lignes: [], complete: false, motif },
       anneesValidees: { lignes: [], complete: false, motif },
+      premiereAnneeTenue: null,
     }
   }
 }
