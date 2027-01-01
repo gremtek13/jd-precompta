@@ -1,16 +1,18 @@
 -- LES DEUX PURGES DE MINIMISATION (RGPD5-Q1 ET RGPD5-Q2 ; la migration `purges_de_minimisation`, en production depuis le
 -- 29/11/2026, 270, supabase/schema/20261129160000_…). Le récit : HISTORIQUE.md, « 29/11/2026 — VERS-Q1, SAUVQ1-Q1, RGPD5 ET PIECE-Q1 ».
--- SUR UNE RÉPLIQUE SEULEMENT : il insère un dossier, deux exercices validés, trois imports du facturé et leurs empreintes, trois
--- conversations de l'assistant, puis en RETIRE par les deux purges. À rejouer, par psql (`-f`, pas `-1` : le fichier ouvre et
+-- SUR UNE RÉPLIQUE SEULEMENT : il insère deux dossiers, trois exercices validés, un accès client, trois imports du facturé et leurs
+-- empreintes, trois conversations de l'assistant, puis en RETIRE par les deux purges. À rejouer, par psql (`-f`, pas `-1` : le fichier ouvre et
 -- ANNULE sa propre transaction), après toute migration qui touche les deux purges, `garder_factures_assurance_maladie`,
 -- `importer_factures_assurance_maladie`, `lots_teletransmission_importes` ou `agent_conversations`.
 --
--- Ce qui se prouve ici, par impersonation : seul le cabinet du dossier compte et purge (le client d'essai et l'anonyme en 42501) ;
--- une empreinte ne se purge que si toutes les années de son import sont validées depuis un an (2024 validé il y a deux ans : oui ;
--- un import qui déborde sur 2025, validé il y a six mois : non) ; l'import et ses totaux restent ; une seconde purge ne retire
--- rien ; sans la porte de la purge, la garde du facturé refuse le retrait direct d'une empreinte ; une conversation ne se retire
--- qu'entière, et seulement si son DERNIER message a plus de douze mois. Deux mutations mordent : la sélection des imports sans
--- son année, et celle des conversations jugée sur leur premier message. Après la purge (17 à 19, RGPD5Q1-Q1) : un lot créé dans
+-- Ce qui se prouve ici, par impersonation : seul le cabinet du dossier compte et purge (le client d'essai et l'anonyme en 42501,
+-- le client d'essai même avec un accès « Banque » au dossier, 20 à 22) ; une empreinte ne se purge que si toutes les années de
+-- son import sont validées depuis un an DANS SON DOSSIER (2024 validé il y a deux ans : oui ; un import qui déborde sur 2025,
+-- validé il y a six mois : non, même si un autre dossier du cabinet a validé 2025 il y a deux ans) ; l'import et ses totaux
+-- restent ; une seconde purge ne retire rien ; sans la porte de la purge, la garde du facturé refuse le retrait direct d'une
+-- empreinte ; une conversation ne se retire qu'entière, et seulement si son DERNIER message a plus de douze mois. Trois
+-- mutations mordent : la sélection des imports sans son année, ou qui lirait les exercices validés d'un autre dossier (23), et
+-- celle des conversations jugée sur leur premier message. Après la purge (17 à 19, RGPD5Q1-Q1) : un lot créé dans
 -- la période de l'import purgé se refuse (22023), sous les mots du corps de la fonction d'import en base — ceux de BOR3, qui
 -- parlent d'un import restauré, ou ceux de `message_de_l_import_apres_la_purge` (en production depuis le 30/11/2026, 272), qui disent la purge ; un lot de la
 -- période d'un import qui garde son registre, ou hors de toute période, s'importe.
@@ -49,6 +51,7 @@ do $essai$
 declare
   cabinet constant uuid := 'cab10000-0000-4000-8000-000000000001';
   d constant uuid := 'c0de1129-0000-4000-8000-0000000000d3';
+  d2 constant uuid := 'c0de1129-0000-4000-8000-0000000000d4';
   i1 constant uuid := 'c0de1129-0000-4000-8000-0000000000e1';
   i2 constant uuid := 'c0de1129-0000-4000-8000-0000000000e2';
   i3 constant uuid := 'c0de1129-0000-4000-8000-0000000000e3';
@@ -67,12 +70,18 @@ begin
     return;
   end if;
   insert into dossiers (id, nom, cabinet_id, mode_comptable, compte_notes_de_frais) values (d, 'ESSAI PM', cabinet, 'tresorerie', '455000');
-  -- Deux exercices validés, leurs filets écartés le temps de les insérer : 2024 il y a deux ans, 2025 il y a six mois.
+  -- Un second dossier du MÊME cabinet, dont 2025 est validé depuis deux ans : une empreinte de d ne se purge que d'après les
+  -- exercices validés de d (base-facture-assurance-maladie#2) ; sans lui, une sélection qui lirait ceux d'un autre dossier
+  -- rendrait ici la même chose (aucun dossier de la réplique n'a validé 2025 depuis un an).
+  insert into dossiers (id, nom, cabinet_id, mode_comptable, compte_notes_de_frais) values (d2, 'ESSAI PM AUTRE', cabinet, 'tresorerie', '455000');
+  -- Deux exercices validés, leurs filets écartés le temps de les insérer : 2024 il y a deux ans, 2025 il y a six mois ; et
+  -- 2025 de d2 il y a deux ans.
   alter table exercices_valides disable trigger user;
   insert into exercices_valides (dossier_id, annee, valide_le, valide_par, mode_comptable, nb_lignes, nb_ecritures, total_debit,
       total_credit, empreinte, forme_empreinte, declaration)
     values (d, 2024, now() - interval '2 years', super::uuid, 'tresorerie', 0, 0, 0, 0, repeat('0', 64), 2, '{}'::jsonb),
-           (d, 2025, now() - interval '6 months', super::uuid, 'tresorerie', 0, 0, 0, 0, repeat('0', 64), 2, '{}'::jsonb);
+           (d, 2025, now() - interval '6 months', super::uuid, 'tresorerie', 0, 0, 0, 0, repeat('0', 64), 2, '{}'::jsonb),
+           (d2, 2025, now() - interval '2 years', super::uuid, 'tresorerie', 0, 0, 0, 0, repeat('0', 64), 2, '{}'::jsonb);
   alter table exercices_valides enable trigger user;
   -- Trois imports du facturé, chacun par la porte de son import : mars 2024 (deux lots), décembre 2024 à janvier 2025 (un lot),
   -- février 2025 (un lot).
@@ -105,6 +114,17 @@ begin
     pg_temp.essayer(client, format('select public.purger_empreintes_des_lots(%L)::text', d)));
   perform pg_temp.noter(4, 'l''anonyme ne purge pas', '42501',
     pg_temp.essayer('anon', format('select public.purger_empreintes_des_lots(%L)::text', d)));
+  -- 20 à 22. Le client d'essai reçoit un accès « Banque » (et « Dossier », que « Banque » suppose) à d : la purge reste au
+  -- cabinet du dossier seul (base-facture-assurance-maladie#3) ; l'import et le retrait du facturé, eux, s'ouvrent aussi au
+  -- client « Banque ».
+  insert into memberships (user_id, dossier_id, role, email, droit_banque, droit_dossier)
+    values (client::uuid, d, 'client', 'essai-pm@example.test', true, true);
+  perform pg_temp.noter(20, 'le client « Banque » du dossier ne compte pas les empreintes purgeables', '42501:Accès refusé à ce dossier.',
+    pg_temp.essayer(client, format('select public.empreintes_des_lots_purgeables(%L)::text', d)));
+  perform pg_temp.noter(21, '… ni ne les purge', '42501:Accès refusé à ce dossier.',
+    pg_temp.essayer(client, format('select public.purger_empreintes_des_lots(%L)::text', d)));
+  perform pg_temp.noter(22, '… les quatre empreintes de d restent', '4',
+    (select count(*)::text from lots_teletransmission_importes where dossier_id = d));
   begin
     delete from lots_teletransmission_importes where import_id = i1;
     r := 'OK';
@@ -159,6 +179,24 @@ begin
     raise exception using errcode = 'P0042', message = r;
   exception when sqlstate 'P0042' then
     perform pg_temp.noter(16, 'mutation : jugée sur son premier message, la conversation reprise hier se purgerait (la mutation mord)', 'OK:1', sqlerrm);
+  end;
+  -- 23. Mutation : la sélection des imports qui lirait les exercices validés d'un autre dossier (le 2025 de d2) ; les deux
+  -- imports qui touchent 2025 se purgeraient.
+  begin
+    create or replace function public.imports_aux_empreintes_purgeables(p_dossier_id uuid) returns setof uuid
+    language sql stable set search_path = public as $m$
+      select i.id from public.imports_factures_assurance_maladie i
+       where i.dossier_id = p_dossier_id and exists (select 1 from public.lots_teletransmission_importes l where l.import_id = i.id)
+         and not exists (
+           select 1 from generate_series(extract(year from i.premier_lot_le)::integer, extract(year from i.dernier_lot_le)::integer) a(annee)
+            where not exists (select 1 from public.exercices_valides e
+                               where e.annee = a.annee and e.valide_le <= now() - interval '1 year'))
+       order by i.id
+    $m$;
+    r := pg_temp.essayer(super, format('select public.empreintes_des_lots_purgeables(%L)::text', d));
+    raise exception using errcode = 'P0042', message = r;
+  exception when sqlstate 'P0042' then
+    perform pg_temp.noter(23, 'mutation : la validation d''un autre dossier du cabinet lue, ses deux imports de 2025 se purgeraient (la mutation mord)', 'OK:2', sqlerrm);
   end;
 
   -- 17 à 19. L'import de mars 2024, purgé, garde sa période sans registre (RGPD5Q1-Q1).

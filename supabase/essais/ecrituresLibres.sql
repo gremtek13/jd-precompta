@@ -12,10 +12,13 @@
 --   EL-C. la recomposition : les lignes écrites au centime, à leurs dates et sous leurs libellés, l'extourne comprise ; un
 --         centime de moins, une extourne absente, un libellé recopié, un autre journal refusés ; le remplacement contre la
 --         version lue, le numéro gardé dans l'année, un autre pris dans une autre ;
---   EL-D. le retrait, et le gel : un exercice validé ne reçoit, ne change ni ne perd rien ;
+--   EL-D. le retrait, et le gel : un exercice validé ne reçoit, ne change ni ne perd rien, la réinsertion directe du
+--         super-administrateur comprise ;
 --   EL-E. les gardes : aucune écriture directe, ni de l'écriture ni de ses lignes, sauf la réinsertion du
---         super-administrateur, et à sa date ; une ligne d'une écriture libre ne cite aucune autre source ;
---   EL-F. le catalogue : la RLS, les deux policies, la porte devant la garde, les droits d'exécution, les droits de la table.
+--         super-administrateur, et à sa date ; aucune ligne retirée en direct, aucune changée, colonne par colonne ; une
+--         ligne d'une écriture libre ne cite aucune autre source ;
+--   EL-F. le catalogue : la RLS, les deux policies, la porte devant la garde, les droits d'exécution, les droits de la table,
+--         le déclencheur de la garde des lignes et ses colonnes.
 -- Puis des MUTATIONS de la migration, chacune dans une sous-transaction annulée, qui doivent faire virer un contrôle au rouge.
 -- Se lit : toute ligne « en faute » est une faute de la migration ; toute mutation qui « NE MORD PAS » est un contrôle qui ne
 -- prouve plus rien. Sans la migration, une ligne dit qu'il attend (EN ATTENTE).
@@ -335,6 +338,11 @@ begin
     values (dv, 2024, now(), chef, 'engagement', 0, 0, 0, 0, repeat('0', 64));
   issue := pg_temp.tente(membre, pg_temp.saisie(dv, null, '2024-09-30', 'Encore 2024', reclassement, false, null));
   perform pg_temp.verdict('EL-D4. un exercice validé ne reçoit plus d''écriture libre (23514)', issue, id_v is not null and issue = '23514 ' || m_fige);
+  -- La porte de la restauration (l'insertion directe du super-administrateur) n'a que la garde de la table pour juger sa date :
+  -- les fonctions refusent avant elle, sous les mêmes mots (base-ecritures-libres#3).
+  issue := pg_temp.tente(chef, format($q$insert into ecritures_libres (dossier_id, exercice, numero, date, libelle, motif, lignes, cree_par)
+    values (%L, 2024, 98, '2024-06-30', 'Restaurée', 'Restaurée', '[{},{}]', %L) returning 1$q$, dv, chef));
+  perform pg_temp.verdict('EL-D4b. ni par la réinsertion directe du super-administrateur (23514)', issue, issue = '23514 ' || m_fige);
   issue := pg_temp.tente(membre, pg_temp.saisie(dv, id_v, '2024-06-30', 'Écriture de 2024, changée', reclassement, false, 1));
   perform pg_temp.verdict('EL-D5. son écriture ne change plus (23514)', issue, issue = '23514 ' || m_fige);
   issue := pg_temp.tente(membre, pg_temp.saisie(dv, id_v, '2025-06-30', 'Écriture déplacée en 2025', reclassement, false, 1));
@@ -356,6 +364,25 @@ begin
   perform pg_temp.verdict('EL-E3. ni n''ajoute une ligne qui la cite (42501)', issue, issue = '42501 ' || m_garde_lignes);
   issue := pg_temp.tente(membre, format($q$update ecritures_brouillon set montant = montant + 1 where ecriture_libre_id = %L returning 1$q$, id_a));
   perform pg_temp.verdict('EL-E4. ni ne change une de ses lignes (42501)', issue, issue = '42501 ' || m_garde_lignes);
+  -- Ni ne retire une de ses lignes en direct (base-ecritures-libres#1) : l'écriture resterait dans ecritures_libres, donc dans
+  -- la 2035, et quitterait le brouillon, donc le FEC ; une seule ligne retirée la déséquilibrerait. La garde n'excepte pas le
+  -- super-administrateur sur ce chemin.
+  issue := pg_temp.tente(membre, format($q$delete from ecritures_brouillon where id = (select b.id from ecritures_brouillon b
+    where b.ecriture_libre_id = %L order by b.id limit 1) returning 1$q$, id_a));
+  perform pg_temp.verdict('EL-E4b. ni ne retire une de ses lignes en direct (42501)', issue, issue = '42501 ' || m_garde_lignes);
+  issue := pg_temp.tente(chef, format($q$delete from ecritures_brouillon where ecriture_libre_id = %L returning 1$q$, id_a));
+  perform pg_temp.verdict('EL-E4c. le super-administrateur ne retire pas ses lignes non plus (42501)', issue, issue = '42501 ' || m_garde_lignes);
+  -- Chaque colonne de l'`update of` du déclencheur, une à une (base-ecritures-libres#2) : recréé sans l'une d'elles, il
+  -- laisserait la ligne quitter son écriture (un autre compte, un sens inversé, une autre date, un autre libellé).
+  issue := pg_temp.tente(membre, format($q$update ecritures_brouillon set compte = '606000' where ecriture_libre_id = %L returning 1$q$, id_a));
+  perform pg_temp.verdict('EL-E4d. ni n''en change le compte (42501)', issue, issue = '42501 ' || m_garde_lignes);
+  issue := pg_temp.tente(membre, format($q$update ecritures_brouillon set sens = case sens when 'debit' then 'credit' else 'debit' end
+    where ecriture_libre_id = %L returning 1$q$, id_a));
+  perform pg_temp.verdict('EL-E4e. ni le sens (42501)', issue, issue = '42501 ' || m_garde_lignes);
+  issue := pg_temp.tente(membre, format($q$update ecritures_brouillon set date = date + 1 where ecriture_libre_id = %L returning 1$q$, id_a));
+  perform pg_temp.verdict('EL-E4f. ni la date (42501)', issue, issue = '42501 ' || m_garde_lignes);
+  issue := pg_temp.tente(membre, format($q$update ecritures_brouillon set libelle = 'Changé' where ecriture_libre_id = %L returning 1$q$, id_a));
+  perform pg_temp.verdict('EL-E4g. ni le libellé (42501)', issue, issue = '42501 ' || m_garde_lignes);
   issue := pg_temp.tente(chef, format($q$insert into ecritures_brouillon (dossier_id, ecriture_libre_id, date, compte, libelle, montant, sens, statut)
     values (%L, %L, '2024-11-15', '606400', 'Restaurée', 1, 'debit', 'proposee') returning 1$q$, dt, id_a));
   perform pg_temp.verdict('EL-E5. la réinsertion du super-administrateur, à une autre date que la sienne (23514)', issue, issue = '23514 ' || m_date_ligne);
@@ -408,6 +435,11 @@ begin
    where c.oid = 'public.ecritures_libres'::regclass and a.grantee in ('anon'::regrole, 'authenticated'::regrole);
   perform pg_temp.verdict('EL-F3. les droits de la table : SELECT, INSERT, UPDATE et DELETE seuls (droits_hors_rls)', texte,
     texte = 'DELETE,INSERT,SELECT,UPDATE');
+  select pg_get_triggerdef(t.oid) into texte from pg_trigger t
+   where t.tgrelid = 'public.ecritures_brouillon'::regclass and t.tgname = 'ecritures_brouillon_libre';
+  perform pg_temp.verdict('EL-F4. la garde des lignes, avant l''insertion, le retrait et la mise à jour de ses sept colonnes (base-ecritures-libres#2)', texte,
+    texte = 'CREATE TRIGGER ecritures_brouillon_libre BEFORE INSERT OR DELETE OR UPDATE OF ecriture_libre_id, dossier_id, date, compte, sens, montant, libelle'
+      || ' ON public.ecritures_brouillon FOR EACH ROW EXECUTE FUNCTION garder_ecriture_libre_du_brouillon()');
 
   -- ══ Les mutations ══
   -- M-EL1 : la banque permise.
@@ -468,6 +500,40 @@ begin
   exception when others then if sqlerrm <> 'ANNULATION_MUTATION' then issue := sqlstate || ' ' || sqlerrm; end if;
   end;
   insert into el_mutation (mutation, observe, mord) values ('M-EL6 — la date d''une ligne réinsérée non jugée (EL-E5)', issue, issue like 'OK %');
+  -- M-EL7 : la branche de l'OLD réduite à la mise à jour, le retrait d'une ligne non jugé.
+  begin
+    execute replace(pg_get_functiondef('public.garder_ecriture_libre_du_brouillon()'::regprocedure),
+      'if tg_op <> ''INSERT'' and old.ecriture_libre_id is not null', 'if tg_op = ''UPDATE'' and old.ecriture_libre_id is not null');
+    issue := pg_temp.tente(membre, format($q$delete from ecritures_brouillon where id = (select b.id from ecritures_brouillon b
+      where b.ecriture_libre_id = %L order by b.id limit 1) returning 1$q$, id_a));
+    raise exception 'ANNULATION_MUTATION';
+  exception when others then if sqlerrm <> 'ANNULATION_MUTATION' then issue := sqlstate || ' ' || sqlerrm; end if;
+  end;
+  insert into el_mutation (mutation, observe, mord) values ('M-EL7 — le retrait direct d''une ligne non jugé (EL-E4b)', issue, issue like 'OK %');
+  -- M-EL8 : le déclencheur recréé sans la date, le compte, le sens ni le libellé dans son `update of`.
+  begin
+    execute 'create or replace trigger ecritures_brouillon_libre before insert or delete or update of ecriture_libre_id, dossier_id, montant'
+      || ' on public.ecritures_brouillon for each row execute function public.garder_ecriture_libre_du_brouillon()';
+    issue := pg_temp.tente(membre, format($q$update ecritures_brouillon set compte = '606000' where ecriture_libre_id = %L returning 1$q$, id_a))
+      || ' / ' || pg_temp.tente(membre, format($q$update ecritures_brouillon set sens = case sens when 'debit' then 'credit' else 'debit' end
+        where ecriture_libre_id = %L returning 1$q$, id_a))
+      || ' / ' || pg_temp.tente(membre, format($q$update ecritures_brouillon set date = date + 1 where ecriture_libre_id = %L returning 1$q$, id_a))
+      || ' / ' || pg_temp.tente(membre, format($q$update ecritures_brouillon set libelle = 'Changé' where ecriture_libre_id = %L returning 1$q$, id_a));
+    raise exception 'ANNULATION_MUTATION';
+  exception when others then if sqlerrm <> 'ANNULATION_MUTATION' then issue := sqlstate || ' ' || sqlerrm; end if;
+  end;
+  insert into el_mutation (mutation, observe, mord) values ('M-EL8 — la garde des lignes sans date, compte, sens ni libellé (EL-E4d à EL-E4g)', issue,
+    issue like 'OK 1 / OK 1 / OK 1 / OK 1');
+  -- M-EL9 : la date d'une écriture insérée ou changée non jugée, la porte de la restauration ouverte sur un exercice validé.
+  begin
+    execute replace(pg_get_functiondef('public.garder_ecritures_libres()'::regprocedure),
+      'if tg_op <> ''DELETE'' then', 'if false then');
+    issue := pg_temp.tente(chef, format($q$insert into ecritures_libres (dossier_id, exercice, numero, date, libelle, motif, lignes, cree_par)
+      values (%L, 2024, 98, '2024-06-30', 'Restaurée', 'Restaurée', '[{},{}]', %L) returning 1$q$, dv, chef));
+    raise exception 'ANNULATION_MUTATION';
+  exception when others then if sqlerrm <> 'ANNULATION_MUTATION' then issue := sqlstate || ' ' || sqlerrm; end if;
+  end;
+  insert into el_mutation (mutation, observe, mord) values ('M-EL9 — la date d''une réinsertion directe non jugée (EL-D4b)', issue, issue like 'OK %');
 end
 $essai$;
 

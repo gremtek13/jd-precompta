@@ -4,7 +4,8 @@
 -- NOE5 : L'ASSOCIATION DES PAIEMENTS DE L'ASSURANCE MALADIE AUX CRÉDITS DU RELEVÉ (PRÉPARÉE, PAS APPLIQUÉE) », puis « NOE3,
 -- NOE5 ET BOR3 EN PRODUCTION ». À rejouer après
 -- toute migration qui touche `admin_du_dossier`, `client_du_dossier`, `exercices_valides`, `lignes_bancaires`, les
--- encaissements des factures, les tables des paiements de l'assurance maladie ou leurs fonctions.
+-- encaissements des factures, la validation d'une facture (`enregistrer_facture`) et la bascule d'un dossier (42, 43), les
+-- tables des paiements de l'assurance maladie ou leurs fonctions.
 --
 -- La suppression, sur une réplique seulement, par associationPaiementsAssuranceMaladieSuppression.sql : ce qu'elle rencontre
 -- (un dossier, un mouvement, une association en direct).
@@ -12,8 +13,10 @@
 -- Ce qui se prouve ici : le cabinet (le chef, un membre qui n'est pas super-administrateur) associe et défait ; un paiement
 -- seul, les deux parts d'une journée ; le client « Banque » lit les associations de son dossier et n'associe ni ne défait ; la
 -- case décochée, il ne lit plus ; un compte sans accès et l'anonyme ne lisent ni n'exécutent rien ; chaque refus sous ses
--- mots, dans l'ordre de la migration ; un import associé ne se retire pas, défait il se retire ; personne n'écrit ni ne
--- réécrit en direct, sauf la restauration ; le catalogue.
+-- mots, dans l'ordre de la migration — la règle G2 par ses deux branches : le mouvement classé par ses encaissements (19) et
+-- le crédit resté libre que l'encaissement d'une facture source réserve (42, 43 : DB bascule le temps de l'étape, une facture
+-- s'y valide et s'encaisse par sa fonction) ; un import associé ne se retire pas, défait il se retire ; personne n'écrit ni
+-- ne réécrit en direct, sauf la restauration ; le catalogue.
 --
 -- Deux dossiers jetables du cabinet du dossier `test` (préfixe `e5500000-0000-4000-8000`) : DB, où l'accès du client d'essai
 -- porte « Banque », et DX, où il n'a aucun accès. Chaque étape se joue dans sa sous-transaction et s'y ANNULE
@@ -34,12 +37,16 @@ declare
     '{L1}', 'e5500000-0000-4000-8000-000000000101', '{L2}', 'e5500000-0000-4000-8000-000000000102',
     '{L3}', 'e5500000-0000-4000-8000-000000000103', '{L4}', 'e5500000-0000-4000-8000-000000000104',
     '{L5}', 'e5500000-0000-4000-8000-000000000105', '{LX}', 'e5500000-0000-4000-8000-000000000109',
+    '{L6}', 'e5500000-0000-4000-8000-000000000106',
     '{P1}', 'e5500000-0000-4000-8000-000000000201', '{PO}', 'e5500000-0000-4000-8000-000000000202',
     '{PC}', 'e5500000-0000-4000-8000-000000000203', '{P6}', 'e5500000-0000-4000-8000-000000000206',
     '{PX}', 'e5500000-0000-4000-8000-000000000209',
     '{CHEF}', 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162', '{CLIENT}', '797fe440-df8d-4b8e-828b-d148927bfd60');
   associer constant text := $q$associer_paiements_assurance_maladie('{DB}', array['{P1}']::uuid[], array['{L1}']::uuid[])$q$;
   valider constant text := $q$insert into exercices_valides (dossier_id, annee, valide_le, valide_par, mode_comptable, nb_lignes, nb_ecritures, total_debit, total_credit, empreinte) values ('{DB}', 2026, now(), '{CHEF}', 'engagement', 0, 0, 0, 0, repeat('0', 64))$q$;
+  -- `{RESERVER}` (42 et 43, sous la session du chef) : DB bascule, une facture de 60,00 € s'y valide, source de sa vente, et
+  -- son encaissement se justifie par le crédit L6, qui reste libre — réservé à ses encaissements (la règle G2), pas classé.
+  reserver constant text := $q$update dossiers set ventes_par_les_factures = true where id = '{DB}'; select 1 from enregistrer_facture('{DB}', null, '{"tiers_nom":"ESSAI","montant_ht":60,"montant_tva":0,"montant_ttc":60,"date_emission":"2026-03-01","nature_operation":"services"}', '[{"designation":"ESSAI","quantite":1,"prix_unitaire_ht":60,"taux_tva":0}]', true); select 1 from enregistrer_encaissement('{DB}', (select f.id from factures_emises f where f.dossier_id = '{DB}'), '2026-03-05', 60, 'virement', '{L6}', '[{"taux":0,"montant":60}]')$q$;
   forme constant text := 'L''association est mal formée : autant de paiements que de mouvements, chaque paiement une fois, de 1 à 1 000.';
   e record; r record; v_code text; v_msg text; v_req text; v_pose text; v_obs text;
   verdicts jsonb := '[]'::jsonb;
@@ -71,6 +78,7 @@ begin
       ((jeu ->> '{L2}')::uuid, (jeu ->> '{DB}')::uuid, '2026-03-06', 'VIREMENT CPAM ESSAI', 100.00, 'non_rapprochee', false),
       ((jeu ->> '{L3}')::uuid, (jeu ->> '{DB}')::uuid, '2026-03-06', 'VIREMENT CPAM ESSAI', 50.00, 'ignoree', false),
       ((jeu ->> '{L4}')::uuid, (jeu ->> '{DB}')::uuid, '2026-03-07', 'VIREMENT CPAM ESSAI', 50.00, 'rapprochee', true),
+      ((jeu ->> '{L6}')::uuid, (jeu ->> '{DB}')::uuid, '2026-03-05', 'VIREMENT ESSAI', 60.00, 'non_rapprochee', false),
       ((jeu ->> '{LX}')::uuid, (jeu ->> '{DX}')::uuid, '2026-03-05', 'VIREMENT CPAM ESSAI', 123.45, 'non_rapprochee', false);
     -- Un mouvement classé par ses encaissements ne naît que sous la session du super-administrateur (garder_mouvement_reserve).
     execute 'set local role authenticated';
@@ -138,6 +146,14 @@ begin
         $q$select 1 from associer_paiements_assurance_maladie('{DB}', array['{P6}']::uuid[], array['{L4}']::uuid[])$q$, '23514', 'Un mouvement écarté ou classé en virement personnel ne justifie pas un paiement de l''assurance maladie.'),
       (19, '19. un mouvement classé par ses encaissements (23514, la règle G2)', null, null, 'chef',
         $q$select 1 from associer_paiements_assurance_maladie('{DB}', array['{P6}']::uuid[], array['{L5}']::uuid[])$q$, '23514', 'Un mouvement classé ou réservé par des encaissements de factures ne s''associe pas à un paiement de l''assurance maladie.'),
+      -- 42 et 43 (base-assurance-maladie#4) : l'autre branche de la règle G2, le mouvement RÉSERVÉ — un crédit resté libre
+      -- qui justifie l'encaissement d'une facture source ; 19 ne passe que par le mouvement déjà classé. 42 relit le jeu (le
+      -- rôle des Edge Functions exécute la fonction d'appui, que les connectés n'exécutent pas).
+      (42, '42. le jeu de 43 : le crédit L6 justifie l''encaissement d''une facture source, et reste non classé', '{RESERVER}', null, 'service',
+        $q$select string_agg(public.encaissement_justifie_son_mouvement(e.id)::text || ' ' || f.source_de_la_vente || ' ' || l.encaissements_de_factures || ' ' || l.statut, ',') from encaissements_factures e join factures_emises f on f.id = e.facture_id join lignes_bancaires l on l.id = e.ligne_bancaire_id where e.dossier_id = '{DB}'$q$,
+        'OK', 'true true false non_rapprochee'),
+      (43, '43. un crédit libre réservé par l''encaissement d''une facture source (23514, la règle G2)', '{RESERVER}', null, 'chef',
+        $q$select 1 from associer_paiements_assurance_maladie('{DB}', array['{P6}']::uuid[], array['{L6}']::uuid[])$q$, '23514', 'Un mouvement classé ou réservé par des encaissements de factures ne s''associe pas à un paiement de l''assurance maladie.'),
       (20, '20. un paiement déjà associé (22023)', 'select 1 from {ASSOCIER}', null, 'chef', $q$select 1 from {ASSOCIER}$q$, '22023',
         'Un paiement de l''association est déjà associé à un mouvement : défaire d''abord cette association.'),
       (21, '21. un mouvement déjà associé (22023)', 'select 1 from {ASSOCIER}', null, 'chef',
@@ -197,7 +213,7 @@ begin
           insert into cabinet_admins (user_id, cabinet_id, role) values (client::uuid, cabinet, 'comptable_en_chef');
         end if;
         if e.pose is not null then
-          v_pose := replace(e.pose, '{ASSOCIER}', associer);
+          v_pose := replace(replace(e.pose, '{ASSOCIER}', associer), '{RESERVER}', reserver);
           for r in select * from jsonb_each_text(jeu) loop v_pose := replace(v_pose, r.key, r.value); end loop;
           execute 'set local role authenticated';
           perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role', 'authenticated')::text, true);
@@ -286,12 +302,14 @@ begin
     end if;
   end;
 
-  verdicts := verdicts || jsonb_build_object('rang', 99, 'etape', '99. rien n''est resté : ni les dossiers jetables, ni leur accès, ni leurs mouvements, paiements et associations, ni le compte d''essai dans le cabinet',
+  verdicts := verdicts || jsonb_build_object('rang', 99, 'etape', '99. rien n''est resté : ni les dossiers jetables, ni leur accès, ni leurs mouvements, paiements et associations, ni facture ni encaissement, ni le compte d''essai dans le cabinet',
     'ok', not exists (select 1 from dossiers where id in ((jeu ->> '{DB}')::uuid, (jeu ->> '{DX}')::uuid))
       and not exists (select 1 from memberships where id = (jeu ->> '{AB}')::uuid)
       and not exists (select 1 from lignes_bancaires where dossier_id in ((jeu ->> '{DB}')::uuid, (jeu ->> '{DX}')::uuid))
       and not exists (select 1 from paiements_assurance_maladie where dossier_id in ((jeu ->> '{DB}')::uuid, (jeu ->> '{DX}')::uuid))
       and not exists (select 1 from paiements_assurance_maladie_mouvements where dossier_id in ((jeu ->> '{DB}')::uuid, (jeu ->> '{DX}')::uuid))
+      and not exists (select 1 from factures_emises where dossier_id in ((jeu ->> '{DB}')::uuid, (jeu ->> '{DX}')::uuid))
+      and not exists (select 1 from encaissements_factures where dossier_id in ((jeu ->> '{DB}')::uuid, (jeu ->> '{DX}')::uuid))
       and not exists (select 1 from cabinet_admins where user_id::text = client),
     'observe', 'relu');
   perform set_config('essai.association_assurance_maladie', verdicts::text, true);

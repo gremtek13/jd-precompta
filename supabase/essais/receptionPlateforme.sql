@@ -18,8 +18,9 @@
 --     hôte de la bonne forme, et la version lisible n'est jamais l'original ; une provenance inconnue est refusée ;
 --   - CE QU'UN CLIENT PEUT DÉPOSER : une pièce « à valider » comme le fait son dépôt (le contrôle POSITIF), et rien
 --     d'autre — ni une pièce validée, ni une pièce rangée dans une catégorie, ni une pièce qui se dirait reçue de la
---     plateforme ou de Super PDP, ni une version lisible, ni une pièce au nom d'un autre. Le chef, lui, écrit toujours
---     une pièce validée et rangée (sa branche n'a pas changé) ;
+--     plateforme ou de Super PDP, ni un numéro de Super PDP, ni une version lisible, ni une pièce au nom d'un autre ; chaque
+--     refus sur un fichier neuf du client, à son nom, la ligne portant son auteur, pour que sa seule colonne le décide (28b,
+--     le même dépôt sans elle, s'écrit). Le chef, lui, écrit toujours une pièce validée et rangée (sa branche n'a pas changé) ;
 --   - CE QUE LE CATALOGUE DIT, faute de pouvoir le jouer : la connexion n'a AUCUNE policy, donc rien ne la retire
 --     depuis le navigateur, et la suppression d'un dossier l'emporte (`on delete cascade`). Les jouer demande une
 --     instruction de suppression, que l'outil d'exécution soumet à une confirmation de l'utilisateur : ils sont joués
@@ -41,6 +42,9 @@
 -- privée de la seule condition sur la catégorie (30) ou sur l'auteur (34), l'unicité du flux retirée (19), le lien
 -- entre la provenance et le flux retiré (22, 23), la forme de l'adresse retirée (7 à 13), et le changement de rôle de
 -- l'anonyme retiré (1). Une policy `for all` sur la connexion fait aussi échouer le retrait local par le chef.
+-- 01/01/2027 (base-depot-et-fichiers#2) : chaque condition du dépôt du client retirée seule de la policy fait virer son cas —
+-- le statut 29, la catégorie 30, la provenance 31 et 35, le numéro de Super PDP 32b, la version lisible 33, l'auteur 28 et
+-- 34 — et les cinq premières ensemble, 29 à 35 ; l'essai d'avant, qui déposait sans auteur ni fichier, n'en voyait aucune.
 do $$
 declare
   inconnu uuid := gen_random_uuid();
@@ -48,7 +52,7 @@ declare
   chef uuid := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
   dossier_test uuid := '001c7ed7-c23b-4590-901e-693489f8af24';
 
-  dossier_client uuid; cabinet uuid; categorie uuid;
+  dossier_client uuid; cabinet uuid; categorie uuid; chemin text;
   accepte boolean; code_recu text; message text; obs text; ok boolean;
   vus int; n_maj int; n int;
   connexions_avant int; pieces_avant int; categories_avant int;
@@ -303,54 +307,58 @@ begin
     'ok', accepte and code_recu = 'P0001' and n = 1
           and vus = case when to_regprocedure('public.fichier_de_ses_depots(text)') is not null then -1 else 1 end);
 
-  -- ══ 29 à 35. … et rien d'autre ═════════════════════════════════════════════════════════════════════════════════
+  -- ══ 28b à 35. … et rien d'autre ════════════════════════════════════════════════════════════════════════════════
+  -- Chaque cas dépose d'abord SON fichier neuf, à son nom, et sa ligne porte son auteur et la provenance d'un dépôt : sous
+  -- B6c, une pièce sans auteur ni fichier neuf se refuse d'abord (le même 42501), et la condition visée ne se jouait plus
+  -- (base-depot-et-fichiers#2). Une seule colonne interdite par cas, qui seule le refuse ; 28b, le même dépôt sans elle,
+  -- s'écrit. 32 se dit reçue de Super PDP (deux colonnes) ; 32b porte le numéro de Super PDP sous la provenance d'un dépôt.
   for obs in select unnest(array[
+      '28b. le même dépôt, sans colonne interdite',
       '29. une pièce déjà validée',
       '30. une pièce rangée dans une catégorie',
       '31. une pièce qui se dit reçue de la plateforme',
       '32. une pièce qui se dit reçue de Super PDP',
+      '32b. une pièce déposée qui porte un numéro de Super PDP',
       '33. une pièce avec une version lisible',
       '34. une pièce déposée au nom d''un autre',
       '35. une pièce sans la provenance d''un dépôt'])
   loop
-    accepte := false; code_recu := null; message := null;
+    accepte := false; code_recu := null; message := null; n := null;
+    chemin := dossier_client || '/essai-p' || (regexp_match(obs, '^(\d+b?)'))[1] || '.pdf';
     begin
       if obs like '30.%' then
         insert into categories (dossier_id, code, libelle) values (dossier_client, 'essai_plateforme', 'Essai')
           returning id into categorie;
       end if;
+      insert into storage.objects (bucket_id, name, owner, owner_id) values ('pieces', chemin, client, client::text);
       set local role authenticated;
       perform set_config('request.jwt.claims', json_build_object('sub', client, 'role','authenticated')::text, true);
-      if obs like '29.%' then
-        insert into pieces (dossier_id, storage_path, nom_fichier, statut)
-          values (dossier_client, dossier_client || '/essai.pdf', 'essai.pdf', 'validee');
-      elsif obs like '30.%' then
-        insert into pieces (dossier_id, storage_path, nom_fichier, categorie_id)
-          values (dossier_client, dossier_client || '/essai.pdf', 'essai.pdf', categorie);
-      elsif obs like '31.%' then
-        insert into pieces (dossier_id, storage_path, nom_fichier, source, flux_hote, flux_id)
-          values (dossier_client, dossier_client || '/essai.xml', 'essai.xml', 'plateforme', 'api.superpdp.tech', 'essai-flux-6');
-      elsif obs like '32.%' then
-        insert into pieces (dossier_id, storage_path, nom_fichier, source, superpdp_invoice_id)
-          values (dossier_client, dossier_client || '/essai.txt', 'essai.txt', 'superpdp', 987654321);
-      elsif obs like '33.%' then
-        insert into pieces (dossier_id, storage_path, nom_fichier, lisible_path)
-          values (dossier_client, dossier_client || '/essai.xml', 'essai.xml', dossier_client || '/essai-lisible.pdf');
-      elsif obs like '34.%' then
-        insert into pieces (dossier_id, uploaded_by, storage_path, nom_fichier)
-          values (dossier_client, chef, dossier_client || '/essai.pdf', 'essai.pdf');
-      else
-        insert into pieces (dossier_id, storage_path, nom_fichier, source)
-          values (dossier_client, dossier_client || '/essai.pdf', 'essai.pdf', 'email');
-      end if;
+      insert into pieces (dossier_id, uploaded_by, storage_path, nom_fichier, source, statut, categorie_id, flux_hote, flux_id,
+                          superpdp_invoice_id, lisible_path)
+        values (dossier_client, case when obs like '34.%' then chef else client end, chemin, 'essai.pdf',
+                case when obs like '31.%' then 'plateforme' when obs like '32.%' then 'superpdp' when obs like '35.%' then 'email'
+                     else 'upload' end,
+                case when obs like '29.%' then 'validee' else 'a_valider' end,
+                case when obs like '30.%' then categorie end,
+                case when obs like '31.%' then 'api.superpdp.tech' end,
+                case when obs like '31.%' then 'essai-flux-6' end,
+                case when obs like '32%' then 987654321 end,
+                case when obs like '33.%' then dossier_client || '/essai-lisible.pdf' end);
+      get diagnostics n = row_count;
       accepte := true;
       raise exception 'ANNULATION_ESSAI';
     exception when others then code_recu := sqlstate; message := sqlerrm;
     end;
     reset role;
-    verdicts := verdicts || jsonb_build_object('controle', obs || ' : le client se fait refuser',
-      'observe', coalesce(code_recu, '?') || ' ' || coalesce(message, ''),
-      'ok', not accepte and code_recu = '42501' and message like 'new row violates row-level security policy%');
+    if obs like '28b.%' then
+      verdicts := verdicts || jsonb_build_object('controle', obs || ' : le client l''écrit — le refus de 29 à 35 vient de leur seule colonne',
+        'observe', 'écrites : ' || coalesce(n::text, '?') || ' — ' || coalesce(code_recu, '?') || ' ' || coalesce(message, ''),
+        'ok', accepte and code_recu = 'P0001' and n = 1);
+    else
+      verdicts := verdicts || jsonb_build_object('controle', obs || ' : le client se fait refuser',
+        'observe', coalesce(code_recu, '?') || ' ' || coalesce(message, ''),
+        'ok', not accepte and code_recu = '42501' and message like 'new row violates row-level security policy%');
+    end if;
   end loop;
 
   -- ══ 36. La branche du cabinet n'a pas changé : le chef écrit une pièce validée et rangée ══════════════════════

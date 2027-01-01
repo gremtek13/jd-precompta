@@ -1,7 +1,8 @@
 -- LA 2035 : LES SAISIES DU CABINET (étapes 2035S3 à S5 ; la migration `saisies_2035`, en production depuis le 07/11/2026,
 -- supabase/schema/20261107172059_saisies_2035.sql). Le récit : HISTORIQUE.md, « 07/11/2026 — LA 2035 : LES SAISIES DU CABINET (2035S3 À S5) (PRÉPARÉE,
 -- PAS APPLIQUÉE) ». À rejouer par `execute_sql` après toute migration qui touche `saisies_2035`, ses contraintes,
--- `garder_saisie_2035_validee`, `enregistrer_saisies_2035`, `admin_du_dossier` ou la frontière de la validation.
+-- `garder_saisie_2035_validee`, `enregistrer_saisies_2035`, `admin_du_dossier` ou la frontière de la validation, et ses deux
+-- gardes sœurs de même forme, `garder_saisie_2035e_validee` et `garder_declaration_valide` (étape 8).
 --
 -- Ce qui se prouve ici, et ne se relit pas :
 --   - le catalogue : les colonnes, les contraintes au texte près, la RLS et sa seule policy (le cabinet du dossier, à
@@ -13,7 +14,9 @@
 --     une case sans la retirer ;
 --   - les droits : le client d'essai, qui n'a pas ce dossier, n'écrit ni ne lit rien ; l'anonyme n'exécute pas la fonction ;
 --   - le gel : l'exercice 2025 validé ne change plus (la fonction, une mise à jour, une insertion en 2024, que la
---     validation de 2025 fige), une mise à jour qui ne change rien passe, 2026 s'écrit encore.
+--     validation de 2025 fige), une mise à jour qui ne change rien passe, 2026 s'écrit encore ; une ligne de 2026 ne passe
+--     pas dans l'exercice validé par une mise à jour (le NEW se juge, l'OLD étant ouvert), ni une saisie de la 2035, ni
+--     celle de l'annexe 2035-E, ni une déclaration de TVA.
 -- Un retrait direct d'une saisie d'un exercice validé suit la même branche du gel ; il ne se joue pas ici (aucune
 -- suppression dans un essai de la production) : l'écran n'en fait aucun, une case se vide par zéro.
 -- Tout se joue dans un dossier jetable, et tout s'annule à la fin. Sans la migration, une ligne le dit, et rien ne s'écrit.
@@ -127,7 +130,28 @@ begin
       (32, 'chef', '7f. 2026 s''écrit encore : DB, le reste du renvoi (25)', $q$select enregistrer_saisies_2035('5e203500-0000-4000-8107-000000000001', 2026,
   '{"DB": {"centimes": 0, "note_annexe": null}}', '{"DB": {"centimes": 45000, "note_annexe": null}}')$q$, 'OK', '1'),
       (33, 'chef', '7g. … et 2025 est restée telle qu''elle a été validée', $q$select string_agg(annee || code || ':' || centimes, ',' order by annee, code collate "C")
-  from saisies_2035 where dossier_id = '5e203500-0000-4000-8107-000000000001'$q$, 'OK', '2025CC:120000,2025CL:50000,2025CS:0,2026DB:45000')
+  from saisies_2035 where dossier_id = '5e203500-0000-4000-8107-000000000001'$q$, 'OK', '2025CC:120000,2025CL:50000,2025CS:0,2026DB:45000'),
+      -- Le gel juge aussi le NEW d'une mise à jour dont l'OLD est ouvert : sans ce contrôle (un `return` avant lui, ou le
+      -- bloc final gardé sous l'INSERT), une ligne de 2026 passerait dans l'exercice validé et la 2035 figée gagnerait une
+      -- case. Les deux gardes sœurs, de même forme, se jouent ici sur le même dossier (base-tva-et-saisies#1).
+      (34, 'chef', '8. une saisie de 2026 ne passe pas dans l''exercice validé : le gel juge le NEW d''une mise à jour', $q$with u as (update saisies_2035 set annee = 2025
+  where dossier_id = '5e203500-0000-4000-8107-000000000001' and annee = 2026 and code = 'DB' returning 1) select count(*) from u$q$,
+        '23514', 'L''exercice 2025 est validé : ses saisies de la 2035 ne changent plus.'),
+      (35, 'chef', '8b. … de même l''annexe 2035-E (garder_saisie_2035e_validee) : sa ligne de 2026 s''écrit', $q$with i as (insert into saisies_2035e (dossier_id, annee, loyers_deductibles)
+  values ('5e203500-0000-4000-8107-000000000001', 2026, 100) returning 1) select count(*) from i$q$, 'OK', '1'),
+      (36, 'chef', '8c. … et ne passe pas dans l''exercice validé', $q$with u as (update saisies_2035e set annee = 2025
+  where dossier_id = '5e203500-0000-4000-8107-000000000001' and annee = 2026 returning 1) select count(*) from u$q$,
+        '23514', 'L''exercice 2025 est validé : ses saisies de l''annexe 2035-E ne changent plus.'),
+      (37, 'chef', '8d. … de même une déclaration de TVA (garder_declaration_valide) : un trimestre de 2026 s''enregistre', $q$with i as (insert into declarations_tva (dossier_id, periode_debut, periode_fin, tva_declaree)
+  values ('5e203500-0000-4000-8107-000000000001', '2026-01-01', '2026-03-31', 0) returning 1) select count(*) from i$q$, 'OK', '1'),
+      (38, 'chef', '8e. … et ne passe pas dans l''exercice validé', $q$with u as (update declarations_tva set periode_debut = '2025-10-01', periode_fin = '2025-12-31'
+  where dossier_id = '5e203500-0000-4000-8107-000000000001' and periode_debut = '2026-01-01' returning 1) select count(*) from u$q$,
+        '23514', 'L''exercice 2025 est validé : une déclaration de TVA ne s''y enregistre plus.'),
+      (39, 'chef', '8f. … rien n''a bougé : les trois lignes restent en 2026', $q$select (select string_agg(annee || code, ',' order by annee, code collate "C")
+    from saisies_2035 where dossier_id = '5e203500-0000-4000-8107-000000000001' and code = 'DB')
+  || '|' || (select string_agg(annee::text, ',') from saisies_2035e where dossier_id = '5e203500-0000-4000-8107-000000000001')
+  || '|' || (select string_agg(periode_debut || '..' || periode_fin, ',') from declarations_tva where dossier_id = '5e203500-0000-4000-8107-000000000001')$q$,
+        'OK', '2026DB|2026|2026-01-01..2026-03-31')
     ) as t(rang, profil, etape, requete, code, attendu) order by rang loop
       v_obs := null;
       v_code := 'OK';
