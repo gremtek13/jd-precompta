@@ -25,7 +25,8 @@ Phrase de fond : « Le client voit sa banque, ses ventes et ce que vous lui dema
 3. **Ma banque › Mon année** : en janvier, l'écran garde 2027 et dit « Rien encore en 2027 » : toucher « Voir 2026 » (CLI6-Q1 (B)) —
    « Toute l'année 2026 est couverte par des relevés contrôlés » : entrées 64 262,41 €, sorties 56 721,12 €, différence 7 541,29 €
    (avant : onze mois, décembre « non couvert »). Le cumul ne se compare pas à 2025, et l'écran le dit : juin 2025 est venu par un
-   OFX, qui ne porte qu'un solde ; c'est la règle, pas un défaut.
+   OFX importé sans contrôle, avant que l'enchaînement ne contrôle un OFX (20/12/2026, sans effet sur un import d'avant) ; c'est
+   la règle, pas un défaut.
 4. **Comparer les années** : décocher 2027, cocher 2025 — deux courbes, 2026 sur douze mois, 2025 coupée en juin (« courbe coupée :
    mois non couvert »).
 5. **Paiements de l'assurance maladie** (bas de « Ma banque ») : trois imports, dont celui de décembre fait en séance (3 paiements,

@@ -17,7 +17,8 @@ import { etatDeLaSortieEcrite } from './etatDeLaSortieEcrite'
 import { ROLES_DE_LA_SORTIE } from './rolesDeLaSortie'
 import { doublonsProbables } from './doublonsProbables'
 import { signauxDeLaProposition } from './banqueCabinet'
-import { decoderReleve } from './releveOfxQif'
+import { decoderReleve, LIBELLE_SOLDE_COMPTABLE, lireReleveOfxQif } from './releveOfxQif'
+import { CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU, ouvertureDeLOfx } from './controleDeLOfxParLEnchainement'
 import { detectColumnMapping, lignesDeDonnees, parseCsv } from './csv'
 import { AUCUNE_DECISION, interpreterReleve, partagerParMultiplicite } from './importReleve'
 import { decoderLeFichier, decouperLeFichier, separateurPropose, tableauDuFichier } from './contactsImportFichier'
@@ -445,5 +446,53 @@ describe('l’alerte du chiffre d’affaires avant le 31 décembre (2.4)', () =>
     const paragraphe = dit(/4\. \*\*L’alerte du chiffre d’affaires\*\*[\s\S]+?(?=\n## )/)[0]
     expect(paragraphe).toMatch(/aucun seuil de 5 % atteint/)
     expect(paragraphe).toMatch(/la Vue d'ensemble n'en dit rien, ni phrase ni « Vue avec le client »/)
+  })
+})
+
+// scen-demonstration#1 et #2 (relecture adverse du 01/01/2027) : le déroulé disait qu'un OFX « ne porte qu'un solde » et « ne se
+// contrôle pas », ce que l'enchaînement dément depuis le 20/12/2026 ; et il ne disait pas que le relevé de janvier 2027 ne
+// s'importe qu'à partir du jour de ses opérations. Ce qui se recalcule sans base, recalculé sur les fichiers de la séance.
+describe('l’OFX de décembre et le relevé de janvier, dits comme l’import les traite (1.4, 4.3, 6.2)', () => {
+  const CLIENT = apostrophes(readFileSync(new URL('../../outils/demonstration/DEROULE-CLIENT.md', import.meta.url), 'utf8'))
+
+  it('aucun des deux déroulés ne dit qu’un OFX ne se contrôle pas, tant que l’enchaînement le contrôle', () => {
+    expect(CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU).toBe(true)
+    for (const texte of [DEROULE, CLIENT]) {
+      const plat = texte.replace(/\s+/g, ' ')
+      expect(plat).not.toMatch(/OFX[^.;]{0,120}ne se contrôle (donc )?pas/)
+      expect(plat).not.toMatch(/OFX[^.;]{0,40}qui ne porte qu'un solde/)
+    }
+  })
+
+  it('l’OFX de décembre, enchaîné à novembre, ne se contrôle que jusqu’au 30/12 : le CSV est choisi (1.4)', () => {
+    const lu = lireReleveOfxQif(new TextDecoder().decode(lire('releve-2026-12.ofx')))
+    if (!lu || lu.refus !== null || !lu.periodeDeLaListe || lu.soldeAnnonce?.nature !== 'comptable') throw new Error('OFX de la séance illisible')
+    const ofx = {
+      debut: lu.periodeDeLaListe.debut, fin: lu.periodeDeLaListe.fin, serveur: lu.periodeDeLaListe.serveur,
+      solde: { date: lu.soldeAnnonce.date, montant: lu.soldeAnnonce.montant },
+      operations: lu.lignes.filter((l) => l[1] !== LIBELLE_SOLDE_COMPTABLE).map(([date, , montant]) => ({ date, montant: Number(montant) })),
+    }
+    const [, ouvertureDeDecembre] = dit(/\(01\/12\/2026, ([\d ]+,\d\d) €/)
+    const novembre = { source_fichier: 'releve-2026-11.csv', coherent: true, periode_debut: '2026-11-01', periode_fin: '2026-11-30',
+      solde_final: centimes(ouvertureDeDecembre) / 100 }
+    const ouverture = ouvertureDeLOfx(ofx, [novembre], 'releve-2026-12.ofx')
+    if (ouverture.etat !== 'par_l_enchainement') throw new Error(`attendu enchaîné, rendu ${ouverture.etat}`)
+    expect(ouverture.jourNonClos).toBe('2026-12-31')
+    expect(ouverture.controle.dateFinale).toBe('2026-12-30')
+    dit(/DTSERVER, DTASOF et DTEND au 20261231\), si bien que son contrôle s'arrête au 30\/12/)
+  })
+
+  it('juin 2025 : un OFX importé sans contrôle, avant la règle de l’enchaînement, qui ne revient pas sur lui (2.4, 4.3)', () => {
+    dit(/juin 2025 est venu par un fichier OFX, importé par le script sans contrôle, avant que l'enchaînement ne contrôle un OFX/)
+    expect(CLIENT.replace(/\s+/g, ' ')).toMatch(/juin 2025 est venu par un OFX importé sans contrôle, avant que l'enchaînement ne contrôle un OFX/)
+  })
+
+  it('le relevé de janvier 2027 ne s’importe qu’à partir du jour de ses opérations, que le déroulé nomme (6.2)', () => {
+    const lignes = new TextDecoder().decode(lire('releve-2027-01.csv')).split(/\r?\n/).filter((l) => /^\d\d\/\d\d\/\d{4};/.test(l))
+    const operations = lignes.filter((l) => !/;SOLDE AU /.test(l)).map((l) => l.slice(0, 10).split('/').reverse().join('-'))
+    const premiere = operations.sort()[0]
+    const [j, m, a] = premiere.split('-').reverse()
+    dit(new RegExp(`à partir du ${j}/${m}/${a} seulement\\*\\*, après l'import de \`fichiers/releve-2027-01\\.csv\``))
+    dit(new RegExp(`une séance tenue avant le ${j}/${m}/${a} saute ce point`))
   })
 })

@@ -81,7 +81,7 @@ données n'a rien à y mettre : le dire, ou passer).
 
 Total : environ vingt-cinq minutes ; le reste se garde pour les questions (« Ce qu'un expert-comptable demandera », en fin
 de page). Des attentions neuves de la Vue d'ensemble, ce dossier montre l'amende, l'assurance-vie et, en janvier 2027, la DAS2
-à déposer dès l'étape 2, et les chèques du passage d'année après l'import du relevé de janvier ; la franchise en base dépassée
+à déposer dès l'étape 2, et les chèques du passage d'année après l'import du relevé de janvier (à partir du 05/01/2027, 6.2) ; la franchise en base dépassée
 **ne paraît pas** (le praticien est exonéré) : la montrer seulement en la nommant (6.2).
 
 **S'il ne reste que dix minutes** : les étapes 2, 3, 4, 5, 6, 10, 11, 12, 14 et 15, dans cet ordre.
@@ -159,8 +159,11 @@ de page). Des attentions neuves de la Vue d'ensemble, ce dossier montre l'amende
    (DEMO2-Q6 (A)) : le passer. Cliquer **« Associer cette pièce »**, au pied du panneau, toujours visible (l'« Associer » de
    la fiche est celui du choix à la main). Dire : « la proposition se justifie, le clic écrit ».
 4. **Importer le relevé de décembre en direct** : Banque → carte « Importer un relevé bancaire » → `fichiers/releve-2026-12.csv`
-   (le CSV, pas l'OFX : un OFX ne porte qu'un solde, celui de la fin, et ne se contrôle donc pas — décembre resterait « non
-   couvert » dans « Mon année » du praticien, section 4) ; l'aperçu (« Ce que l'import lira ») montre les mouvements signés et les deux
+   (le CSV, pas l'OFX : depuis le 20/12/2026 un OFX se contrôle, par l'enchaînement avec le relevé précédent, mais seulement
+   jusqu'aux jours que sa réponse prouve clos ; `releve-2026-12.ofx` porte son solde au 31/12/2026 et une réponse de la banque du
+   même jour (DTSERVER, DTASOF et DTEND au 20261231), si bien que son contrôle s'arrête au 30/12 et que l'aperçu dit le 31 laissé
+   ouvert — décembre, pas couvert jusqu'à sa fin, resterait « non couvert » dans « Mon année » du praticien (section 4), et le 512
+   du 31/12 n'aurait pas de relevé contrôlé en face ; le CSV porte ses deux soldes, du 01/12 et du 31/12) ; l'aperçu (« Ce que l'import lira ») montre les mouvements signés et les deux
    lignes « Prises pour des soldes, non importées » (01/12/2026, 29 488,06 € ; 31/12/2026, 30 558,82 €) : le contrôle du
    solde ne dit RIEN quand le relevé boucle et se raccorde à novembre — seul un écart se dirait, avant le clic ; « Importer 17 lignes » : « 17 lignes importées,
    2 lignes de solde écartées ». Depuis le 18/12/2026 (326), l'import garde avec le contrôle la date du solde d'ouverture (le matin
@@ -256,8 +259,9 @@ de page). Des attentions neuves de la Vue d'ensemble, ce dossier montre l'amende
    lire et dire qu'elle ne compare jamais un trimestre dont un encaissement manque. Une séance tenue AVANT le 31 décembre juge
    le 3ᵉ trimestre : le trimestre seul se compare (−2,0 %, aucun seuil de 5 % atteint) ; le cumul depuis le 1ᵉʳ janvier et
    les douze mois glissants ne se comparent pas — les mois reçus sont ceux des relevés CONTRÔLÉS (COTISR-Q2), et l'année 2025
-   tirée de la répétition importe juin en OFX, qui ne porte qu'un solde et ne se contrôle pas (mars, importé deux fois, l'est ;
-   le second import n'ajoute rien) ; le relevé d'octobre à décembre 2024 manque aussi aux douze mois. Aucun seuil
+   tirée de la répétition a son juin importé par un OFX sans contrôle : le script l'a composé avant le 20/12/2026, quand un OFX
+   ne se contrôlait pas encore par l'enchaînement, et cette règle ne revient pas sur un import d'avant elle (mars, importé deux
+   fois, est contrôlé ; le second import n'ajoute rien) ; le relevé d'octobre à décembre 2024 manque aussi aux douze mois. Aucun seuil
    n'étant atteint, la Vue d'ensemble n'en dit rien, ni phrase ni « Vue avec le client », et le tableau de bord non plus
    (`ceQueDitLaVue`, DEMO8 : l'alerte ne se montre qu'un seuil atteint) ; montrer alors la carte des seuils (Informations) et
    dire que les mots seraient neutres, jamais un conseil (DEMO2-Q2). Le « +19,1 % » d'hier ne se voit plus (DEMO4-Q2, tranchée : rien à changer).
@@ -326,7 +330,8 @@ Se connecter sur le téléphone avec l'accès client de démonstration (créé l
    « Année » (ou toucher « Voir 2026 ») : après l'import de décembre (1.4), « Toute l'année 2026 est couverte par des relevés
    contrôlés », entrées, sorties et différence mois par mois. Le cumul à date ne se compare PAS à 2025, et l'écran le dit
    (« Pas de comparaison avec 2025 : ton relevé n'y est pas couvert sans interruption… ») : juin 2025 est venu par un fichier OFX,
-   qui ne porte qu'un solde, et un mois ne se compte que couvert par un relevé dont le solde a été contrôlé — sinon un mouvement
+   importé par le script sans contrôle, avant que l'enchaînement ne contrôle un OFX (20/12/2026 ; la règle ne revient pas sur un
+   import d'avant elle), et un mois ne se compte que couvert par un relevé dont le solde a été contrôlé — sinon un mouvement
    pourrait manquer sans que rien ne le dise. C'est la règle à montrer, pas un défaut : ne rien promettre d'autre. Puis
    « Comparer les années » : 2027 et 2026 sont cochées d'emblée (l'année en cours et la précédente) ; décocher 2027 et cocher
    2025 : les deux courbes, celle de 2025 coupée en juin (la légende « courbe coupée : mois non couvert »). Plus bas, « Paiements
@@ -396,7 +401,10 @@ en montre réellement.
      sous « Assurance »), leur bouton menant à Banque, et la DAS2 des versements de 2026 à déposer (« Ergonome Conseil
      Imaginaire (3 000,00 €) », au plus tard le 04/05/2027, « Voir l'état préparatoire »). Dire : « l'amende n'est pas déductible,
      l'assurance-vie non plus ; l'application le signale, elle ne reclasse rien, et rien ne bloque » ;
-   - après l'import de `fichiers/releve-2027-01.csv` dans Banque (du 01/01 au 12/01/2027, raccordé au solde du 31/12/2026,
+   - **à partir du 05/01/2027 seulement**, après l'import de `fichiers/releve-2027-01.csv` dans Banque (du 01/01 au 12/01/2027 ;
+     ses deux opérations sont datées du 05/01/2027, et avant ce jour l'import les écarte, « date à venir », et le relevé ne boucle
+     plus : **une séance tenue avant le 05/01/2027 saute ce point** ; du 05 au 11/01, le solde du 12/01, 29 977,64 €, est ramené au
+     jour de l'import, l'aperçu le dit, et le relevé boucle encore ; raccordé au solde du 31/12/2026,
      30 558,82 € : importer d'abord le relevé de décembre, étape 1.4 ; dans l'autre ordre, rien ne précède janvier depuis le
      30/11/2026 et l'import demande « Le solde d'ouverture de ce relevé, au 01/01/2027 : celui du matin, ou celui du soir ? » —
      la réponse serait « Le matin du 01/01/2027 », mais décembre manquerait), la remise de chèques du 05/01/2027 (« REMISE CHEQUES N
@@ -497,7 +505,7 @@ en montre réellement.
 ## Bientôt, préparé : ne pas l'annoncer comme fait
 
 Ces chantiers sont écrits (module, écran ou migration) mais **leur drapeau est baissé** ou leur migration n'est pas en
-production (relevé le 04/12/2026 dans `src/lib`) : rien ne se montre à l'écran. En parler au futur, jamais au présent.
+production (relevé le 04/12/2026 dans `src/lib`, relu le 01/01/2027 : tous encore baissés) : rien ne se montre à l'écran. En parler au futur, jamais au présent.
 
 | Ce qui vient | Où il attend |
 |---|---|
@@ -628,4 +636,5 @@ et 20/01/2027 : `demonstration.mjs` à 1 440 px, 56 étapes, 0 faute (5.3 attend
 que le client ne se voit plus réclamer en janvier : le banc attend « Mes dépôts » ; il vérifie aussi que Banque s'ouvre d'emblée sur 2026
 dès le 1er janvier) ; `demonstrationClient.mjs` à 390 px, 21 étapes, 0 faute (il vérifie « Ce qu'il reste à envoyer » en janvier). Le
 déroulé n'est pas jouable avant le 29/12/2026 : le relevé de décembre porte des opérations datées jusqu'au 29/12, que l'import écarte
-(« date à venir ») avant cette date, et le relevé ne boucle plus.
+(« date à venir ») avant cette date, et le relevé ne boucle plus ; pour la même raison, le relevé de janvier (6.2) ne s'importe qu'à
+partir du 05/01/2027.
