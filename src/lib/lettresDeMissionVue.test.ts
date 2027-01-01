@@ -246,6 +246,17 @@ describe('le PDF d’une lettre proposée', () => {
     expect(couperEnLignes('un deux trois', 7, (s) => s.length)).toEqual(['un deux', 'trois'])
     expect(couperEnLignes('abcdefghij', 4, (s) => s.length)).toEqual(['abcd', 'efgh', 'ij'])
   })
+
+  // lettres-du-client#1 : une liste numérotée collée de Word porte des tabulations, que WinAnsi n'encode pas ; pdf-lib levait
+  // « WinAnsi cannot encode », et la lettre figée ne s'imprimait plus jamais, au cabinet comme au client.
+  it('une tabulation (ou un saut de ligne Windows) collée dans les conditions générales ne fait pas échouer le PDF', async () => {
+    const blocs = contenuDuPdf(proposee(), modele({ conditions_generales: '1.\tObjet de la mission\r\n2.\fDurée\v' }))!
+    const octets = await pdfDeLaLettre(blocs, { empreinte: EMPREINTE, instant: '2026-11-10T23:30:00Z' })
+    expect(new TextDecoder().decode(octets.slice(0, 5))).toBe('%PDF-')
+    expect(enWinAnsi('a\tb')).toBe('a b')
+    expect(enWinAnsi('a\fb\vc')).toBe('a b c')
+    expect(enWinAnsi('a\r\nb\rc')).toBe('a\nb\nc')
+  })
 })
 
 describe('les missions en vigueur, lues depuis le dossier d’un client', () => {
