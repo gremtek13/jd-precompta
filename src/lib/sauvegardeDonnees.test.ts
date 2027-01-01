@@ -251,7 +251,7 @@ vi.mock('./supabase', async () => ({
 }))
 
 const {
-  exporterDossier, horsPerimetre, lotsDEcriture, refusDuDossierDuManifeste, restaurerSauvegarde, retirerDossierPartiel, verifierRestauration, ETAPE_DES_LOGOS, LOGO_HORS_PERIMETRE, ORIGINAUX_HORS_PERIMETRE,
+  dossierEnBase, exporterDossier, horsPerimetre, lotsDEcriture, refusDuDossierDuManifeste, restaurerSauvegarde, retirerDossierPartiel, verifierRestauration, ETAPE_DES_LOGOS, LOGO_HORS_PERIMETRE, ORIGINAUX_HORS_PERIMETRE,
   TAILLE_LOT_ECRITURE, TAILLE_PAGE, VERSION_SAUVEGARDE,
 } = await import('./sauvegardeDonnees')
 const { LOGO_DES_FACTURES_EXPORTE, cheminDuLogo } = await import('./logoDesFactures')
@@ -1943,3 +1943,33 @@ function manifesteVide() {
     horsPerimetre: [],
   }
 }
+
+describe('Filet du 01/01/2027 — la restauration d’une table partagée, la relecture d’une création incertaine', () => {
+  function baseVide() {
+    base.tables = { cabinets: [{ id: CABINET, nom: 'JD Consult' }], dossiers: [] }
+  }
+
+  // filet-sauvegarde-donnees#1 : la commune déjà en base se garde, la catégorie propre au dossier s'écrit, et la pièce qui la
+  // cite aussi.
+  it('écrit la catégorie propre au dossier à côté de la commune conservée', async () => {
+    base.tables.categories = [{ id: 'c1', dossier_id: null, nom: 'Honoraires' }, { id: 'c2', dossier_id: DOSSIER, nom: 'Locale' }]
+    base.tables.pieces = [{ id: 'p1', dossier_id: DOSSIER, categorie_id: 'c1' }, { id: 'p2', dossier_id: DOSSIER, categorie_id: 'c2' }]
+    const sauvegarde = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
+    baseVide()
+    base.tables.categories = [{ id: 'c1', dossier_id: null, nom: 'Honoraires' }]
+    const resultat = await restaurerSauvegarde(sauvegarde)
+    expect(resultat.partageesConservees).toBe(1)
+    expect(resultat.lignesParTable.categories).toBe(1)
+    expect(resultat.lignesParTable.pieces).toBe(2)
+    expect(base.tables.categories.map((c) => String(c.id)).sort()).toEqual(['c1', 'c2'])
+    expect(await verifierRestauration(sauvegarde)).toEqual([])
+  })
+
+  // filet-sauvegarde-donnees#2 : seule une réponse revenue tranche ; une erreur lève, jamais « absent ».
+  it('dossierEnBase dit présent, absent, et lève sur une relecture coupée', async () => {
+    expect(await dossierEnBase(DOSSIER)).toBe(true)
+    expect(await dossierEnBase('d-inconnu')).toBe(false)
+    base.erreurParTable.dossiers = { message: 'TypeError: Failed to fetch', details: '', hint: '', code: '' } as unknown as Error
+    await expect(dossierEnBase(DOSSIER)).rejects.toMatchObject({ message: 'TypeError: Failed to fetch' })
+  })
+})

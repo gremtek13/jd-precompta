@@ -658,3 +658,16 @@ describe('calculerSituationIntermediaire — les frais d’un mouvement d’enca
     expect(() => calculerSituationIntermediaire([], [COMMUNE], [], [], '2025-01-01', '2025-12-31', true, new Map(), 'tresorerie', [], v)).toThrow()
   })
 })
+
+describe('Filet du 01/01/2027 — la borne de début de la période', () => {
+  // filet-situation#1 : l'échéance du 05/11/2025 est d'avant le 01/01/2026 ; seule celle du 05/02/2026 compte, −800.
+  it('une cotisation datée avant le début de la période ne compte pas', () => {
+    const cotisations = [
+      { id: 'av', dossier_id: 'd1', echeance: '2025-11-05', montant_appele: 1200, montant_verse: null, montant_csg_crds: null },
+      { id: 'in', dossier_id: 'd1', echeance: '2026-02-05', montant_appele: 800, montant_verse: null, montant_csg_crds: null },
+    ] as CotisationDeclaree[]
+    const s = calculerSituationIntermediaire([], [], [], cotisationsComptees(cotisations, [], 'tresorerie'), '2026-01-01', '2026-03-31', false, new Map(), 'tresorerie', [], ventesFactureesVides('d1'), PLAN_PAR_DEFAUT, SANS_BASCULE, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, PARTS_PERSONNELLES_ABSENTES)
+    expect(s.totauxParPoste).toEqual([['Cotisations sociales personnelles', -800]])
+    expect(s.resultat).toBe(-800)
+  })
+})

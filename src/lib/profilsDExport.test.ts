@@ -481,3 +481,42 @@ describe('les remplacements d’une période (export-logiciel#3)', () => {
     expect(une.remplacements).toEqual([{ caractere: 'ă', par: 'a', fois: 2, ecritures: ['BQ00002'] }])
   })
 })
+
+describe('Filet du 01/01/2027 — l’encodeur Windows-1252 et ses remplacements', () => {
+  // filet-export#1 : les bornes de la moitié haute, l'espace insécable (U+00A0) et « ÿ » (U+00FF), sont l'identité.
+  it('l’espace insécable et « ÿ » s’écrivent tels quels, sans remplacement ni refus', () => {
+    expect(octetWindows1252(0xa0)).toBe(0xa0)
+    expect(octetWindows1252(0xff)).toBe(0xff)
+    expect([...encoderWindows1252('a\u00a0b\u00ff')]).toEqual([0x61, 0xa0, 0x62, 0xff])
+    const fec = fec18(ligne18({ libelle: 'Honoraires\u00a0: janvier' }))
+    expect(remplacerHorsDeWindows1252(fec)).toEqual({ texte: fec, remplacements: [] })
+    const r = mettreEnFormePourAcd(fec, reglages())
+    if (!r.ok) throw new Error('refusé')
+    expect(decoder.decode(r.octets)).toContain('Honoraires\u00a0: janvier')
+  })
+
+  // filet-export#2 : chaque octet de 0x80 à 0x9F, confronté au décodeur de la plateforme (indépendant de notre table).
+  it('la table des octets 0x80 à 0x9F est celle du décodeur, octet par octet', () => {
+    let vus = 0
+    for (let o = 0x80; o <= 0x9f; o++) {
+      if ([0x81, 0x8d, 0x8f, 0x90, 0x9d].includes(o)) continue
+      const p = decoder.decode(Uint8Array.of(o)).codePointAt(0)!
+      expect(octetWindows1252(p), `octet 0x${o.toString(16)}`).toBe(o)
+      vus++
+    }
+    expect(vus).toBe(27)
+    expect([...encoderWindows1252('–“”…Œ')]).toEqual([0x96, 0x93, 0x94, 0x85, 0x8c])
+  })
+
+  // filet-export#3 : une lettre dont la forme sans accent reste hors de la cible devient « ? », jamais une autre lettre hors de la cible.
+  it('la forme sans accent qui reste hors de la cible devient « ? », et l’export d’un exercice validé part', () => {
+    expect(remplacantDans('й', 'windows-1252')).toBe('?')
+    expect(remplacantDans('ά', 'ascii')).toBe('?')
+    expect(remplacantDans('ǿ', 'ascii')).toBe('?')
+    // En Windows-1252, « ǿ » garde sa forme sans accent, « ø », que la page écrit.
+    expect(remplacantDans('ǿ', 'windows-1252')).toBe('ø')
+    const { texte } = remplacerHorsDeWindows1252(fec18(ligne18({ libelle: 'Андрей' })))
+    expect(colonnesDe(texte)[1][10]).toBe('??????')
+    expect(mettreEnFormePourAcd(texte, reglages()).ok).toBe(true)
+  })
+})

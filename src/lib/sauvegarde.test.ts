@@ -1269,3 +1269,20 @@ describe('les anciennes colonnes des notes internes', () => {
       .toBe('d1\u00002026\u0000facture')
   })
 })
+
+describe('Filet du 01/01/2027 — le plan d’une sauvegarde quand un parent manque à l’ordre', () => {
+  // filet-sauvegarde#1 : le rang de facture_lignes vaut 0, celui de factures_emises est indéfini ; la table se lirait avec
+  // une liste de parents vide, zéro ligne, sans erreur : le plan la refuse.
+  it('tablesSansChemin signale une table lue par un parent absent de l’ordre', () => {
+    const chemins = { facture_lignes: { acces: 'par_parent', parent: 'factures_emises', colonne: 'facture_id' } } as const
+    expect(tablesSansChemin(['facture_lignes'], chemins)).toEqual([{ table: 'facture_lignes', motif: 'parent_lu_trop_tard' }])
+  })
+
+  // filet-sauvegarde#2 : le rang de pieces vaut 0, celui de dossiers est indéfini ; c'est le PARENT qui manque.
+  it('violationsOrdre signale une relation dont le parent manque à l’ordre', () => {
+    const relations: Relation[] = [{ enfant: 'pieces', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' }]
+    expect(violationsOrdre(['pieces'], relations)).toEqual([
+      { enfant: 'pieces', parent: 'dossiers', motif: 'table_absente_de_lordre' },
+    ])
+  })
+})

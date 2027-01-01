@@ -508,3 +508,20 @@ describe('les bords', () => {
     expect(projectionAnnuelle([], [], '2026-03-20', false, paiementsDesPieces([], [], [], []), 'tresorerie', [], RECETTES_FACTUREES_NON_COMPTEES, caisse, ECRITURES_LIBRES_ABSENTES, null).ca).toBe(7)
   })
 })
+
+describe('Filet du 01/01/2027 — la situation intermédiaire et la borne de début de la période', () => {
+  // filet-situation#2 : les recettes du 15/12/2025 (50 €, et 9 € sans poste) sont d'avant le 01/01/2026 ; seule celle du
+  // 15/01/2026 compte, 120 €, et aucune recette sans poste de 2025 ne se dit.
+  it('une recette de caisse datée avant le début de la période ne compte pas, ni ne se dit sans poste', () => {
+    const caisse = caisseDe([
+      operation({ id: 'r0', date: '2025-12-15', montant: 50 }),
+      operation({ id: 'r1', date: '2026-01-15', montant: 120 }),
+      operation({ id: 'r9', date: '2025-12-20', montant: 9, categorie_id: SANS_POSTE.id }),
+    ])
+    const s = calculerSituationIntermediaire([], CATEGORIES, [], [], '2026-01-01', '2026-03-31', false, paiementsDesPieces([], [], [], []), 'tresorerie', [],
+      ventesFactureesVides(DOSSIER), PLAN_PAR_DEFAUT, { etat: 'sans_bascule' }, caisse, ECRITURES_LIBRES_ABSENTES, PARTS_PERSONNELLES_ABSENTES)
+    expect(s.totauxParPoste).toEqual([[HONORAIRES.poste_2035, 120]])
+    expect([s.recettes, s.resultat]).toEqual([120, 120])
+    expect(s.recettesDeCaisseSansPoste).toEqual([])
+  })
+})

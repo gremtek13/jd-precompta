@@ -382,3 +382,29 @@ describe('un compte ouvert ou clos en cours d’année', () => {
     expect(anneeDeMaBanque(lue(seul.source), 2026, AUJOURD_HUI).mois[6]).toEqual({ mois: '2026-07', etat: 'hors_du_compte', raison: 'apres_cloture' })
   })
 })
+
+describe('Filet du 01/01/2027 — « Mon année » aux bornes exactes', () => {
+  // filet-situation#3 : 2026 couverte jusqu'au 31/03, 2025 jusqu'au 31/03 aussi, pile le même jour : la comparaison se lit,
+  // 1 200 € contre 1 000 €.
+  it('la comparaison se lit quand l’année d’avant est couverte jusqu’au même jour, pas au-delà', () => {
+    const s = lue(sourceDUnCompte([mvt('a', '2025-01-10', 1000), mvt('b', '2026-01-10', 1200)], [
+      controle({ id: '1', periode_debut: '2025-01-01', periode_fin: '2025-03-31' }),
+      controle({ id: '2', periode_debut: '2026-01-01', periode_fin: '2026-03-31' }),
+    ], '2026-04-10'))
+    expect(anneeDeMaBanque(s, 2026, '2026-04-10').comparaison).toEqual({
+      etat: 'lue', jusquAu: '2026-03-31', jusquAuN1: '2025-03-31', interrompue: false,
+      n: { entrees: 120000, sorties: 0, difference: 120000 },
+      n1: { entrees: 100000, sorties: 0, difference: 100000 },
+    })
+  })
+
+  // filet-situation#4 : clos le 15/06/2026, relevés jusqu'au 31/05 ; les jours du 1er au 15 juin manquent vraiment.
+  it('le mois de la clôture sans relevé reste « non couvert », et se réclame ; le mois d’après est hors du compte', () => {
+    const s = lue(sourceDUnCompte([], [controle({ periode_debut: '2026-01-01', periode_fin: '2026-05-31' })], AUJOURD_HUI,
+      { ouvert_le: null, clos_le: '2026-06-15' }))
+    const a = anneeDeMaBanque(s, 2026, AUJOURD_HUI)
+    expect(a.mois[5]).toEqual({ mois: '2026-06', etat: 'non_couvert' })
+    expect(a.mois[6]).toEqual({ mois: '2026-07', etat: 'hors_du_compte', raison: 'apres_cloture' })
+    expect(motsDeLAnnee(a)).toContain('Non couvert : juin 2026 —')
+  })
+})
