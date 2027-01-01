@@ -251,6 +251,27 @@ const SUFFIXES_INTERNES = [
   ".local", ".localhost", ".localdomain", ".internal", ".intranet", ".lan", ".home", ".corp", ".private",
   ".test", ".example", ".invalid", ".arpa",
 ]
+// Un nom qui embarque une adresse, sous chacune des formes que lit nip.io — un même service que sslip.io (« the domains
+// nip.io and sslip.io are interchangeable », https://nip.io) —, relevées dans sa source publique (github.com/cunnie/
+// sslip.io, xip/xip.go : ipv4REDots, ipv4REDashes, ipv4REHex, ipv6RE, ipv6REHex). Chaque forme est bordée, comme là-bas,
+// par le début ou la fin du nom, un point ou un tiret : elle passe donc aussi derrière un sous-domaine (« www.10.0.0.1 »,
+// « www-10-0-0-1 », « www-0--1 », « app-c0a801fc »). Ce que ces motifs refusent de plus que le service se refuse du côté
+// fermé, en le disant : des points et des tirets mêlés, un nombre au-delà de 255, et tout segment de huit ou de
+// trente-deux chiffres hexadécimaux — une empreinte ou l'identifiant d'un compte de stockage écrit dans un nom aussi.
+const ADRESSES_EMBARQUEES = [
+  // IPv4 à points, à tirets, ou les deux : « 10.0.0.1 », « 10-0-0-1 », « www-10.0.0.1 », « 10.0.0.1-www ».
+  /(^|[.-])\d{1,3}([.-]\d{1,3}){3}([.-]|$)/,
+  // IPv4 en huit chiffres hexadécimaux : « 0a000001 » (10.0.0.1), « app-c0a801fc ».
+  /(^|[.-])[0-9a-f]{8}([.-]|$)/,
+  // IPv6 entière, ses huit groupes à tirets : « 0-0-0-0-0-0-0-1 ».
+  /(^|[.-])[0-9a-f]{1,4}(-[0-9a-f]{1,4}){7}([.-]|$)/,
+  // IPv6 abrégée, « -- » pour « :: », entre des groupes hexadécimaux ou un bord : « 0--1 » (::1), « fd00--1 »,
+  // « 2a01-4f8-c17-b8f--2 », « www---1 ». Un « -- » bordé d'une lettre hors de a-f n'en est pas une : « xn--pte-ila »
+  // (un nom international), « mon--portail ». Le préfixe « ::ffff: » d'une IPv4 finit en IPv4 à points : vue plus haut.
+  /(^|[.-])([0-9a-f]{1,4}(-[0-9a-f]{1,4}){0,6})?--([0-9a-f]{1,4}(-[0-9a-f]{1,4}){0,6})?([.-]|$)/,
+  // IPv6 en trente-deux chiffres hexadécimaux, tout un segment.
+  /(^|\.)[0-9a-f]{32}(\.|$)/,
+]
 
 /** Pourquoi un nom d'hôte est refusé, ou null s'il désigne un service public. */
 function hoteRefuse(hote: string): string | null {
@@ -258,9 +279,7 @@ function hoteRefuse(hote: string): string | null {
     return "n'est pas un nom de domaine public"
   }
   if (SUFFIXES_INTERNES.some((suffixe) => hote.endsWith(suffixe))) return "désigne un réseau interne"
-  if (/(^|\.)(\d{1,3}\.){3}\d{1,3}(\.|$)/.test(hote) || /(^|[.-])\d{1,3}-\d{1,3}-\d{1,3}-\d{1,3}([.-]|$)/.test(hote)) {
-    return "embarque une adresse IP"
-  }
+  if (ADRESSES_EMBARQUEES.some((forme) => forme.test(hote))) return "embarque une adresse IP"
   return null
 }
 

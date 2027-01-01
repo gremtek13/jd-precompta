@@ -167,7 +167,7 @@ const EXCEPTIONS: ReadonlyArray<readonly [string, number, string]> = [
   ['src/lib/ecrituresLibresVue.ts', 2, VOIX_CLIENT],
   ['src/lib/encaissementsFactures.ts', 1, VOIX_CLIENT],
   ['src/lib/encartFactureElectronique.ts', 6, VOIX_CLIENT],
-  ['src/lib/espaceVentes.ts', 73, VOIX_CLIENT],
+  ['src/lib/espaceVentes.ts', 74, VOIX_CLIENT], // le 01/01/2027 : cinq pour la facture figée, un pour l'échéance d'un achat, un pour la relève
   ['src/lib/especesDuClientHorsDesReprises.ts', 4, VOIX_CLIENT],
   ['src/lib/especesSurUnePieceRegleeParLeReleve.ts', 5, VOIX_CLIENT],
   ['src/lib/estimation.ts', 3, VOIX_CLIENT],

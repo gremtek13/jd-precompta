@@ -71,7 +71,7 @@ Lecture d'une entrée : **Quoi** ; **Où** (le fichier et la constante ; une lig
 
 - **Quoi :** le barème des frais kilométriques, qui fait le forfait du cadre 7 de la 2035 et l'indemnité d'une note de frais.
 - **Où :** `src/lib/baremeKilometrique.ts` — `BAREMES`, `BAREMES_A_CONFIRMER`
-- **Où :** `supabase/functions/agent-comptable/index.ts` — `BAREMES_KM`
+- **Où :** `supabase/functions/agent-comptable/index.ts` — `BAREMES_KM`, `BAREMES_A_CONFIRMER` (sa copie : la consigne dit le millésime repris)
 - **Où :** `supabase/schema/20261003212500_bareme_kilometrique.sql` — `bareme_kilometrique` (la fonction de la base ; une nouvelle année
   y entre par une migration)
 - **Où :** `src/lib/notesDeFrais.ts` — `BAREME_DU_DERNIER_MILLESIME_PREVU` (KM2027-Q1 ; la n° 60, en production depuis le 20/12/2026 :

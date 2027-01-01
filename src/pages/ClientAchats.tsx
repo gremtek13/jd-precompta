@@ -226,14 +226,17 @@ export default function ClientAchats() {
           {releveDuDossier !== null && releveDuDossier.bilan === null && (
             <p className="muted" role="status">Relève en cours{releveDuDossier.faites > 0 ? ` : ${accorderLeGroupe(releveDuDossier.faites, 'facture[s] traitée[s]')}` : ''}…</p>
           )}
+          {/* Le bilan recopie les refus et les motifs de `plateforme-agreee`, qui parle au cabinet (« réessayez », « récupérez-le
+              sur la plateforme », « relevez de nouveau ») : comme les autres refus de la page, ils passent les mots du client
+              (`pourLEspace`, `REECRITURES_CLIENT` ; edge-plateforme-agreee-4001#1). Ceux que le module écrit restent les siens. */}
           {releveDuDossier?.bilan != null && (
             <div role="status">
-              {releveDuDossier.bilan.interruption !== null && <p className="error-text">{releveDuDossier.bilan.interruption}</p>}
-              {phrasesDuBilan(releveDuDossier.bilan).map((phrase) => <p key={phrase} style={{ margin: '4px 0' }}>{phrase}</p>)}
+              {releveDuDossier.bilan.interruption !== null && <p className="error-text">{pourLEspace('client', releveDuDossier.bilan.interruption)}</p>}
+              {phrasesDuBilan(releveDuDossier.bilan).map((phrase) => <p key={phrase} style={{ margin: '4px 0' }}>{pourLEspace('client', phrase)}</p>)}
               {/* Chaque facture restée, sous sa date de réception, jamais son nom (B4RS-Q2, lib/receptionParLeClient.ts). */}
               {releveDuDossier.bilan.echecs.length > 0 && (
                 <ul aria-label="Factures non reçues cette fois" style={{ margin: '4px 0' }}>
-                  {releveDuDossier.bilan.echecs.map((echec, i) => <li key={`${i}-${echec}`}>{echec}</li>)}
+                  {releveDuDossier.bilan.echecs.map((echec, i) => <li key={`${i}-${echec}`}>{pourLEspace('client', echec)}</li>)}
                 </ul>
               )}
             </div>

@@ -2120,6 +2120,11 @@ Deno.serve(async (req: Request) => {
     const lu = Number(transmise?.flux_id)
     if (Number.isSafeInteger(lu) && lu > 0) numeroSuperPdp = lu
   }
+  // Sans ce numéro, il n'y a rien à relever : le refus se juge sans Super PDP, donc AVANT la demande du jeton — aucun appel
+  // ne part, et des identifiants révoqués ne le font pas passer pour un refus des identifiants.
+  if (action === "actualiser" && !numeroSuperPdp) {
+    return json({ error: "Cette facture n'a jamais été transmise via Super PDP." }, 400)
+  }
 
   // Posé juste avant l'envoi : une exception attrapée après ne dit jamais « rien n'est parti ».
   let envoiParti = false
@@ -2131,9 +2136,7 @@ Deno.serve(async (req: Request) => {
     const headers = { Authorization: `Bearer ${jeton.jeton}` }
 
     if (action === "actualiser") {
-      if (!numeroSuperPdp) {
-        return json({ error: "Cette facture n'a jamais été transmise via Super PDP." }, 400)
-      }
+      if (!numeroSuperPdp) throw new Error("Le numéro de la facture chez Super PDP n'a pas été lu.")
       const relu = await actualiserStatut(admin, headers, dossierId, factureId, numeroSuperPdp, echeance)
       if ("error" in relu) return json({ error: `${relu.error} L'historique n'a pas changé.` }, relu.statut)
       await reporterSurLaTransmission(admin, factureId, numeroSuperPdp, relu.evenements)

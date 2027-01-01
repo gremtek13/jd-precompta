@@ -190,6 +190,12 @@ export const REECRITURES_CLIENT: readonly { de: string; vers: string }[] = [
   { de: 'L\'identifiant du cabinet chez la plateforme', vers: 'L\'identifiant chez ta plateforme' },
   { de: 'l\'identité ouverte au cabinet n\'a ', vers: 'l\'identité enregistrée n\'a ' },
   { de: 'Donnez à la plateforme', vers: 'Donne à ta plateforme' },
+  // « Relever ma plateforme » (accès « Achats », étape B4r) : les refus de `recevoir_achat` et les motifs de la recherche des
+  // factures d'achat (LECTURE_ACHATS), que le bilan de la relève recopie (edge-plateforme-agreee-4001#1). La phrase entière,
+  // puis le motif court qu'elle contient.
+  { de: 'récupérez-le sur la plateforme', vers: 'récupère-le sur ta plateforme' },
+  { de: 'recevez celles-ci, puis relevez de nouveau pour la suite', vers: 'reçois celles-ci, puis relève de nouveau pour la suite' },
+  { de: 'relevez de nouveau', vers: 'relève de nouveau' },
   { de: 'ressaisissez', vers: 'ressaisis' },
   { de: 'vérifiez', vers: 'vérifie' },
   { de: 'laissez-la', vers: 'laisse-la' },

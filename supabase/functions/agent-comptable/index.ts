@@ -3358,6 +3358,33 @@ const BAREMES_KM: { annee: number; lignes: LigneBaremeKm[] }[] = [
   { annee: 2026, lignes: LIGNES_BAREME_KM_2025 },
 ]
 
+// LES MILLÉSIMES REPRIS DE L'ANNÉE D'AVANT, AVANT LA PUBLICATION DE LEUR BARÈME (an-assistant#2) : copiés de
+// src/lib/baremeKilometrique.ts (`BAREMES_A_CONFIRMER`, `avisDuBaremeAConfirmer`, la phrase que la carte Véhicules affiche). Le
+// barème des revenus 2026 est celui de 2025, sur la confirmation du cabinet ; la consigne le dit au modèle, année par année
+// (`baremesAConfirmerDansLaConsigne`), pour qu'il ne présente pas un forfait de cette année comme calculé au barème publié. La
+// liste vide, la consigne d'hier, au caractère près. L'entrée se retire ici le jour où elle se retire de src/lib, la publication
+// relue (docs/valeurs-a-guetter.md) ; agentComptableBaremesAConfirmer.test.ts les confronte.
+const BAREMES_A_CONFIRMER: ReadonlyMap<number, { fondement: string; attendue: string }> = new Map([
+  [2026, { fondement: "sur la confirmation du cabinet (septembre 2026)", attendue: "au printemps 2027" }],
+])
+
+/** La phrase d'un barème repris de l'année d'avant et pas encore confronté à sa publication, ou rien. */
+function avisDuBaremeAConfirmer(annee: number): string | null {
+  const reprise = BAREMES_A_CONFIRMER.get(annee)
+  if (reprise === undefined || !BAREMES_KM.some((b) => b.annee === annee)) return null
+  return `Le barème kilométrique des revenus ${annee} n’est pas encore publié : l’application applique celui des revenus ${annee - 1}, `
+    + `non revalorisé, ${reprise.fondement}. À confronter à la publication de l’administration, attendue ${reprise.attendue}.`
+}
+
+/** Ce que la consigne ajoute à la phrase du forfait : l'avis de chaque millésime repris, et ce qu'il demande au modèle. */
+function baremesAConfirmerDansLaConsigne(): string {
+  return [...BAREMES_A_CONFIRMER.keys()].sort((a, b) => a - b).map((annee) => {
+    const avis = avisDuBaremeAConfirmer(annee)
+    return avis === null ? "" : ` ${avis} Un forfait de ${annee} se calcule donc sur un barème repris, pas encore confirmé : `
+      + `le dire en le citant, jamais le présenter comme le barème publié de ${annee}.`
+  }).join("")
+}
+
 // Un montant du barème en millièmes d'euro : trois décimales aux coefficients, des euros entiers aux forfaits.
 const enMillimesKm = (euros: number) => BigInt(Math.round(euros * 1000))
 
@@ -4793,6 +4820,10 @@ const TOOLS: Anthropic.Tool[] = [
       // MCB5g : la phrase de l'ouverture éclatée, le drapeau des comptes bancaires levé seulement ; baissé, la description d'hier.
       // INV7 : la ligne d'une écriture d'inventaire, le drapeau de l'inventaire levé seulement ; baissé, la description d'hier.
       + (INVENTAIRE_EXPORTE ? " Une ligne d'une écriture d'inventaire (journal OD, une régularisation du 31 décembre ou son extourne du 1er janvier suivant) part aussi sans libellé : il porte l'objet saisi par le cabinet, qui n'est pas transmis — ce n'est pas l'écriture restée d'une pièce supprimée ; lister_inventaire la décrit par sa nature, ses comptes et son montant." : "")
+      // edge-agent-comptable-5001#1 : la ligne de l'écriture de la sortie d'un bien (la n° 30, `ecritures_des_sorties`) ne cite que
+      // `sortie_id`, que le bloc PIÈCES DE VENTE ne juge pas (EN_ATTENTE_DE_L_ASSISTANT) : elle part sans libellé ni source, comme
+      // une ligne rattachée à rien. La phrase le dit, le drapeau levé seulement ; baissé, la description d'hier.
+      + (ECRITURES_DES_SORTIES_PREVUES ? " Une ligne de l'écriture de la sortie d'un bien du registre (cédé, mis au rebut ou repris par l'exploitant ; datée du jour de la sortie, sur le compte des dotations, le 28… et le compte du bien, le 657… et, selon le cas, le 757… face au 462… ou au compte de l'exploitant) part aussi sans libellé : il porte le nom du bien saisi par le cabinet, qui n'est pas transmis — ce n'est pas l'écriture restée d'une pièce supprimée." : "")
       // EL6 : la ligne d'une écriture libre de l'expert-comptable, nommée par son numéro, jamais par ce qu'il a saisi.
       + " Celui d'une ligne d'une écriture libre de l'expert-comptable (source « ecriture_libre », journal OD) se recompose de son numéro et de sa date (« Écriture libre EL2026-0003 du 31/12/2026 », « Extourne de l'écriture libre EL2026-0003 au 01/01/2027 ») : le libellé et le motif saisis par l'expert ne sont pas transmis ; lister_ecritures_libres la décrit."
       + (COMPTES_BANCAIRES_PREVUS ? " Celui d'une ligne qui éclate au 1er janvier l'ouverture de la banque entre les comptes bancaires se recompose du 512 du compte qu'elle ouvre et du jour du relevé (« Ouverture du 512100 au relevé du 31/12/AAAA ») : le nom du compte bancaire n'est pas transmis." : "")
@@ -6844,7 +6875,7 @@ Règles impératives :
 - Une pièce de dépense peut porter une PART PERSONNELLE — des repas pris sur le lieu d'exercice, dont seuls les frais supplémentaires se déduisent, ou une dépense à usage mixte, dont seule la part professionnelle est une charge. ${dossierRow.mode_comptable === "engagement" ? "Dans ce dossier en engagement, une telle pièce ne s'écrit pas encore : elle attend que l'écriture de sa facture sache porter la part, et l'onglet Écritures la nomme ; ce n'est pas une anomalie à régénérer." : `Son écriture porte la charge déductible seule au compte de sa catégorie, la TVA de la part professionnelle seule, et la part personnelle, TVA comprise, au ${plan.exploitant} Compte de l'exploitant (un prélèvement, ni charge ni recette), à chaque date de paiement ; seule la charge déductible compte dans la 2035. Ce n'est pas une anomalie.`}` : ""}
 - La facture d'un BIEN IMMOBILISÉ (inscrit au registre des immobilisations) s'écrit sur le compte d'immobilisation de sa nature (classe 2 : 218300, 215400…), pas en charge, sa TVA au ${plan.tva_immobilisations} : c'est son acquisition, qui ne compte pas dans la 2035 — le bien y compte par ses dotations. Celle d'un bien acquis avant l'ouverture d'un dossier repris ne s'écrit pas : la balance reprise porte déjà sa valeur. Rien de cela n'est une anomalie.
 - Une DOTATION AUX AMORTISSEMENTS s'écrit au 31 décembre de son exercice, sans pièce ni mouvement : le ${plan.dotations_amortissements} au débit, le compte d'amortissement du bien (28…) au crédit, au journal des opérations diverses, avec le tableau d'amortissement du bien pour justificatif. Elle compte prorata temporis depuis la mise en service du bien, en case CH de la 2035.${CUMUL_REPRIS_PREVU ? " Celle d'un bien repris qui porte le cumul de son ancien tableau d'amortissement continue depuis lui : la valeur nette restante répartie sur la durée qui reste du plan." : ""}${ECRITURES_DES_SORTIES_PREVUES ? " Un bien sorti du registre (cédé, mis au rebut, repris par l'exploitant) n'a plus de dotation au 31 décembre l'année de sa sortie ni après : l'écriture de sa sortie porte la dotation de cette année, jusqu'à la veille." : ""} Ce n'est pas une anomalie.
-- Le FORFAIT KILOMÉTRIQUE d'un véhicule du cadre 7 s'écrit au 31 décembre de son exercice, sans pièce ni mouvement : l'indemnité du barème au débit du ${plan.indemnites_kilometriques}, au crédit du compte du dirigeant — ${dossierRow.mode_comptable === "engagement" ? dossierRow.compte_notes_de_frais : `${plan.exploitant} Compte de l'exploitant`} —, au journal des opérations diverses, avec le barème kilométrique de l'année pour justificatif. Il compte en case BJ de la 2035, et les frais de ce véhicule ne figurent alors à aucun autre poste. Ce n'est pas une anomalie.
+- Le FORFAIT KILOMÉTRIQUE d'un véhicule du cadre 7 s'écrit au 31 décembre de son exercice, sans pièce ni mouvement : l'indemnité du barème au débit du ${plan.indemnites_kilometriques}, au crédit du compte du dirigeant — ${dossierRow.mode_comptable === "engagement" ? dossierRow.compte_notes_de_frais : `${plan.exploitant} Compte de l'exploitant`} —, au journal des opérations diverses, avec le barème kilométrique de l'année pour justificatif.${baremesAConfirmerDansLaConsigne()} Il compte en case BJ de la 2035, et les frais de ce véhicule ne figurent alors à aucun autre poste. Ce n'est pas une anomalie.
 - Une DÉCLARATION DE TVA enregistrée s'écrit au dernier jour de sa période, sans pièce ni mouvement, au journal des opérations diverses : sa LIQUIDATION retire la TVA collectée (${plan.tva_collectee}) et déductible (${plan.tva_deductible}, ${plan.tva_immobilisations}) de la période, porte la TVA à payer au ${plan.tva_a_decaisser} TVA à décaisser — un crédit reporté au ${plan.credit_tva_a_reporter}, un remboursement demandé au ${plan.remboursement_tva_demande} — et l'arrondi à l'euro de la CA3 au ${plan.arrondi_charge} ou au ${plan.arrondi_produit}. Son PRÉLÈVEMENT, rapproché de la déclaration, débite le ${plan.tva_a_decaisser} face au ${plan.banque} ; le REMBOURSEMENT d'un crédit par le Trésor crédite le ${plan.remboursement_tva_demande} : ni charge ni recette, et rien de cela n'est une anomalie. Une période terminée dont la déclaration n'est pas enregistrée garde sa TVA aux comptes 4457 et 4456 : c'est un point à traiter.
 - Une ÉCRITURE LIBRE DE L'EXPERT-COMPTABLE (onglet Écritures, journal des opérations diverses, numérotée « EL<exercice>-<rang> ») est une décision qu'il passe lui-même, sans pièce ni mouvement du relevé : son justificatif est l'état des écritures libres de l'exercice et, quand elle en cite une, sa pièce — ce n'est pas une anomalie, ni une écriture rattachée à rien. Ses lignes sont dans la balance comme toutes les autres${dossierRow.mode_comptable === "engagement" ? "" : " ; une ligne de charge ou de produit compte dans la 2035 sous le poste que l'expert a choisi, à sa date, ou reste hors de la 2035 s'il l'en a sortie"}. Son libellé et son motif, saisis par l'expert, ne te sont pas transmis : ne les demande pas, ne les devine pas, nomme-la par son numéro (lister_ecritures_libres la décrit). Tu n'en écris jamais une : propose-la, l'expert la passe.${SOLDE_D_OUVERTURE_PREVU ? `
 - Le SOLDE D'OUVERTURE D'UN COMPTE BANCAIRE AJOUTÉ (un compte entré au dossier après la validation d'une année, dont le premier relevé part d'un solde) s'écrit au jour où le compte entre au dossier, sans pièce ni mouvement, au journal des opérations diverses : le solde initial du relevé qui commence ce jour, au 512 où la banque de ce compte s'écrit ce jour-là, face au ${plan.exploitant} Compte de l'exploitant — un apport de l'exploitant, ou l'inverse pour un découvert. Ni recette ni dépense, il ne compte pas dans la 2035 ; ce n'est pas une anomalie, ni une écriture rattachée à rien. Il ne s'écrit que par le geste du cabinet, dans la carte « Comptes bancaires » de l'onglet Informations.` : ""}

@@ -140,11 +140,18 @@ const consigneDe = (x: Rendu) => {
 // Les quatre relevées de nouveau le 29/12/2026 (`SOLDE_D_OUVERTURE_PREVU` levé, la n° 69 en production) : la consigne et la description
 // de `lister_ecritures` disent désormais la ligne du solde d'ouverture d'un compte ajouté, et la lecture demande sa colonne ; le drapeau
 // de l'assistant rebaissé, les quatre empreintes d'avant reviennent à l'identique (8c04dab8…, 8b7cd3bf…, 99923fc7…, ae09141c…).
+// Les deux premières relevées de nouveau le 01/01/2027 (edge-agent-comptable-5001#1) : la description de `lister_ecritures` dit
+// désormais que la ligne de l'écriture de la sortie d'un bien part sans libellé, et n'est pas une ligne restée d'une pièce
+// supprimée ; cette seule ligne de la source retirée, les deux empreintes d'avant reviennent (117d20cd…, 4b46495c…). Les consignes,
+// inchangées ; la phrase et ses deux états se jouent dans agentComptableSortiesDecrites.test.ts.
+// Les quatre relevées de nouveau le 01/01/2027 (an-assistant#2) : la phrase du forfait kilométrique de la consigne dit que le barème
+// des revenus 2026 est repris de 2025, pas encore publié ; la liste des millésimes repris vidée dans la source, les quatre empreintes
+// d'avant reviennent à l'identique (f9fd94e8…, a0cde197…, 422a2caa…, 9423dd6f…). agentComptableBaremesAConfirmer.test.ts le joue.
 const EMPREINTES = {
-  bnc: '117d20cd9f300ab4e34de50fd4a44ef3353a0fb65ee181442097b82b62493ace',
-  societe: '4b46495c1dd445fc5e796d89c66320725ba66cf8d3906614a874edf71d8f4b9f',
-  consigneBnc: '422a2caa882d21f25779921f57782fce2c66f7fcca8d6ec55dcffaacd5e44727',
-  consigneSociete: '9423dd6f492842024ffeeb7799ad611c8a39c283547899bb1828a66470ffb327',
+  bnc: '7d659079f2666080aad09fd1f1f6e21b3ee16471ab348481c51c6f7b0f991934',
+  societe: '0db87042167714fcabb5af56767d94a8f865b6ddb5282a15d6d687e0ff371b1d',
+  consigneBnc: '3257991f3f6d0d5325e4a176e82768196890114c45ff7e8fdd2eade39d260345',
+  consigneSociete: '18a16734898c9e816ae2601a4f70990d31b8218f5c40764d843e91e9021b685b',
 }
 
 describe('agent-comptable ferme le dossier dont le plan ne se lit pas, avant toute dépense', () => {

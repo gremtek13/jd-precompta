@@ -190,7 +190,9 @@ describe('superpdp-emit — le câblage du gestionnaire', () => {
     expect(GESTIONNAIRE).toContain('.eq("facture_id", factureId).eq("canal", "superpdp").not("flux_id", "is", null)')
     expect(GESTIONNAIRE).toContain('if (erreurTransmise) {')
     expect(GESTIONNAIRE).toContain('if (Number.isSafeInteger(lu) && lu > 0) numeroSuperPdp = lu')
-    expect(GESTIONNAIRE).toContain('if (!numeroSuperPdp) {')
+    // Sans numéro, rien à relever : le refus vient avant la demande du jeton (edge-superpdp-emit-1151#1,
+    // superpdpEmitJamaisTransmise.test.ts le joue en HTTP).
+    expect(position('if (action === "actualiser" && !numeroSuperPdp) {')).toBeLessThan(position('const jeton = await obtenirToken('))
     // Le numéro se repose avec le statut, sur la facture.
     expect(SOURCE).toContain('.update({ superpdp_dernier_statut: dernier?.status_code ?? null, superpdp_invoice_id: superpdpInvoiceId })')
   })
