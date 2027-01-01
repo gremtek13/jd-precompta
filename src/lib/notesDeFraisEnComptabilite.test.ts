@@ -3,7 +3,7 @@ import {
   achatsDesAccesLus, PHRASE_JUSTIFICATIF_NON_RELU, PHRASE_MODELE_INCONNU, PHRASE_NOTE_D_UN_SALARIE_ENGAGEMENT,
   PHRASE_NOTE_D_UN_SALARIE_TRESORERIE, PHRASE_NOTE_DE_L_EXPLOITANT_ENGAGEMENT, PHRASE_NOTE_DE_L_EXPLOITANT_TRESORERIE,
   PHRASE_POUR_QUI_INCONNU, PHRASE_PROPOSE_EXPLOITANT, PHRASE_PROPOSE_SALARIE, pourQuiEstLaNote, rangementDuJustificatif,
-  seJugeLeJustificatif, suiteDuRemboursement, typeAttenduDuJustificatif,
+  PHRASE_DES_KILOMETRES, phraseDesKilometres, seJugeLeJustificatif, suiteDuRemboursement, typeAttenduDuJustificatif,
   detailDesJustificatifsARanger, justificatifsARanger, NOTES_DE_FRAIS_SANS_OBJET, type NotesDeFraisDesControles,
 } from './notesDeFraisEnComptabilite'
 import { estNoteDeLExploitant } from './noteDeFraisEnTresorerie'
@@ -109,11 +109,37 @@ describe('le rangement du justificatif d’une note', () => {
 
 describe('ce que la confirmation du remboursement ajoute', () => {
   it('en trésorerie seulement, et quand on sait pour qui', () => {
-    expect(suiteDuRemboursement({ pourQui: 'exploitant', certain: false }, 'tresorerie')).toMatch(/mouvement personnel/)
-    expect(suiteDuRemboursement({ pourQui: 'salarie', certain: true }, 'tresorerie')).toMatch(/se rapprochera du justificatif/)
-    expect(suiteDuRemboursement({ pourQui: 'exploitant', certain: false }, 'engagement')).toBeNull()
-    expect(suiteDuRemboursement(null, 'tresorerie')).toBeNull()
-    expect(suiteDuRemboursement({ pourQui: 'salarie', certain: true }, null)).toBeNull()
+    const repas = { nature: 'repas' } as const
+    expect(suiteDuRemboursement(repas, { pourQui: 'exploitant', certain: false }, 'tresorerie')).toMatch(/mouvement personnel/)
+    expect(suiteDuRemboursement(repas, { pourQui: 'salarie', certain: true }, 'tresorerie')).toMatch(/se rapprochera du justificatif/)
+    expect(suiteDuRemboursement(repas, { pourQui: 'exploitant', certain: false }, 'engagement')).toBeNull()
+    expect(suiteDuRemboursement(repas, null, 'tresorerie')).toBeNull()
+    expect(suiteDuRemboursement(repas, { pourQui: 'salarie', certain: true }, null)).toBeNull()
+  })
+
+  // notes-de-frais#1 (relecture du 01/01/2027) : une note de kilomètres n'a jamais de justificatif (la base le refuse) et aucun
+  // moteur ne lit `notes_de_frais` : son remboursement ne « compte » rien, ni « ne se rapproche » d'une pièce qui n'existe pas.
+  it('une note de kilomètres : ni « a compté » ni « se rapprochera », la vérité dite quel que soit le modèle', () => {
+    const km = { nature: 'kilometres' } as const
+    for (const pourQui of [{ pourQui: 'exploitant', certain: true }, { pourQui: 'salarie', certain: true }, null] as const) {
+      for (const mode of ['tresorerie', 'engagement', null] as const) {
+        const suite = suiteDuRemboursement(km, pourQui, mode)
+        expect(suite).toBe(PHRASE_DES_KILOMETRES)
+        expect(suite).not.toMatch(/a compté|comptera|se rapprochera/)
+      }
+    }
+  })
+})
+
+describe('ce que la section dit d’une note de kilomètres', () => {
+  it('soumise, approuvée ou remboursée : elle ne devient ni une pièce ni une écriture ; rien pour une autre nature ni un autre état', () => {
+    for (const etat of ['soumise', 'approuvee', 'remboursee'] as const) {
+      expect(phraseDesKilometres({ nature: 'kilometres', etat })).toBe(PHRASE_DES_KILOMETRES)
+      expect(phraseDesKilometres({ nature: 'repas', etat })).toBeNull()
+    }
+    for (const etat of ['brouillon', 'refusee', 'retiree'] as const) expect(phraseDesKilometres({ nature: 'kilometres', etat })).toBeNull()
+    expect(PHRASE_DES_KILOMETRES).toMatch(/ni une pièce ni une écriture/)
+    expect(PHRASE_DES_KILOMETRES).toMatch(/2035/)
   })
 })
 

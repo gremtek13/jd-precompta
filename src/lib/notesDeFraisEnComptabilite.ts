@@ -135,11 +135,28 @@ export function rangementDuJustificatif(
   return { pourQui, attendu, aRanger, phrases }
 }
 
+// UNE NOTE DE KILOMÈTRES N'ATTEINT RIEN (notes-de-frais#1, relecture du 01/01/2027) : elle n'a jamais de justificatif (la base le
+// refuse, `notes_de_frais_justificatif_des_kilometres`), donc aucun rangement (`seJugeLeJustificatif`), et aucun moteur ne lit
+// `notes_de_frais` (la 2035, le cadre 7, les écritures, le FEC partent des pièces et des véhicules). Son montant n'est donc
+// compté nulle part : l'écran le dit, au lieu de laisser croire qu'il compte — où le reprendre reste au cabinet.
+export const PHRASE_DES_KILOMETRES = 'Note de kilomètres : sans justificatif, elle ne devient ni une pièce ni une écriture, et '
+  + 'rien ne la compte d’elle-même dans la 2035.'
+
+/** Ce que la section dit d'une note de kilomètres soumise, approuvée ou remboursée ; nul pour une autre nature ou un autre état. */
+export function phraseDesKilometres(note: Pick<NoteDeFrais, 'nature' | 'etat'>): string | null {
+  if (note.nature !== 'kilometres') return null
+  return note.etat === 'soumise' || note.etat === 'approuvee' || note.etat === 'remboursee' ? PHRASE_DES_KILOMETRES : null
+}
+
 /**
  * Ce que la confirmation du remboursement ajoute, côté cabinet : ce que deviendra le mouvement qui rembourse. Rien quand on ne
- * sait pas pour qui est la note, ni le modèle du dossier, ni en engagement (le règlement y suit sa pièce).
+ * sait pas pour qui est la note, ni le modèle du dossier, ni en engagement (le règlement y suit sa pièce). Une note de
+ * kilomètres, quels que soient le bénéficiaire et le modèle : que rien ne la compte (`PHRASE_DES_KILOMETRES`).
  */
-export function suiteDuRemboursement(pourQui: PourQuiDeLaNote | null, mode: ModeComptable | null): string | null {
+export function suiteDuRemboursement(
+  note: Pick<NoteDeFrais, 'nature'>, pourQui: PourQuiDeLaNote | null, mode: ModeComptable | null,
+): string | null {
+  if (note.nature === 'kilometres') return PHRASE_DES_KILOMETRES
   if (pourQui === null || mode !== 'tresorerie') return null
   return pourQui.pourQui === 'exploitant'
     ? 'Le virement qui rembourse l’exploitant se classera en mouvement personnel : la dépense a compté à sa date.'
