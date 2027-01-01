@@ -656,8 +656,11 @@ def bilan(lignes):
     verdict et de ligne_en_faute) : le bilan qu'il écrit lui-même, le dernier lu (« 0 en faute / 25 étapes », « BILAN|…|0 / 31 ;
     5 / 5| », ou la ligne en capitales des balayages du catalogue, « FONCTIONS DU DOSSIER PAR D'AUTRES : … · 0 en faute · …
     fonctions », « DEUX SOCIÉTÉS : 934 sondes · 0 en faute »), sinon la somme de ses lignes INVARIANTS (« N en faute / M
-    vérifications ») et de ses mutations qui mordent, sinon ses verdicts « ok »."""
+    vérifications ») et de ses mutations qui mordent, sinon ses verdicts « ok ». Un balayage qui écrit plusieurs lignes en
+    capitales les rend toutes, dans l'ordre (objetsDAilleurs : « OBJETS D'AILLEURS : … ; DEUX SOCIÉTÉS : … » ; seule la
+    seconde paraissait, et ses « sans cible » ne se lisaient dans aucun relevé, prep-12#1)."""
     trouve = None
+    capitales = []
     for l in lignes:
         m = re.search(r'^BILAN\|[^|]*\|(\d+) / (\d+) ; (\d+) / (\d+)', l)
         if m:
@@ -666,7 +669,8 @@ def bilan(lignes):
         if l.startswith(('MUTATIONS|', 'INVARIANTS|', 'mutation|')):
             continue
         if re.search(r"^[A-ZÀ-Ý' ]{8,} : .*\b\d+ en faute\b", l):
-            trouve = l.strip()
+            capitales.append(l.strip())
+            trouve = ' ; '.join(capitales)
             continue
         m = re.search(r'(\d+) en faute / (\d+)( [^|]*)?', l)
         if m:

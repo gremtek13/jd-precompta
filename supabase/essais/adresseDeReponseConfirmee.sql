@@ -15,7 +15,9 @@
 --   - LA CONFIRMATION : au cabinet seul (42501 au client), de la version courante seule, une fois, d'une version qui a une
 --     adresse ; elle ne touche pas au RIB, ni la confirmation du RIB à l'adresse ;
 --   - LA GARDE : une mise à jour qui change autre chose que l'état de l'adresse se refuse ; une version restaurée sans état
---     reçoit l'adresse proposée par son auteur ; les contraintes refusent un état incohérent ;
+--     reçoit l'adresse proposée par son auteur, sauf quand elle reprend inchangée l'adresse de la version qu'elle remplace :
+--     elle en garde alors l'état et qui l'a posée, comme le remplissage — la chaîne d'une sauvegarde d'avant, où le cabinet
+--     redisait l'adresse d'un client, la laisse au client (prep-66#1) ; les contraintes refusent un état incohérent ;
 --   - et que RIEN ne reste en base.
 --
 -- Tout se joue dans des dossiers JETABLES du cabinet du chef, au sein d'un bloc qui s'annule entièrement à la fin
@@ -52,7 +54,9 @@ begin
 
   ids := jsonb_build_object('CLIENT', client, 'CHEF', chef, 'CAB', cabinet,
     'DP', 'a8a00000-0000-4000-8000-0000000066a1', 'DQ', 'a8a00000-0000-4000-8000-0000000066b1',
-    'DR', 'a8a00000-0000-4000-8000-0000000066c1',
+    'DR', 'a8a00000-0000-4000-8000-0000000066c1', 'DS', 'a8a00000-0000-4000-8000-0000000066d1',
+    'RS1', 'a8a00000-0000-4000-8000-0000000066e1', 'RS2', 'a8a00000-0000-4000-8000-0000000066e2',
+    'RS3', 'a8a00000-0000-4000-8000-0000000066e3',
     'ACCES', 'a8a00000-0000-4000-8000-0000000066f1', 'ACCESQ', 'a8a00000-0000-4000-8000-0000000066f2');
 
   select string_agg(n::text, '/') into avant from (values
@@ -66,10 +70,10 @@ begin
       -- se séparent par « §§ », {RENDU} y vaut ce que le précédent a rendu.
 
       -- ══ Le jeu ══════════
-      ('j1', 'jeu', 'trois dossiers jetables : P et Q, basculés, et R, vide, pour la restauration', 'proprietaire',
+      ('j1', 'jeu', 'quatre dossiers jetables : P et Q, basculés, R et S, vides, pour la restauration', 'proprietaire',
         $q$insert into dossiers (id, nom, cabinet_id, ventes_par_les_factures) values
           ('{DP}', 'ESSAI ADRESSE CONFIRMEE P', '{CAB}', true), ('{DQ}', 'ESSAI ADRESSE CONFIRMEE Q', '{CAB}', true),
-          ('{DR}', 'ESSAI ADRESSE CONFIRMEE R', '{CAB}', false)$q$, 'OK', null, null),
+          ('{DR}', 'ESSAI ADRESSE CONFIRMEE R', '{CAB}', false), ('{DS}', 'ESSAI ADRESSE CONFIRMEE S', '{CAB}', false)$q$, 'OK', null, null),
       ('j2', 'jeu', 'les accès « Ventes » du client aux dossiers P et Q', 'proprietaire',
         $q$insert into memberships (id, user_id, dossier_id, role, email, droit_ventes) values
           ('{ACCES}', '{CLIENT}', '{DP}', 'client', 'essai-adresse-confirmee@example.test', true),
@@ -219,6 +223,29 @@ begin
         $q$insert into parametres_facturation (dossier_id, delai_paiement_jours, auteur, adresse_de_reponse_etat, adresse_de_reponse_posee_par)
              values ('{DR}', 30, '{CHEF}', 'proposee', '{CHEF}')$q$,
         '23514', '%parametres_facturation_adresse_de_reponse_posee%', null),
+      -- La chaîne d'une sauvegarde d'avant la migration, réinsérée version après version comme la restauration le fait : le
+      -- client pose son adresse, puis le cabinet change un autre paramètre en la redisant (prep-66#1).
+      ('56', 'fait', 'dans S, le super-administrateur réinsère la version du client, son adresse sans état', 'chef',
+        $q$insert into parametres_facturation (id, dossier_id, delai_paiement_jours, auteur, adresse_de_reponse)
+             values ('{RS1}', '{DS}', 30, '{CLIENT}', 'voleur.essai@example.test')$q$, 'OK', null, null),
+      ('57', 'fait', 'puis celle du cabinet qui la redit, inchangée, sans état', 'chef',
+        $q$insert into parametres_facturation (id, dossier_id, delai_paiement_jours, auteur, adresse_de_reponse, remplace_id)
+             values ('{RS2}', '{DS}', 45, '{CHEF}', 'voleur.essai@example.test', '{RS1}')$q$, 'OK', null, null),
+      ('58', 'controle', 'la version du cabinet qui la redit la garde proposée par le client, comme le remplissage', 'proprietaire',
+        $q$select p.adresse_de_reponse_etat || ' ' || (p.adresse_de_reponse_posee_par = '{CLIENT}') || ' ' || coalesce(p.adresse_de_reponse_confirmee_le::text, 'nul')
+             from parametres_facturation p where p.id = '{RS2}'$q$,
+        'OK', 'proposee true nul', null),
+      ('59', 'controle', 'les envois du cabinet n''en ont aucune (toute la chaîne est proposée) ; le client qui l''a posée, la sienne', 'service',
+        $q$select coalesce(public.adresse_de_reponse_de_l_envoi('{DS}', '{CHEF}'), 'nulle') || ' ' || coalesce(public.adresse_de_reponse_du_dossier('{DS}'), 'nulle')
+               || ' ' || coalesce(public.adresse_de_reponse_de_l_envoi('{DS}', '{CLIENT}'), 'nulle')$q$,
+        'OK', 'nulle nulle voleur.essai@example.test', null),
+      ('60', 'controle', 'une version sans état qui suit une confirmée, son adresse inchangée, en garde la confirmation : l''adresse y était déjà en vigueur', 'chef',
+        $q$insert into parametres_facturation (id, dossier_id, delai_paiement_jours, auteur, adresse_de_reponse, adresse_de_reponse_etat, adresse_de_reponse_posee_par,
+             adresse_de_reponse_confirmee_par, adresse_de_reponse_confirmee_le, remplace_id)
+             values ('{RS3}', '{DS}', 45, '{CHEF}', 'cabinet.s@example.test', 'confirmee', '{CHEF}', '{CHEF}', now(), '{RS2}')§§insert into parametres_facturation (dossier_id, delai_paiement_jours, auteur, adresse_de_reponse, remplace_id)
+             values ('{DS}', 50, '{CLIENT}', 'cabinet.s@example.test', '{RS3}')
+             returning adresse_de_reponse_etat || ' ' || (adresse_de_reponse_posee_par = '{CHEF}') || ' ' || (adresse_de_reponse_confirmee_par = '{CHEF}')$q$,
+        'OK', 'confirmee true true', null),
 
       -- ══ Les mutations ══════════
       ('M4', 'mutation', 'le contrôle 52 rejoué avec l''état « confirmee » donné entier : la réinsertion le garde', 'chef',
@@ -228,7 +255,12 @@ begin
         'OK', 'confirmee', null),
       ('M5', 'mutation', 'le contrôle 55 rejoué avec une adresse : la réinsertion passe', 'chef',
         $q$insert into parametres_facturation (dossier_id, delai_paiement_jours, auteur, adresse_de_reponse, adresse_de_reponse_etat, adresse_de_reponse_posee_par)
-             values ('{DR}', 30, '{CHEF}', 'r@example.test', 'proposee', '{CHEF}')$q$, 'OK', null, null)
+             values ('{DR}', 30, '{CHEF}', 'r@example.test', 'proposee', '{CHEF}')$q$, 'OK', null, null),
+      ('M7', 'mutation', 'le contrôle 58 rejoué sur une version du cabinet qui CHANGE l''adresse : proposée par le cabinet, pour ses seuls envois', 'chef',
+        $q$insert into parametres_facturation (dossier_id, delai_paiement_jours, auteur, adresse_de_reponse, remplace_id)
+             values ('{DS}', 45, '{CHEF}', 'cabinet.s@example.test', '{RS2}')
+             returning adresse_de_reponse_etat || ' ' || (adresse_de_reponse_posee_par = '{CHEF}')$q$,
+        'OK', 'proposee true', null)
     ) as x(num, genre, controle, qui, ordre, code, attendu, cle)
     loop
       ordre := s.ordre;

@@ -24,7 +24,7 @@ begin
   end if;
   if coalesce((select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
                 where p.oid = to_regprocedure('public.garder_parametres_facturation()')), '')
-     <> '04ce5f2c0f22a382a8cc8e70bbb725cd' then
+     <> '569556e77acca021aafa37adbf75c5d3' then
     raise exception 'garder_parametres_facturation n''est plus le corps que la migration a posé : retirer d''abord la migration qui l''a repris.';
   end if;
   if coalesce((select md5(replace(p.prosrc, chr(13), '')) from pg_proc p

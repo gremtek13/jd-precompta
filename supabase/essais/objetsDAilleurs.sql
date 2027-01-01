@@ -31,7 +31,7 @@
 -- chef réel de la réplique est super-administrateur, à qui tout est ouvert).
 --
 -- Sortie : une ligne par paramètre éprouvé, puis le bilan `OBJETS D'AILLEURS : n couples · f en faute · k faute(s) connue(s) ·
--- p prouvés · a aveugles · e exceptions · s sans cible · n fonctions` ; « 0 en faute » et « 0 sans cible » sont exigés
+-- p prouvés · a aveugles · e exceptions · s sans cible · c connus sans cible · n fonctions` ; « 0 en faute » et « 0 sans cible » sont exigés
 -- (`-v detail=1` montre ce que rendent les aveugles). Sur la réplique à 273 (01/12/2026) : 145 couples, 125 fonctions, 0 en faute,
 -- 1 faute connue (ODA-Q1), 102 prouvés, 42 aveugles, 1 exception. Puis la section B (un client de deux sociétés) et son bilan
 -- `DEUX SOCIÉTÉS : n sondes · 0 en faute` (928 sondes). Rejouer après toute migration qui crée une fonction exécutable par
@@ -47,6 +47,15 @@
 -- 103 prouvés, le reste égal. Sur la réplique à 277 (la production du 01/12/2026, la migration appliquée par l'outil), la
 -- faute connue tombée : 147 couples, 126 fonctions, 0 en faute, 0 faute connue, 103 prouvés, 44 aveugles, 1 exception, 0 sans
 -- cible ; DEUX SOCIÉTÉS, 928 sondes, 0 en faute.
+--
+-- 01/01/2027, prep-12#1 : un paramètre sans cible ne se disait que par une ligne que le banc des préparées ne lisait pas, et la
+-- production en portait déjà dix-huit (notes de frais, demandes, échéances de cotisation, relevé, sortie d'un bien… ; dix-sept
+-- entrées, `enregistrer_note_de_frais` ayant deux signatures). Ils forment la liste fermée `oda_sans_cible_connus`, comptée au
+-- bilan (« connus sans cible ») ; tout autre paramètre sans cible ni exception sort sous « *** EN FAUTE *** », que le banc lit.
+-- Les paramètres des préparées y entrent sous condition : l'exception de la 12 (`p_identifiant_fichier`) et celles de la 20
+-- (`p_compte`), la cible de la 15 (`p_affectation_id`). Sur une copie de la réplique à 352 : 0 sans cible, 18 connus sans cible ;
+-- la 12 appliquée, une exception de plus ; la chaîne entière appliquée, 0 sans cible ; l'exception de la 12 retirée, l'essai
+-- EN FAUTE.
 
 begin;
 do $$ begin
@@ -85,7 +94,7 @@ insert into oda_cibles (param, tbl) values
   ('p_pieces','pieces'), ('p_prevision_id','previsions_publiees'), ('p_proposition_id','justificatifs_proposes'),
   ('p_regime_id','regimes_ereporting'), ('p_situation_id','situations_publiees'), ('p_transmission_id','transmissions_factures'),
   ('p_vehicule_id','vehicules'), ('p_version_id','parametres_facturation'), ('p_reprise_de','revision_justifications'),
-  ('p_autre_lettre','lettres_de_mission');
+  ('p_autre_lettre','lettres_de_mission'), ('p_affectation_id','affectations_du_resultat');
 insert into oda_cibles (param, fonction, tbl) values
   ('p_import_id','retirer_import','imports_factures'),
   ('p_import_id','retirer_import_assurance_maladie','imports_assurance_maladie'),
@@ -110,6 +119,32 @@ create temp table oda_exceptions (fonction text not null, param text not null, r
 insert into oda_exceptions values
   ('empreinte_exercice_forme_2', 'p_valide_par',
    'un compte (l''auteur de la validation), pas un objet ; la fonction calcule une empreinte et ne lit rien par lui');
+-- Celles des migrations préparées, posées sous condition que leur fonction soit en base : le bilan d'avant leur collage reste
+-- celui de la production (prep-12#1, 01/01/2027).
+insert into oda_exceptions
+  select 'declarer_ereporting_hors_application', 'p_identifiant_fichier',
+         'l''identifiant du fichier FRR tiré par l''application au téléchargement (e6b, la préparée 12), pas l''objet d''un dossier : la fonction juge l''accès d''abord, puis n''en juge que l''unicité DANS le dossier appelé (son rang 20, la clé unique (dossier_id, identifiant_fichier))'
+   where to_regprocedure('public.declarer_ereporting_hors_application(uuid, text, date, date, uuid, uuid, text, jsonb, text, uuid)') is not null;
+insert into oda_exceptions
+  select f, 'p_compte',
+         'un compte, pas l''objet d''un dossier (C7, la préparée 20) : l''autorité sur le compte (deux_facteurs_autorite) se juge avant tout, le même refus pour le compte d''un autre cabinet que pour un compte inexistant ; éprouvé par deuxFacteurs.sql (DF6)'
+    from unnest(array['exiger_deux_facteurs', 'lever_deux_facteurs', 'retirer_second_facteur']) f
+   where to_regprocedure('public.' || f || '(uuid)') is not null;
+
+-- LES PARAMÈTRES SANS CIBLE QUE LA PRODUCTION PORTAIT DÉJÀ (relevés sur la réplique à 352, le 01/01/2027, prep-12#1) : l'objet
+-- d'un dossier que ce balayage ne vise pas encore. Comptés à part, jamais tus, à pourvoir d'une cible ou d'une exception
+-- motivée, sur une réplique. Tout AUTRE paramètre sans cible ni exception est EN FAUTE, et une entrée de cette liste qui n'est
+-- plus sans cible l'est aussi : la liste se tient au couple près.
+create temp table oda_sans_cible_connus (fonction text not null, param text not null, primary key (fonction, param)) on commit drop;
+insert into oda_sans_cible_connus values
+  ('approuver_note_de_frais', 'p_note_id'), ('clore_demande', 'p_demande_id'), ('ecrire_solde_d_ouverture', 'p_compte_bancaire_id'),
+  ('ecrire_sortie_d_immobilisation', 'p_sortie_id'), ('enregistrer_note_de_frais', 'p_note_id'),
+  ('rembourser_note_de_frais', 'p_note_id'), ('refuser_note_de_frais', 'p_note_id'), ('relancer_demande', 'p_demande_id'),
+  ('repondre_a_la_demande', 'p_demande_id'), ('retirer_echeance_de_cotisation', 'p_mouvement_lu'),
+  ('retirer_import_de_releve', 'p_compte_bancaire_id'), ('retirer_import_de_releve', 'p_controle_id'),
+  ('retirer_note_de_frais', 'p_note_id'), ('retirer_paiement_declare', 'p_paiement_id'),
+  ('reunir_echeances_de_cotisation', 'p_gardee_id'), ('reunir_echeances_de_cotisation', 'p_retiree_id'),
+  ('soumettre_note_de_frais', 'p_note_id');
 
 -- Les fautes CONNUES, fichées au cabinet : comptées à part, jamais tues. Toute autre faute fait échouer l'essai. ODA-Q1 ne
 -- l'est que tant que la base porte le corps d'avant `transmission_d_ailleurs_introuvable` : son marqueur dans le corps la retire.
@@ -346,15 +381,34 @@ select fonction || '(' || param || ') : ' ||
             else 'aveugle' end as "COUPLES"
   from oda_verdicts v group by fonction, oid, param order by 1;
 
-select 'SANS CIBLE NI EXCEPTION : ' || c.fonction || '(' || c.param || ')' as "EN FAUTE"
+-- Un paramètre sans cible ni exception, hors de la liste des connus, sous la marque que lit le banc des préparées
+-- (outils/preparees/banc.py, `ligne_en_faute`) : une préparée qui en ajoute un s'y voit EN FAUTE (prep-12#1) ; de même une
+-- entrée de la liste des connus qui n'est plus sans cible (sa cible posée, sa fonction partie) : la retirer de la liste.
+select 'SANS CIBLE NI EXCEPTION : ' || c.fonction || '(' || c.param || ') *** EN FAUTE ***' as "EN FAUTE"
   from oda_couples c
- where c.cible is null and not exists (select 1 from oda_exceptions e where e.fonction = c.fonction and e.param = c.param);
+ where c.cible is null and not exists (select 1 from oda_exceptions e where e.fonction = c.fonction and e.param = c.param)
+   and not exists (select 1 from oda_sans_cible_connus k where k.fonction = c.fonction and k.param = c.param)
+union all
+select 'CONNU SANS CIBLE, QUI NE L''EST PLUS : ' || k.fonction || '(' || k.param || ') *** EN FAUTE ***'
+  from oda_sans_cible_connus k
+ where not exists (select 1 from oda_couples c where c.fonction = k.fonction and c.param = k.param and c.cible is null
+                     and not exists (select 1 from oda_exceptions e where e.fonction = c.fonction and e.param = c.param))
+ order by 1;
+select 'connu sans cible, à pourvoir : ' || c.fonction || '(' || c.param || ')' as "CONNUS SANS CIBLE"
+  from oda_couples c
+ where c.cible is null and not exists (select 1 from oda_exceptions e where e.fonction = c.fonction and e.param = c.param)
+   and exists (select 1 from oda_sans_cible_connus k where k.fonction = c.fonction and k.param = c.param)
+ order by 1;
 
-select format('OBJETS D''AILLEURS : %s couples · %s en faute · %s faute(s) connue(s) · %s prouvés · %s aveugles · %s exceptions · %s sans cible · %s fonctions',
+select format('OBJETS D''AILLEURS : %s couples · %s en faute · %s faute(s) connue(s) · %s prouvés · %s aveugles · %s exceptions · %s sans cible · %s connus sans cible · %s fonctions',
   count(*), count(*) filter (where k = 'FAUTE' and not connue), count(*) filter (where k = 'FAUTE' and connue), count(*) filter (where k = 'PROUVÉ'), count(*) filter (where k = 'AVEUGLE'),
   (select count(*) from oda_exceptions),
   (select count(*) from oda_couples c where c.cible is null
-     and not exists (select 1 from oda_exceptions e where e.fonction = c.fonction and e.param = c.param)),
+     and not exists (select 1 from oda_exceptions e where e.fonction = c.fonction and e.param = c.param)
+     and not exists (select 1 from oda_sans_cible_connus k where k.fonction = c.fonction and k.param = c.param)),
+  (select count(*) from oda_couples c where c.cible is null
+     and not exists (select 1 from oda_exceptions e where e.fonction = c.fonction and e.param = c.param)
+     and exists (select 1 from oda_sans_cible_connus k where k.fonction = c.fonction and k.param = c.param)),
   (select count(distinct oid) from oda_couples where cible is not null)) as "BILAN"
   from (select oid, param, case when bool_or(verdict = 'FAUTE') then 'FAUTE' when bool_or(verdict = 'PROUVÉ') then 'PROUVÉ'
                                 else 'AVEUGLE' end k,

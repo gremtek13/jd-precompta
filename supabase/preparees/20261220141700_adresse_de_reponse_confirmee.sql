@@ -24,7 +24,9 @@
 --      client « Ventes », proposée. Le reste du corps, à la lettre : aucun refus ne change ni ne bouge.
 --   3. `garder_parametres_facturation` REMPLACÉE (md5 6ee94e98…) : une seconde mise à jour admise, la confirmation de l'adresse
 --      proposée de la version courante, une fois, rien d'autre de changé ; une version insérée sans l'état de son adresse — la
---      restauration d'une sauvegarde d'avant cette migration — la reçoit PROPOSÉE par son auteur. Le message d'hier, à la lettre.
+--      restauration d'une sauvegarde d'avant cette migration — la reçoit comme le remplissage : reprise inchangée de la version
+--      qu'elle remplace, elle en garde l'état et qui l'a posée ; sinon PROPOSÉE par son auteur, jamais confirmée d'office. Le
+--      message d'hier, à la lettre.
 --   4. `confirmer_adresse_de_reponse(dossier, version)` : le cabinet du dossier seul confirme l'adresse proposée de la version
 --      courante, sous le verrou des paramètres du dossier, comme `confirmer_rib`.
 --   5. `adresse_de_reponse_du_dossier(dossier)` REMPLACÉE (md5 fa3add11…) : l'adresse EN VIGUEUR — celle de la version courante si
@@ -465,6 +467,8 @@ create or replace function public.garder_parametres_facturation()
  language plpgsql
  set search_path to 'public'
 as $function$
+declare
+  v_avant public.parametres_facturation;
 begin
   if tg_op = 'DELETE' then
     if not exists (select 1 from public.dossiers d where d.id = old.dossier_id) then
@@ -497,13 +501,25 @@ begin
     raise exception 'Une version des paramètres de facturation en remplace une de son dossier.' using errcode = '23514';
   end if;
   -- MAIL-REPONSE-Q2 (C) : une version insérée avec une adresse mais sans son état — la restauration d'une sauvegarde d'avant la
-  -- migration `adresse_de_reponse_confirmee` — la reçoit PROPOSÉE par son auteur : elle ne vaut pour un autre envoi que les
-  -- siens qu'une fois confirmée par le cabinet.
+  -- migration `adresse_de_reponse_confirmee`, qui réinsère la chaîne version après version — la reçoit comme le remplissage l'a
+  -- donnée aux versions déjà en base : reprise inchangée de la version qu'elle remplace, elle en garde l'état, qui l'a posée et
+  -- sa confirmation (prep-66#1 : la version du cabinet qui redisait l'adresse d'un client ne se l'attribue pas) ; sinon, elle
+  -- n'est que PROPOSÉE par son auteur, jamais confirmée d'office : elle ne vaut pour un autre envoi que les siens qu'une fois
+  -- confirmée par le cabinet.
   if new.adresse_de_reponse is not null and new.adresse_de_reponse_etat is null then
-    new.adresse_de_reponse_etat := 'proposee';
-    new.adresse_de_reponse_posee_par := coalesce(new.adresse_de_reponse_posee_par, new.auteur);
-    new.adresse_de_reponse_confirmee_par := null;
-    new.adresse_de_reponse_confirmee_le := null;
+    select * into v_avant from public.parametres_facturation p where p.id = new.remplace_id and p.dossier_id = new.dossier_id;
+    if v_avant.id is not null and v_avant.adresse_de_reponse is not distinct from new.adresse_de_reponse
+       and v_avant.adresse_de_reponse_etat is not null then
+      new.adresse_de_reponse_etat := v_avant.adresse_de_reponse_etat;
+      new.adresse_de_reponse_posee_par := v_avant.adresse_de_reponse_posee_par;
+      new.adresse_de_reponse_confirmee_par := v_avant.adresse_de_reponse_confirmee_par;
+      new.adresse_de_reponse_confirmee_le := v_avant.adresse_de_reponse_confirmee_le;
+    else
+      new.adresse_de_reponse_etat := 'proposee';
+      new.adresse_de_reponse_posee_par := coalesce(new.adresse_de_reponse_posee_par, new.auteur);
+      new.adresse_de_reponse_confirmee_par := null;
+      new.adresse_de_reponse_confirmee_le := null;
+    end if;
   end if;
   return new;
 end
@@ -625,7 +641,7 @@ begin
     raise exception 'enregistrer_parametres_facturation n''est pas celle que la migration pose.';
   end if;
   if (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p where p.oid = 'public.garder_parametres_facturation()'::regprocedure)
-       <> '04ce5f2c0f22a382a8cc8e70bbb725cd'
+       <> '569556e77acca021aafa37adbf75c5d3'
      or (select p.prosecdef from pg_proc p where p.oid = 'public.garder_parametres_facturation()'::regprocedure)
      or not exists (select 1 from pg_trigger t where t.tgrelid = 'public.parametres_facturation'::regclass
                      and t.tgname = 'parametres_facturation_gardes' and not t.tgisinternal and t.tgenabled = 'O'

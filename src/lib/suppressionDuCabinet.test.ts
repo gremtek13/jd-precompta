@@ -4,6 +4,7 @@ import {
   CHAMP_DU_CHEF_CONFIRME, MARQUEUR_DU_CHEF_A_CONFIRMER, chefAConfirmerDe, chefAConfirmerDuRefus, corpsDeLaSuppression,
   descriptionDeLaSuppressionAvecSonChef, phraseDesReglesDuCabinet, REGLES_PARTENT_AVEC_LE_CABINET_EN_BASE,
 } from './suppressionDuCabinet'
+import { migrationRangee } from '../test/schema'
 
 // CABNEUF-Q1 (A) : ce que « Comptes master » lit du refus de `delete-cabinet`, et ce qu'il envoie au second appel ; les deux noms
 // de champ confrontés à la source de la fonction.
@@ -42,10 +43,15 @@ describe('le chef à confirmer', () => {
 })
 
 // Relecture adverse du 25/12/2026 : la confirmation nomme les règles apprises « pour tout le cabinet » — tant que la préparée n° 101
-// n'est pas collée, elles retiennent le cabinet ; collée, elles partent avec lui. Les deux états joués.
+// n'est pas collée, elles retiennent le cabinet ; collée, elles partent avec lui. Les deux états joués (ici, et sur l'écran par
+// SuperAdminPage.test.tsx).
 describe('les règles apprises « pour tout le cabinet », dites par la confirmation', () => {
-  it('le drapeau de la préparée n° 101 reste baissé tant qu’elle n’est pas dans l’export', () => {
-    expect(REGLES_PARTENT_AVEC_LE_CABINET_EN_BASE).toBe(false)
+  // prep-101#1 (01/01/2027) : rien ne forçait la levée du drapeau ; la 101 collée et rangée, drapeau baissé, la confirmation
+  // annonçait un refus pendant que la suppression passait et emportait les règles. Le drapeau suit désormais le rangement de son
+  // fichier dans supabase/schema/ : levé dans le même commit, ou ce test tombe (outils/preparees/tableau.json, la 101,
+  // « drapeaux_au_rangement »).
+  it('le drapeau de la préparée n° 101 suit son rangement dans l’export : baissé tant qu’elle n’y est pas, levé dans le même commit', () => {
+    expect(REGLES_PARTENT_AVEC_LE_CABINET_EN_BASE).toBe(migrationRangee('regles_du_cabinet_avec_lui'))
   })
   it('elles retiennent le cabinet (101 pas collée) : comptées, accordées, leur remède nommé', () => {
     expect(phraseDesReglesDuCabinet({ etat: 'lue', nombre: 1 }, false))

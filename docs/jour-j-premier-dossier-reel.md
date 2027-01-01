@@ -69,8 +69,9 @@ seize passes depuis le 25/12/2026, l'assurance maladie et le bien repris toujour
     (l'application, `receive-email`, `plateforme-agreee`), `receive-email` PUIS `plateforme-agreee` redéployées, et seulement ensuite la
     migration, par l'outil ;
   - **101** `regles_du_cabinet_avec_lui` (REGLESCAB) : les règles apprises pour tout le cabinet partent avec lui (la clé de
-    `tiers_categories_cabinet` sur son cabinet, en cascade) ; le cabinet la colle (elle retire la clé pour la reposer), sur son accord,
-    puis `REGLES_PARTENT_AVEC_LE_CABINET_EN_BASE` levé ;
+    `tiers_categories_cabinet` sur son cabinet, en cascade) ; le cabinet la colle (elle retire la clé pour la reposer), sur son accord ;
+    `REGLES_PARTENT_AVEC_LE_CABINET_EN_BASE` se lève dans le commit même qui range son fichier, préparé avant le collage, poussé sitôt
+    le collage vérifié, aucun cabinet supprimé entre les deux (docs/conceptions/60-…, « Ajout du 01/01/2027 ») ;
   - **217** `refus_sans_numero_des_avoirs_de_reprise` (PATIENTSQL-Q6 (A), accord donné, remise au cabinet le 29/12/2026) : le cabinet
     la colle (le corps porte un mot de suppression), puis `REFUS_SANS_NUMERO_DES_AVOIRS_DE_REPRISE_EN_BASE` levé ;
   - **218** `refus_sans_numero_au_plafond_d_un_avoir` (PATIENTSQL-Q7 (A)) : le cabinet la colle, APRÈS la 217 (sa garde de tête la

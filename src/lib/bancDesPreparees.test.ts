@@ -20,6 +20,7 @@ interface Preparee {
   talon?: boolean
   retour_en_deux_temps?: boolean
   ecarts_voulus?: string[]
+  drapeaux_au_rangement?: string[]
 }
 interface Tableau {
   communs: string[]
@@ -248,6 +249,49 @@ describe('le tableau du banc des migrations préparées', () => {
     const banc = lire('outils/preparees/banc.py')
     expect(banc).toContain("TABLEAU['tous']")
     expect(banc).toContain("'tous'")
+  })
+
+  it('lie chaque drapeau levé au rangement d’une préparée à ce rangement, par un test (prep-101#1)', () => {
+    // « drapeaux_au_rangement » : le drapeau se lève dans le commit même où le fichier de la préparée entre dans supabase/schema/.
+    // Chacun est déclaré une fois dans src/, et un test l'égale à `migrationRangee` du nom de sa préparée : rangée sans lui, la
+    // suite tombe. Un plancher : la 101, dont la confirmation de « Supprimer ce cabinet » disait faux, drapeau baissé sur la base
+    // qui la porte.
+    const sources = (readdirSync(new URL('src/', RACINE), { recursive: true }) as string[])
+      .filter((f) => /\.(ts|tsx)$/.test(f))
+      .map((f) => ({ f, texte: lire(`src/${f}`) }))
+    const avec = tableau.preparees.filter((p) => p.drapeaux_au_rangement)
+    expect(avec.map((p) => p.no)).toContain('101')
+    for (const p of avec) {
+      const nom = p.fichier.replace(/^\d{14}_/, '').replace(/\.sql$/, '')
+      expect(p.drapeaux_au_rangement?.length, p.no).toBeGreaterThan(0)
+      for (const d of p.drapeaux_au_rangement ?? []) {
+        const declarations = sources.filter((s) => !/\.test\.tsx?$/.test(s.f) && new RegExp(`export const ${d} = (true|false)\\b`).test(s.texte))
+        expect(declarations.map((s) => s.f), d).toHaveLength(1)
+        const liens = sources.filter((s) => /\.test\.tsx?$/.test(s.f) && s.texte.includes(`expect(${d}).toBe(migrationRangee('${nom}'))`))
+        expect(liens.length, `${p.no} ${d}`).toBeGreaterThan(0)
+      }
+    }
+  })
+
+  it('fait voir au banc un paramètre sans cible de l’essai des objets d’ailleurs (prep-12#1)', () => {
+    // objetsDAilleurs.sql est un commun de chaque préparée : un paramètre uuid qu'il ne vise pas ne se disait que par une ligne
+    // que `ligne_en_faute` ne lisait pas. La ligne porte la marque « *** EN FAUTE *** », hors de la liste fermée des sans cible
+    // connus ; et une exception posée sous condition de sa fonction nomme une signature qu'une préparée pose, sinon elle ne
+    // s'appliquerait jamais et le banc serait en faute au collage.
+    expect(tableau.communs).toContain('objetsDAilleurs')
+    const oda = lire('supabase/essais/objetsDAilleurs.sql')
+    expect(oda).toMatch(/'SANS CIBLE NI EXCEPTION : ' \|\| c\.fonction \|\| '\(' \|\| c\.param \|\| '\) \*\*\* EN FAUTE \*\*\*'/)
+    expect(oda).toMatch(/'CONNU SANS CIBLE, QUI NE L''EST PLUS : ' [^\n]*\*\*\* EN FAUTE \*\*\*'/)
+    expect(lire('outils/preparees/banc.py')).toMatch(/\\\*\\\*\\\* EN FAUTE \\\*\\\*\\\*/)
+    const preparees = fichiersPrepares.map((f) => lire(`supabase/preparees/${f}`)).join('\n')
+    const signatures = [...oda.matchAll(/to_regprocedure\('public\.([a-z_0-9]+\([^)]*\))'\) is not null/g)].map((m) => m[1])
+    expect(signatures).toEqual(['declarer_ereporting_hors_application(uuid, text, date, date, uuid, uuid, text, jsonb, text, uuid)'])
+    for (const s of signatures) expect(preparees, s).toContain(`function public.${s}`)
+    const deLaVingt = oda.match(/from unnest\(array\[([^\]]*)\]\) f\s+where to_regprocedure\('public\.' \|\| f \|\| '\(uuid\)'\) is not null/)
+    expect(deLaVingt?.[1]).toBe("'exiger_deux_facteurs', 'lever_deux_facteurs', 'retirer_second_facteur'")
+    for (const f of ['exiger_deux_facteurs', 'lever_deux_facteurs', 'retirer_second_facteur']) {
+      expect(preparees, f).toContain(`create function public.${f}(p_compte uuid)`)
+    }
   })
 
   it('coupe un retour en deux temps là où il le dit, et pose le talon pour C7 seule', () => {

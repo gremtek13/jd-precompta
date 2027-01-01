@@ -748,3 +748,26 @@ production `490a58e2…`. Dérive 277 `cfbac72a…`, socle 85 `5e5d02c4…` et i
 remplacé), égaux sur une copie de `replique_276` portée à 277 (`replique_277`, gardée) ; `objetsDAilleurs.sql` 147 couples, 0 en faute,
 0 faute connue, 103 prouvés ; `abandonTransmission.sql` 13/13 ; `ventesClient.sql` 90 verdicts, 0 en faute. Son retour reste dans
 `supabase/preparees/retour/`. Le reste du tableau : 17 préparées.
+
+## Ajout du 01/01/2027 : la 101, son drapeau levé dans le commit qui la range (prep-101#1)
+
+La 101 (`regles_du_cabinet_avec_lui`, REGLESCAB, à coller sur l'accord du cabinet) fait partir en cascade avec un cabinet ses règles
+apprises « pour tout le cabinet ». La confirmation de « Supprimer ce cabinet » (`SuperAdminPage`, `phraseDesReglesDuCabinet`) les dit
+selon `REGLES_PARTENT_AVEC_LE_CABINET_EN_BASE` : baissé, « … le retiennent encore en base : … la suppression est refusée » ; levé,
+« Partent aussi avec lui, sans retour : … ». Rien ne forçait sa levée : la 101 collée, le drapeau baissé, la confirmation annonçait un
+refus pendant que la suppression passait et emportait les règles. L'ordre, le jour de la 101 :
+
+1. **Avant le collage**, le commit se prépare sur la branche de la session, trois changements ensemble : le fichier rangé dans
+   `supabase/schema/` sous la version de sa ligne d'historique, texte inchangé ; dans `src/lib/sauvegarde.ts`, la relation
+   `tiers_categories_cabinet → cabinets` en `aLaSuppression: 'cascade'` (`sauvegardeRelations.test.ts` la confronte à l'export) ;
+   `REGLES_PARTENT_AVEC_LE_CABINET_EN_BASE` levé (`suppressionDuCabinet.test.ts` l'égale à `migrationRangee('regles_du_cabinet_avec_lui')`).
+   L'un sans les autres, la suite tombe.
+2. **Le collage** : le cabinet colle la 101 dans une transaction, avec sa ligne d'historique ; la session vérifie l'empreinte de
+   l'historique et rejoue les trois contrôles de l'export.
+3. **Sitôt le collage vérifié**, le commit se pousse et se fusionne, et la session vérifie la mise en ligne ; aucun cabinet ne se
+   supprime entre le collage et cette mise en ligne (le super-administrateur seul le peut).
+
+Ni avant — levé sur une base qui ne la porte pas, la confirmation dirait « partent avec lui » d'un cabinet que la base refuse (le 409
+de `delete-cabinet` nomme alors les règles, rien ne se perd), et le test le refuse —, ni après. `SuperAdminPage.test.tsx` joue les deux
+états de la confirmation ; `outils/preparees/tableau.json` nomme le drapeau sous `drapeaux_au_rangement` de la 101, que
+`bancDesPreparees.test.ts` lie à son test. `delete-cabinet` n'a rien à changer : il ne lit les règles qu'après un refus (23503).
