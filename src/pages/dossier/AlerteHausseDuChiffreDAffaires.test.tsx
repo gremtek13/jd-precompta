@@ -141,6 +141,20 @@ describe('l’alerte de la Vue d’ensemble', () => {
     expect(await screen.findByText(faux.refus)).toBeTruthy()
     expect(screen.getByText(TITRE_DE_L_ALERTE)).toBeTruthy()
   })
+
+  // alerte-ca#1 (relecture du 01/01/2027) : la relecture qui suit le geste revient illisible ; la ligne discrète remplace l'alerte,
+  // et le refus (ou la phrase de la coupure, qui dit l'issue inconnue) se disait sous l'alerte seule : il se taisait.
+  it('un refus de la base suivi d’une relecture illisible : le refus se dit encore', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    faux.refus = 'La connexion a été coupée : la marque a peut-être été enregistrée.'
+    faux.lectures = [{ etat: 'lue', hausse }, { etat: 'illisible', motif: 'coupée' }]
+    render(<AlerteHausseDuChiffreDAffaires dossier={DOSSIER} />)
+    const bouton = await screen.findByRole('button', { name: LIBELLE_MARQUER_VUE })
+    await act(async () => { fireEvent.click(bouton) })
+    expect(await screen.findByText(ILLISIBLE_DANS_LA_VUE)).toBeTruthy()
+    expect(screen.getByText(faux.refus)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: LIBELLE_MARQUER_VUE })).toBeNull()
+  })
 })
 
 // LA VUE D'ENSEMBLE RESTÉE OUVERTE D'UN TRIMESTRE À L'AUTRE (relecture du 19/12/2026, lib/jourDeParis.ts) : le jour du dernier
