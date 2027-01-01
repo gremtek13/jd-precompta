@@ -350,6 +350,29 @@ describe('CotisationsTab — retirer une échéance dit ce que ça défait, et p
     expect(faux.rpcs).toEqual([])
   })
 
+  // scen-cotisations-annee#1, sql-echeances#1 (relecture du 01/01/2027) : l'avis rattaché redevient libre (`on delete set null`),
+  // ce que la 215 dit nommé par la confirmation ; seule la réunion le nommait.
+  it('nomme l’avis rattaché, qui redevient non rattaché ; sans avis, rien n’en est dit', async () => {
+    faux.cotisations = [cotisation()]
+    faux.documents = [{
+      id: 'doc-1', dossier_id: 'dossier-de-test', sous_dossier_id: null, storage_path: 'dossier-de-test/documents/avis.pdf',
+      storage_hash: 'h', nom_fichier: 'appel-2026.pdf', categorie: 'cotisation', attached_to_cotisation_id: 'cot-1',
+      created_at: '2026-03-01T09:00:00Z',
+    }]
+    let message = ''
+    vi.spyOn(window, 'confirm').mockImplementation((m?: string) => { message = m ?? ''; return false })
+    monter()
+    await cliquerRetirer()
+    expect(message).toMatch(/Aucun mouvement bancaire ne la paie\. Son avis « appel-2026\.pdf » redevient non rattaché\.$/)
+    expect(faux.rpcs).toEqual([])
+
+    cleanup()
+    faux.documents = []
+    monter()
+    await cliquerRetirer()
+    expect(message).not.toContain('Son avis')
+  })
+
   it('dit qu’aucun mouvement ne la paie, quand le relevé est lu en entier', async () => {
     faux.cotisations = [cotisation()]
     let message = ''
