@@ -110,7 +110,7 @@ function CarteDuDepart({ dossierId, dossierNom, lecture: lu, onDepartEcrit }: {
             <p className="muted" style={{ marginTop: -8 }}>
               Au départ d’un client, le cabinet choisit entre deux voies.
             </p>
-            <p data-testid="voie-remise">{ceQueDitLaRemise({ exercices: lue.exercices, manquants })}</p>
+            <p data-testid="voie-remise">{ceQueDitLaRemise({ exercices: lue.exercices, manquants, conservation: lue.conservation, jour: aujourdHuiAParis() })}</p>
             <p data-testid="voie-conservation">{ceQueDitLaConservation({ conservation: lue.conservation, aPoser })}</p>
             {estChef ? (
               <>

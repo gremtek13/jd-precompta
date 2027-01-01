@@ -140,12 +140,26 @@ describe('les refus avant le clic', () => {
 
 describe('les mots de la carte et des confirmations', () => {
   it('la remise dit les paquets qui manquent, ou qu’il n’y en a pas', () => {
-    expect(ceQueDitLaRemise({ exercices: [exercice(2025), exercice(2026)], manquants: [2026] }))
+    const hors = { conservation: null, jour: '2027-03-01' }
+    expect(ceQueDitLaRemise({ ...hors, exercices: [exercice(2025), exercice(2026)], manquants: [2026] }))
       .toContain('Il manque le paquet de l’exercice 2026 : la suppression attend ce téléchargement.')
-    expect(ceQueDitLaRemise({ exercices: [exercice(2025), exercice(2026)], manquants: [2025, 2026] }))
+    expect(ceQueDitLaRemise({ ...hors, exercices: [exercice(2025), exercice(2026)], manquants: [2025, 2026] }))
       .toContain('Il manque les paquets des exercices 2025, 2026')
-    expect(ceQueDitLaRemise({ exercices: [exercice(2026)], manquants: [] })).toContain('Tous les paquets sont téléchargés')
-    expect(ceQueDitLaRemise({ exercices: [], manquants: [] })).toContain('aucun exercice n’est validé')
+    expect(ceQueDitLaRemise({ ...hors, exercices: [exercice(2026)], manquants: [] })).toContain('Tous les paquets sont téléchargés : la suppression est possible.')
+    expect(ceQueDitLaRemise({ ...hors, exercices: [], manquants: [] })).toContain('aucun exercice n’est validé')
+  })
+
+  it('la remise ne dit pas la suppression possible sous une conservation qui court (depart-du-client#1)', () => {
+    // La base refuse la suppression d'un dossier conservé (garder_depart_du_dossier, 23514) : la carte ne l'annonce pas.
+    const conserve = { conservation: conservation('2036-12-31'), jour: '2027-03-01' }
+    const tous = ceQueDitLaRemise({ ...conserve, exercices: [exercice(2026)], manquants: [] })
+    expect(tous).not.toContain('la suppression est possible')
+    expect(tous).toContain('Tous les paquets sont téléchargés ; le dossier est conservé jusqu’au 31/12/2036 : il ne se supprime pas avant')
+    const manque = ceQueDitLaRemise({ ...conserve, exercices: [exercice(2025), exercice(2026)], manquants: [2026] })
+    expect(manque).toContain('la suppression attend ce téléchargement, et le dossier, conservé jusqu’au 31/12/2036, ne se supprime pas avant.')
+    // Une conservation échue ne retient plus rien : la phrase d'hier.
+    expect(ceQueDitLaRemise({ conservation: conservation('2026-12-31'), jour: '2027-03-01', exercices: [exercice(2016)], manquants: [] }))
+      .toContain('la suppression est possible.')
   })
 
   it('la conservation dit son terme, posée ou à poser', () => {

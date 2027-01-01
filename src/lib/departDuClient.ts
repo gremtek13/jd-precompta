@@ -153,8 +153,11 @@ export function termeAPoser(exercices: readonly ExerciceValideDuDepart[]): { der
 
 export const TITRE_DE_LA_CARTE = 'Le départ du client'
 
-/** Ce que fait la première voie, et ce qui lui manque. */
-export function ceQueDitLaRemise(p: { exercices: readonly ExerciceValideDuDepart[]; manquants: readonly number[] }): string {
+/** Ce que fait la première voie, et ce qui lui manque ; une conservation qui court au jour de Paris retient aussi la suppression
+ *  (la base la refuse, `garder_depart_du_dossier`) : la carte ne l'annonce donc pas possible (depart-du-client#1). */
+export function ceQueDitLaRemise(p: {
+  exercices: readonly ExerciceValideDuDepart[]; manquants: readonly number[]; conservation: ConservationEnCours | null; jour: string
+}): string {
   if (p.exercices.length === 0) {
     return 'Remettre les archives puis supprimer : aucun exercice n’est validé, il n’y a pas de paquet d’archive à remettre — '
       + 'la suppression (zone dangereuse, plus bas) retire le dossier comme aujourd’hui.'
@@ -162,10 +165,18 @@ export function ceQueDitLaRemise(p: { exercices: readonly ExerciceValideDuDepart
   const debut = 'Remettre les archives puis supprimer : télécharger le paquet d’archive de chaque exercice validé (onglet '
     + 'Écritures, « Paquet d’archive »), le remettre au client, à qui revient l’obligation de le garder dix ans, puis supprimer '
     + 'le dossier (zone dangereuse, plus bas).'
-  if (p.manquants.length === 0) return `${debut} Tous les paquets sont téléchargés : la suppression est possible.`
+  const conserveJusquAu = p.conservation !== null && p.conservation.jusqu_au >= p.jour ? dateDite(p.conservation.jusqu_au) : null
+  if (p.manquants.length === 0) {
+    return conserveJusquAu === null
+      ? `${debut} Tous les paquets sont téléchargés : la suppression est possible.`
+      : `${debut} Tous les paquets sont téléchargés ; le dossier est conservé jusqu’au ${conserveJusquAu} : il ne se supprime pas `
+        + 'avant (la levée de la conservation rouvre la suppression).'
+  }
   const n = p.manquants.length
   return `${debut} ${n === 1 ? 'Il manque le paquet de l’exercice' : 'Il manque les paquets des exercices'} ${p.manquants.join(', ')} : `
-    + 'la suppression attend ce téléchargement.'
+    + (conserveJusquAu === null
+      ? 'la suppression attend ce téléchargement.'
+      : `la suppression attend ce téléchargement, et le dossier, conservé jusqu’au ${conserveJusquAu}, ne se supprime pas avant.`)
 }
 
 /** Ce que fait la seconde voie, selon qu'elle est posée ou non. */
