@@ -64635,3 +64635,128 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
 - **Un fichier se télécharge par `lib/telechargement.ts` seulement** (l'adresse libérée après une minute, Safari iOS ; `telechargementsDifferes.test.ts`) ; un état CSV
   qu'un tableur ouvre passe `lib/csvPourTableur.ts` (CWE-1236), le FEC, ACD, le texte délimité et la fiche client restant à l'octet → « DIX AGENTS EN PARALLÈLE, SUITE ».
 ````
+
+### 01/01/2027 — SIX RELECTURES ADVERSES ET LES CORRECTIONS DU JOUR, PREMIÈRE PARTIE
+
+Sur la demande du cabinet (« le maximum d'agents, rattraper le retard de la semaine »), six campagnes de relecture adverse en lecture
+seule, chacune en deux temps (un relecteur par périmètre, puis un vérificateur chargé de réfuter ses constats) : 123 périmètres de
+l'application (130 constats, 120 confirmés, 35 importants) ; le diff de la semaine du 26 au 29/12 (37 lots, 11 confirmés) ; cent fonctions
+SQL appelées par les écrans (22 lots, 8 confirmés) ; les Edge Functions par tranches (29 tranches, 21 confirmés) ; le passage à 2027 et la
+démonstration (20 périmètres, 9 confirmés) ; 165 fichiers vivants qu'aucune campagne n'avait lus (25 lots, 13 confirmés). En tout 256
+périmètres et 182 constats confirmés, aucun bloquant. Chaque constat confirmé a été confié à un agent de correction dans sa copie (un test
+qui échoue d'abord, un commit par constat), ou porté en fiche sur la page des arbitrages quand le corriger change une règle, un droit ou la
+base ; un rapprochement de chaque identifiant avec un commit ou une fiche (`rapprocher.py`, hors du dépôt) n'en laisse aucun sans trace.
+Cette première partie porte les lots intégrés avant la première demande de fusion du jour ; la seconde suit.
+
+### 01/01/2027 — LES DEUX DERNIERS DÉFAUTS DE LA RELECTURE DU 26/12
+
+- depot-praticien#2 : une seule conversion HEIC par libheif à la fois (`FILE_DE_LIBHEIF`, un réservoir de 1 ; la voie native reste hors de
+  la file). Le réservoir de trois du dépôt gardait, par conversion, deux copies pleine taille jusqu'à l'encodage ; pas de mesure faite,
+  faute de HEIC d'essai.
+- preparees-72-74#1 : la limite de l'avoir d'achat devant la n° 74 est nommée dans « Mes pièces » (`achats_regles_par_le_releve` ne rend
+  que `montant_ttc > 0`, la section 8 bis refuse sur la valeur absolue) ; les étapes 15 et 16 de
+  `caisseHorsDesPiecesRegleesParLeReleve.sql` et leurs deux mutations. Dire l'avoir d'achat avant le clic demande une migration (pas écrite).
+- `docs/relectures/2026-12-26-defauts-confirmes-restants.md` ne liste plus aucun défaut.
+
+### 01/01/2027 — LES VALEURS À GUETTER
+
+Relecture MILL2027-Q1 du 01/01/2027 (`docs/valeurs-parues-au-01-01-2027.md`), rien saisi : la loi de finances et la loi de financement de la
+sécurité sociale pour 2027 sont promulguées (n° 2026-1330 et 2026-1331, JO du 31/12/2026), leur texte pas lu — Légifrance, impots.gouv.fr
+et le BOFiP (jusqu'au 04/01), urssaf.fr, assemblee-nationale.fr et economie.gouv.fr étaient fermés le 01/01. Parus, pas saisis : le taux de
+la BCE du premier semestre 2027 (2,90 %, fiche BCE2027S1-Q1) et le SMIC (12,51 €, fiche SMIC2027-Q1). Le décret n° 2026-1179 n'a été lu que
+sur une copie non officielle (les indemnités journalières des libéraux de 0,30 % à 0,40 % au 01/01/2027 ; `INDEMNITES_JOURNALIERES = 0.3`
+de `voletSocialPamc.ts` est une constante sans année, à rendre par année le jour où 2027 entre dans `ANNEES_DES_TAUX_DE_L_URSSAF`) ; ses
+articles 3 et 8 restent à lire. Pas parus : les barèmes 2027 des quatre caisses, les taux de l'Urssaf, les repas, le barème kilométrique,
+les formulaires 2035. Les jours fériés de 2027 égalent le calcul (la 2035 le 19/05/2027, la CFE et le solde de CVAE le 04/05/2027). L'intérêt
+légal du premier semestre n'a été lu que chez des éditeurs (7,57 % et 3,33 %). La loi que MEDS1-Q1 attend est celle POUR 2026 (n° 2026-103
+du 19/02/2026), toujours pas lue. À relire à partir du 04/01/2027.
+
+### 01/01/2027 — LA RÉPÉTITION DES PRÉPARÉES À 352
+
+Les vingt préparées du tableau s'appliquent seules et en chaîne sur une copie égale à la production (352), e7a refuse comme prévu. En
+chaîne : 86 essais justes, `rls.sql` 1 925 vérifications sans faute et 252 mutations sur 252 qui mordent, les retours à rebours rendent la
+signature, le socle (88) et l'inventaire (4 363) ; quatre rebours justes (13←16, 13←17, 65←73, 217←218). Les onze blocs à coller portent le
+texte de leur préparée à l'octet et se collent dans l'ordre de la chaîne (363 migrations, historiques égaux aux fichiers, un second collage
+refusé). Le bloc de la 73 était daté AVANT celui de la 65, qu'elle suppose : `rejouer.py` rebâtit l'export dans l'ordre des versions et
+l'aurait jouée en premier, sa garde la refusant ; recomposé sous 20261224233000, identique hors de la version. Trois essais tombés au
+01/01/2027 par la date seule, corrigés : `stocks.sql` (E9, « 2027 » en dur comme exercice à venir), `honorairesFactures.sql` (étape 29,
+« F2026- » attendu), `typeDUnePieceReglee.sql` (une caisse datée du 15 janvier de l'année en cours, à venir le 1er). Cinq autres se
+déclarent impossibles hors de 2026 par leur propre garde (`caisse`, `caisseSuppression`, `cotisationPersonnelle`, `piecesHorsDeFrance`,
+`retraitPaiementPersonnel`) : repris dans la seconde partie.
+
+### 01/01/2027 — LA VEILLE À 352
+
+La répétition en base rejouée sur une copie à 352, l'horloge au 15/01/2027 (au 10/02/2027 pour la passe qui valide 2026) : onze passes sur
+seize rendues dans cette première partie, code 0 partout, aucun défaut de l'application. `deux-comptes` (38 justes), `imports` (183),
+`revision` (41, et 40 refus dits), `facturation` (287 gestes), `deux-facteurs`, `espace-client` (650 sondes) sans verdict inattendu — les
+trois ÉCRAN SEUL (échéance, art. L441-9) et les deux CONNU (montants des cotisations sous « Dossier ») déjà consignés. `cotisations-et-biens`,
+`sauvegarde`, `ereporting`, `assurance-maladie` et `bien-repris-et-deux-comptes` rendent 0 après quatre outils remis à l'application du
+29/12 : « Réunir » passe par la 192, EREP-COUV-Q1 (A) est vérifiée, H2 suit noemie-associations#1, A8 juge la date figée et la 142 (A8b : la
+base accepte, l'écran refuse, drapeau baissé), la trace de B4 est triée par l'instant du retrait. Le solde d'ouverture d'un compte ajouté
+(la 69) n'était joué par aucune passe : le parcours E de `--bien-repris-et-deux-comptes` l'éprouve en base (17 verdicts, 0 défaut ; il ne se
+joue que sous février 2027, puisqu'il valide 2026). La passe `sauvegarde` de la veille ne voit que les quatre dossiers minces de la
+réplique : à jouer un jour après d'autres passes sur la même copie. Le test `edgeEcheancierDUnAvis.test.ts` (« le défaut replanté se voit »)
+attendait, du 1er au 9 janvier, une échéance au 10 janvier de l'année en cours que le refus du futur retire aussi : son attente suit
+`aujourdHuiAParis()`.
+
+### 01/01/2027 — LES CORRECTIONS DE LA RELECTURE, PREMIÈRE PARTIE
+
+Par lot, un commit par constat, son identifiant dans le message.
+
+- **Déclarations** (6) : une note de kilomètres n'atteint ni pièce ni écriture et aucun moteur ne lit `notes_de_frais` — la confirmation du
+  remboursement ne dit plus « a compté » ni « se rapprochera », la section le dit (`PHRASE_DES_KILOMETRES`, fiche NDF-KM-Q1) ; la
+  qualification du justificatif se tait sur une note sans pièce ; le refus ou l'enregistrement d'un seuil du chiffre d'affaires survit à
+  une relecture illisible ; `SOURCE_DU_CHIFFRE` nomme les écritures libres ; les impôts personnels jugent les postes des salaires à leur case
+  (BB, BC) ; l'attention des chèques du passage d'année se tait sous l'exercice du mouvement validé.
+- **Deux constats déjà tranchés** : l'évaluation du blanchissage dit avant « Proposer l'écriture libre » que la charge vaut renoncement
+  aux 2 % d'un médecin de secteur 1 (BLANCH-Q2 (A), BOI-BNC-SECT-40, § 130 ; `lib/blanchissageEtOptionDes2Pourcent.ts` ; muette hors du
+  secteur 1 ou sans l'option, « illisible » sur une lecture ratée, jamais un refus ; BLANCH-Q3 ouverte) ; « Mes demandes » dit ce qui se
+  joint, une pièce de l'appelant ou tout document du dossier depuis la demande (DEMDOC-Q1 (A) à l'écran ; le refus de la base attend sa
+  migration, DEMDOC-Q1-migration).
+- **Écrans du cabinet, premier lot** (8) : le compte nul des empreintes ne nie plus un import déjà purgé ; le texte lu d'une pièce dit un
+  échec ou son absence au lieu de « Chargement… » pour toujours (`texteOcr.ts` sort des exceptions de `lecturesVerifiees`) ; la carte du
+  départ ne dit plus la suppression possible d'un dossier conservé, le bouton du paquet d'archive a sa clé par dossier et par année ; le
+  refus d'un retrait du dossier permanent reste dit après la relecture ; la propre ligne d'un chef relit les chefs du cabinet juste avant
+  d'écrire (deux gestes au même instant demanderaient une garde en base, fiche EQUIPE-CHEF-Q1) ; la détection SIRENE est tenue par dossier ;
+  « Ouvrir dans un onglet » de la fiche d'une pièce signe une adresse neuve au clic.
+- **Écrans du cabinet, deuxième lot** (6) : dans Documents et Financement, onglets du socle, quatre sections qui publient au client ou lui
+  demandent se montaient sans leur module — elles sont sous `estOuvert`, l'avis du module à leur place ; le scanner `sectionsDesModules` ne
+  les voyait pas (liste fermée, trois modèles de noms) : deux modèles ajoutés, planchers à 13 montages et 11 sections ; « Supprimer » un
+  cabinet n'est plus retenu par son seul chef (CABNEUF-Q1 (A) redevient atteignable) ; « € » se retire des termes cherchés ; `FicheSolde`
+  garde la saisie quand une relecture apporte la décision d'un collègue ; un refus de la confirmation ou de l'abandon d'une double
+  authentification se tranche par la liste relue (`inscriptionDisparueDit`).
+- **Écrans du cabinet, troisième lot, et la restauration** (7) : « Associer les concordances » d'une année de plus de 1 000 paires se
+  refusait en entier — l'écran découpe en tranches (`tranchesDuLot`), dit « N sur M » à une coupure, la base inchangée ; « Retirer » un
+  import NOEMIE d'un exercice validé se dit refusé avant le clic, côté cabinet ; la confirmation du retrait d'une échéance nomme l'avis qui
+  redevient libre ; l'e-reporting suit le régime confirmé de la période, pas le régime proposé ni celui du jour ; établi sur une réplique,
+  un compte « facultatif » (une colonne qui accepte NULL mais garde sa clé vers `auth.users`) arrête la restauration (23503) : les cartes
+  et PLAN_DE_REPRISE.md § 3.1 le disent, un test confronte `PREREQUIS_AUTH` à l'export.
+- **Le diff de la semaine** (6) : `soldesAuJourDeLImport` rend les soldes ramenés dans l'ordre ouverture puis clôture (une ouverture datée
+  du jour même, d'un fichier antichronologique, faisait « ne boucle pas » un relevé juste) ; deux soldes datés à venir ne font plus dire
+  « Aucune ligne de solde reconnue » (`phraseDesSoldesDuControle`) ; une borne de la projection au dernier jour d'un mois compte en mois
+  pleins (le 28/02 vaut 2 mois, non 58/30 : +3,4 % tout mars) ; la carte des paramètres des cotisations dit la case de la dispense CARMF
+  informative ; « Ouvrir la caisse » règle l'en-tête sur l'exercice qui montre les saisies du client (`exerciceOuLesSaisiesSeVoient`).
+- **Les documents** (14) : `docs/jour-j-premier-dossier-reel.md` remis à l'état du 01/01/2027 et gardé par `documentDuJourJ.test.ts`
+  (352 migrations, les 217 et 218 à la chaîne, le bloc G filtre `rangee_le`) ; son § 4.4 dit qu'un OFX d'un mois passé téléchargé plus tard
+  porte le solde du jour du téléchargement et s'importe donc sans contrôle — pour 2026, demander le CSV à soldes, le PDF de chaque relevé,
+  ou un seul OFX jusqu'au jour même ; le déroulé de la démonstration ne dit plus qu'un OFX ne se contrôle pas, et le relevé de janvier ne
+  s'y importe qu'à partir du 05/01/2027 ; RGPD.md dit le profil d'inférence européen « eu. » de Bedrock (`edgeFunctionsRegions.test.ts`
+  refuse un profil hors de l'Union ou un identifiant nu) et l'accès « Documents » aux lettres de mission ; PLAN_DE_REPRISE.md reverse
+  chaque nature de la copie dans son seau ; `tests.yml` coupe le lancement dépassé d'une demande de fusion (`concurrency`) et chaque job a
+  sa durée maximale (`fluxDesActions.test.ts` : 60 minutes une demande, 120 le contrôle de la semaine ; 40 et 10 pour la mise en ligne) ;
+  la phrase d'une adresse de réponse proposée ne nomme que les factures, les devis et les relances de factures.
+- **L'espace client** (11) : la carte de l'état du dossier, « Mon échéancier » et la comparaison des situations publiées suivent la
+  première année tenue ; le journal de l'espace client et l'échéancier relisent le jour de Paris ; le bandeau d'une lecture partielle de
+  l'échéancier nomme ce qui manque ; « Provisoire » se dit au passé, une situation provisoire d'un exercice validé depuis invite à la
+  republier ; `dateRelative` compte en jours civils de Paris ; une précision tapée pendant un envoi n'est plus effacée ; l'assistant
+  n'envoie plus par Entrée avant d'avoir lu l'historique ; le PDF d'une lettre de mission accepte les tabulations et les fins de ligne
+  Windows ; la fiche d'une pièce dit avant le clic, au cabinet, les refus 8 bis et 9 ter de la n° 74.
+- **La lecture des pièces** (`extract-piece`, à redéployer après `receive-email`) : un mois abrégé se lit dans la date citée comme dans le
+  repli (janv., févr., avr., juil., sept., oct., nov., déc., plus jan, fev, sep ; « jui » et « ma », ambigus, ne se lisent pas ;
+  `edgeDatesAbregees.test.ts`) ; la classification cherche « APPEL » en mot entier, dans l'original et dans sa copie — « Rappel : tout
+  retard… » ne fait plus d'une facture qui cite l'Urssaf un appel de cotisation (`classificationDuRappel.test.ts` ; fiche
+  CLASS-ECHEANCIER-Q1 pour « échéancier de paiement ») ; `regler_des_pages` et `rendre_des_pages` partent sous `sousSaBorne`, un scanner
+  exige la borne sur tout RPC de la fonction, une exception comptée (`deux_facteurs_satisfaits` du bloc DEUX FACTEURS, que quatorze
+  fonctions portent à l'identique, part encore sans borne).
+- Un test à surveiller au-dessus de 2 000 ms : « l'estimation réclame la date de début d'activité » de
+  `ParametresDesCotisationsCard.test.tsx` (5 090 ms sous la charge, passe seul).

@@ -245,7 +245,7 @@ outils/preparees/ banc.py : les migrations préparées rejouées sur une COPIE d
 outils/repetition/ enBase.mts : l'année tirée de la répétition écrite dans une RÉPLIQUE par les fonctions de l'application,
                   validée, ouverte, sauvegardée et restaurée, par l'OFX enchaîné et les jumeaux (refuse une base `postgres`) → « LA
                   RÉPÉTITION D'UNE ANNÉE, EN BASE ». `lancer.mjs` et ses passes (leur objet en tête du fichier) : `--second-compte`,
-                  `--deux-comptes`, `--bien-repris-et-deux-comptes` (`--parcours=B4`), `--lever=NOM` (un drapeau baissé levé le temps
+                  `--deux-comptes`, `--bien-repris-et-deux-comptes` (`--parcours=B4` ; `--parcours=E`, le solde d'ouverture d'un compte ajouté, sous février), `--lever=NOM` (un drapeau baissé levé le temps
                   d'une passe), `--tout-le-parcours`, `--praticien`, `--espace-client`, `--imports`, `--facturation`, `--revision`,
                   `--assurance-maladie`, `--deux-facteurs`, `--fonctions` (la vraie source des Edge Functions, prestataires simulés) :
                   à rejouer avant une migration qui touche le relevé, les droits du client ou une fonction.
@@ -412,8 +412,8 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   sous son secret ; § 8.7 accepté tel quel, sans seuil de factures, le doute sur un total à une seule facture écrit, le support remis
   laissé au jugement du cabinet, contre la recommandation. Décision du cabinet : la condition tient à la consigne aux clients ; ne pas
   réenquêter (le refus d'un bordereau au dépôt et à la réception la tient).
-- **Où partent les données** : `edgeFunctionsRegions.test.ts` (toute région AWS dans l'UE ; `AWS_REGION` relu par
-  `evaluer-extraction` avec `limite: 0`). **Les droits chez AWS** : `edgeFunctionsIam.test.ts` (la policy vit chez AWS).
+- **Où partent les données** : `edgeFunctionsRegions.test.ts` (toute région AWS dans l'UE, tout appel à Bedrock par le profil
+  d'inférence « eu. », `evaluer-extraction` exceptée et nommée ; `AWS_REGION` relu par `evaluer-extraction` avec `limite: 0`). **Les droits chez AWS** : `edgeFunctionsIam.test.ts` (la policy vit chez AWS).
   **Qui voit quoi** : `rls.sql` (tables et stockage, pas la suppression d'un fichier) ; `edgeFunctionsHttp.test.ts` (les
   Edge Functions en HTTP).
 - **Les droits d'une table que la RLS ne garde pas** (TRUNCATE, TRIGGER, REFERENCES, et MAINTAIN de PostgreSQL 17,
@@ -633,7 +633,8 @@ ses drapeaux levés, sauf mention.
   transmettent (jusqu'à l'essai sur le bac à sable de Super PDP, MANQ2Q1-Q6) ; `SAISIES_2035_EXPORTEES` (jusqu'à la 2035 déposée).
   Sans migration : `DU_CONTRE_PAYE_PREVU` (jusqu'à un premier import réel), `PROFIL_QUADRA_OFFERT` et `PROFIL_TRA_OFFERT` (jusqu'à un
   essai réel), `ACCEPTATION_EN_LIGNE_OUVERTE` (jusqu'à LM-Q10).
-- **À redéployer** : `receive-email` (une pièce jointe que le temps restant ne permet pas de lire ne se dépose plus sans lecture).
+- **À redéployer** : `receive-email` (une pièce jointe que le temps restant ne permet pas de lire ne se dépose plus sans lecture), puis
+  `extract-piece` (un mois abrégé lu, « APPEL » en mot entier, les deux compteurs de pages sous leur borne ; 01/01/2027).
 - **Questions ouvertes nommées dans ce fichier** : COURSES2-Q2, PAGESQ3-Q1, MAIL-REPONSE-Q3, PATIENTSQL-Q8, VALIDATEUR-Q1,
   CC2035-Q1, COT-DEBUT-Q2, MANQ2Q1-Q6 et Q7, BANQUENEUF-Q1 à Q5, CONC-SORTIE-Q2 à Q4, OEC9Q2Q1-Q1, NOE7-Q1, BOR6-Q2, A4B3-Q6,
   P3-INTEG (B), EXP-Q2 à Q5, EXP5-Q1 et Q2, LM-Q10, INV-Q12, R6, S229-Q3 et Q4, S227-Q5, BLANCH-Q1, 48-Q9, EXD-Q1 à Q8, et celles de
@@ -839,7 +840,10 @@ Les préparées s'appliquent seules et en chaîne (la double authentification en
 chaque retour rend la signature d'avant (EXD2 garde `btree_gist`) ; toute garde de suppression a sa ligne au contrôle 141 de
 `validationExercice.sql` ; toute préparée qui remplace une fonction vérifie l'empreinte du corps qu'elle remplace
 (`remplacementsDesPreparees.test.ts`) et un retour qui remplace une fonction celle du corps que sa migration a posé
-(`retoursQuiRemplacentUneFonction.test.ts`) → « LA RÉPÉTITION DES MIGRATIONS PRÉPARÉES REFAITE À 284 ». Sous le mode automatique de
+(`retoursQuiRemplacentUneFonction.test.ts`) → « LA RÉPÉTITION DES MIGRATIONS PRÉPARÉES REFAITE À 284 ». Rejouée à 352 le 01/01/2027 :
+les vingt justes seules et en chaîne, e7a refuse, les onze blocs à coller à jour. Le bloc à coller d'une préparée qui en suppose une autre
+prend une version POSTÉRIEURE à celle du bloc de celle-ci (`rejouer.py` rebâtit l'export dans l'ordre des versions) → « 01/01/2027 — LA
+RÉPÉTITION DES PRÉPARÉES À 352 ». Sous le mode automatique de
 la session, son garde-fou peut refuser `apply_migration` malgré l'accord : ne rien contourner, le cabinet colle ou quitte ce mode le
 temps de l'appel → « 28/12/2026 — LES 119 ET 122 EN PRODUCTION (339, 340) ».
 
@@ -969,7 +973,7 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   l'application (jamais `file.type`) et la taille jugés AVANT l'envoi, un Blob RÉÉTIQUETÉ ; pièces PDF, JPEG, PNG, CSV,
   20 Mio (au dépôt du praticien, un relevé OFX ou QIF aussi, reconnu à son extension et à son contenu, en texte brut, rangé en relevé bancaire
   sans lecture : `preparerDepotDuPraticien` ; l'import du cabinet inchangé ; `receive-email` par la même règle, les blocs `formatOfxQif` et `releveOfxQif` copiés, `releveOfxQifALaReceptionCopie.test.ts` → « PRAT-OFX-Q1, MAIL-REPONSE-Q2, PAGES-Q3 ET SORTIE151-Q1 », « PRATOFX-Q2 ») ; packs ZIP, XLSX, 50 Mio ; logos PNG, JPEG, WebP, 500 Kio, jamais de SVG ; `ventes` 20 Mio, PNG, JPEG,
-  PDF, texte brut et CSV, un logo de facture restant PNG ou JPEG, 500 Kio ; une photo HEIC, même nommée « .jpg », se refuse sur ses octets, convertie en JPEG dans le navigateur avant le dépôt (`lib/conversionHeic.ts` ; libheif-js 1.23.5 épinglé, ses mentions sous `public/licences/`, `licencesDesComposants.test.ts` ; libheif sous 50 Mio et l'aire lue, la voie native ramenée à 4 096 px et 16 777 216 px, un refus de dimensions dit `CONVERSION_TROP_GRANDE` ; la page « Licences des composants » du menu du compte, `pages/LicencesDesComposants.tsx`, et les archives que le cabinet garde, `docs/licences-des-composants.md`) → « DIXIÈME VAGUE », « ONZIÈME VAGUE » ; les mêmes en base (`bornesStockage.test.ts`, `depotsDansLesSeaux.test.ts`) → « LES BORNES DES SEAUX DU STOCKAGE ».
+  PDF, texte brut et CSV, un logo de facture restant PNG ou JPEG, 500 Kio ; une photo HEIC, même nommée « .jpg », se refuse sur ses octets, convertie en JPEG dans le navigateur avant le dépôt (`lib/conversionHeic.ts`, une seule conversion par libheif à la fois, `FILE_DE_LIBHEIF` ; libheif-js 1.23.5 épinglé, ses mentions sous `public/licences/`, `licencesDesComposants.test.ts` ; libheif sous 50 Mio et l'aire lue, la voie native ramenée à 4 096 px et 16 777 216 px, un refus de dimensions dit `CONVERSION_TROP_GRANDE` ; la page « Licences des composants » du menu du compte, `pages/LicencesDesComposants.tsx`, et les archives que le cabinet garde, `docs/licences-des-composants.md`) → « DIXIÈME VAGUE », « ONZIÈME VAGUE » ; les mêmes en base (`bornesStockage.test.ts`, `depotsDansLesSeaux.test.ts`) → « LES BORNES DES SEAUX DU STOCKAGE ».
 - **L'import en lot réessaie ses seuls fichiers en erreur rejouables** (`lib/rejeuDuLot.ts`) : jamais un refus
   définitif, un doublon, un refus rendu par la base ni une ligne dont le fichier est resté ; les empreintes relues d'abord → « IMPORTLOT-REJEU-Q1 (A) ».
 - **Une pièce jointe écartée se dit** : un `upsert` qui ne fait rien sur la clé (l'empreinte des identifiants Resend),
@@ -1025,7 +1029,8 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   d'écran que ça ATTEINT l'opérateur.
 - `npx tsc --noEmit` ne vérifie rien ici : `npx tsc -b`. `cmd | tail && echo OK` ment : lire `${PIPESTATUS[0]}`. Une
   phrase qui annonce un test nomme son fichier, et le test existe → « UNE PHRASE QUI ANNONÇAIT SON PROPRE TEST ».
-- **La relecture adverse du 26/12/2026** (cent périmètres, chaque constat relu par un vérificateur) : sept groupes corrigés le 26/12, soixante-sept défauts de plus le 28/12, 2 restent (une mesure à faire, une migration neuve), listés dans `docs/relectures/2026-12-26-defauts-confirmes-restants.md` (une ligne corrigée s'en retire) → « 26/12/2026 — CENT RELECTEURS ADVERSES ».
+- **La relecture adverse du 26/12/2026** (cent périmètres, chaque constat relu par un vérificateur) : sept groupes corrigés le 26/12, soixante-sept défauts de plus le 28/12, les deux derniers le 01/01/2027 : plus aucun ne reste (`docs/relectures/2026-12-26-defauts-confirmes-restants.md`) → « 26/12/2026 — CENT RELECTEURS ADVERSES ».
+- **Les relectures adverses du 01/01/2027** (six campagnes, 256 périmètres, 182 constats confirmés par leur vérificateur, aucun bloquant) : chaque constat corrigé dans la journée (son identifiant dans le message du commit) ou porté en fiche sur la page des arbitrages → « 01/01/2027 — SIX RELECTURES ADVERSES ».
 - **Chercher toutes les copies avant de corriger la première** (`depot.ts`, `importFichiers.ts`, Edge Functions
   comprises) : chercher la VALEUR. **Le nom `notes` est réservé** (`notesInternesEcritures.test.ts`).
 
@@ -1240,7 +1245,8 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   (`lib/chequesDuPassageDAnnee.ts`) → « LES CHÈQUES DU PASSAGE D'ANNÉE ».
 - **Le blanchissage à domicile s'évalue et se trace** : pièces × semaines × tarif du blanchisseur (`lib/blanchissageADomicile.ts`) ;
   l'évaluation ne fait que remplir l'écriture libre (charge sous BM, apport de l'exploitant, la trace pour motif, jamais au FEC), sans
-  table ; le poste à confirmer (BLANCH-Q1) → « LE BLANCHISSAGE À DOMICILE ÉVALUÉ ET TRACÉ ».
+  table ; l'option des 2 % d'un médecin de secteur 1 se dit avant le clic (`lib/blanchissageEtOptionDes2Pourcent.ts`, BLANCH-Q2 (A) ;
+  BLANCH-Q3 ouverte) ; le poste à confirmer (BLANCH-Q1) → « LE BLANCHISSAGE À DOMICILE ÉVALUÉ ET TRACÉ ».
 - **La franchise en base au-delà des seuils de l'art. 293 B se dit en attention** (`lib/seuilsDeLaFranchise.ts` ; 2027 aux seuils de
   2026, la recodification à droit constant ; l'année du début, les seuils ajustés aux jours d'activité ; le seuil majoré passé, le jour
   et les recettes encaissées depuis, jamais la TVA due ; les crédits associés à l'assurance maladie et les pièces qu'ils paient hors du
@@ -1374,8 +1380,9 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
 - **Le contrôle d'un OFX** : par l'enchaînement avec le relevé précédent, sinon par le solde saisi (`lib/controleDeLOfxParLEnchainement.ts`) ;
   les opérations du jour de jonction, que le relevé précédent clos le soir compte déjà, ne s'importent pas, dit dans l'aperçu ; un solde
   saisi qui ne boucle pas retient l'import, « Je n'ai pas ce solde » restant offert ; l'aperçu dit le jour qu'un OFX laisse ouvert puis
-  les jours qu'aucun relevé contrôlé ne couvre (`lib/jourLaisseOuvertDeLOfx.ts`) ; préparé, drapeau baissé : l'OFX contrôlé arrêté à la
-  veille d'un jour que `DTSERVER` ne prouve pas clos (`clotureDuControle`, `ofxAuTrenteEtUn.test.ts`) → « OFX-COUV-Q1 ET REL-BQ1-Q10
+  les jours qu'aucun relevé contrôlé ne couvre (`lib/jourLaisseOuvertDeLOfx.ts`) ; le contrôle s'arrête à la
+  veille d'un jour que `DTSERVER` ne prouve pas clos (`clotureDuControle`, `ofxAuTrenteEtUn.test.ts`) — un OFX d'un mois passé
+  téléchargé plus tard porte le solde du jour du téléchargement et s'importe donc sans contrôle (le jour J, § 4.4) → « OFX-COUV-Q1 ET REL-BQ1-Q10
   LEVÉS ».
 - **Les jumeaux d'un mois importé sous deux formats** : probables seulement si le fichier concorde avec le relevé contrôlé qui couvre le
   jour, décochés et listés, recochables ligne par ligne, les possibles cochés avec leur raison ; le remède du relevé et les jumeaux
@@ -1581,7 +1588,8 @@ Vitest, posés à côté de leur module ; `tsc -b` les type-vérifie avec le res
 - **Un test de plus de 2 000 ms est à risque** : la machine d'Actions est plus lente (la mise en ligne du 25/12/2026 a échoué sur un test à 5 168 ms) ; le rapport des durées par test : en-tête de `vitest.config.ts` → « LES TESTS LENTS CHERCHÉS AVANT QU'ILS NE CASSENT LA MISE EN LIGNE ». **Après une fusion, la session vérifie que `deploy.yml` a fini vert**, pas seulement la fusion.
 - **Le fuseau est porté par les scripts npm** (`fuseau.test.ts`) ; `test:fuseaux` rejoue Paris, UTC, New York et
   Auckland, `test:deux-fuseaux` Paris et UTC ; `tests.yml` tourne sur chaque demande de fusion en deux fuseaux, plus sur un push, et
-  le lundi sur `main` en quatre (décision du cabinet du 16/12/2026) : à chaque reprise, la session relit le dernier contrôle de la
+  le lundi sur `main` en quatre (décision du cabinet du 16/12/2026) ; un lancement dépassé d'une demande de fusion se coupe
+  (`concurrency`) et chaque job a sa durée maximale (`fluxDesActions.test.ts`) : à chaque reprise, la session relit le dernier contrôle de la
   semaine et dit un rouge au cabinet → « LES TESTS EN LIGNE : UNE FOIS PAR COMMIT, DEUX FUSEAUX, LES QUATRE CHAQUE SEMAINE ».
 - **Une mutation qui ne mord pas accuse d'abord la mutation, puis le jeu d'essai** ; une suite rouge AVANT la mutation
   fait passer toute mutation pour tuée. Une dérive plantée DANS la fermeture d'un « doit lever » a un contrôle d'ancre
@@ -1679,7 +1687,9 @@ et `supabase/config.toml` ne porte que `verify_jwt`.
 - **Un agent ne lance jamais `npm install` ni `npm ci`** dans un worktree aux `node_modules` faits de liens (19/12/2026 : les
   dépendances partagées vidées en partie, réparées par une installation en place) → « ONZIÈME VAGUE ».
 - **Les valeurs annuelles à guetter** (MILL2027-Q1) : à chaque reprise, la session relit `docs/valeurs-a-guetter.md` (gardé par
-  `valeursAGuetter.test.ts`) et dit au cabinet ce qui est paru et pas encore saisi ; elle ne saisit rien d'elle-même → « ONZIÈME VAGUE ».
+  `valeursAGuetter.test.ts`) et dit au cabinet ce qui est paru et pas encore saisi ; elle ne saisit rien d'elle-même → « ONZIÈME VAGUE ». Relu le 01/01/2027 :
+  les lois de finances et de financement pour 2027 promulguées, leur texte pas lu (sites fermés jusqu'au 04/01) ; le taux de la BCE
+  (2,90 %) et le SMIC (12,51 €) parus, pas saisis (BCE2027S1-Q1, SMIC2027-Q1) → « 01/01/2027 — LES VALEURS À GUETTER ».
 - **Un agent n'utilise jamais `git stash`** (12/12/2026) : la pile est commune à tous les worktrees, et deux agents y ont
   croisé leurs fichiers ; un worktree neuf par mission.
 - **Rien n'attend sur le disque seul** : avant toute attente (une réponse du cabinet, un collage), la session pousse sur
