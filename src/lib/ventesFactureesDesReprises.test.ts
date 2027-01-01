@@ -146,3 +146,34 @@ describe('drapeau levé : la règle de `calcul_vente_facturee` après les trois 
     expect(v.ecartees).toEqual([])
   })
 })
+
+describe('Filet du 01/01/2027 — le départ du cumul d’une facture reprise ne déduit que ses avoirs REPRIS', () => {
+  beforeEach(() => {
+    drapeau.leve = true
+  })
+
+  it('un avoir de l’application daté avant l’encaissement ne change pas le départ : 183, jamais 184', () => {
+    // r1 : V = 601, T = 3 604 ; 11,00 € encaissés avant la reprise, aucun avoir repris. L'avoir a1 de l'application, le
+    // 15/01/2027 : 20,02 € HT à 20 % → base 2 002, TVA 400, TTC 2 402. e1, 1,02 € le 10/02/2027, solde la facture
+    // (1 100 + 102 = 1 202 = 3 604 − 2 402).
+    // Départ (avoirs repris seuls, comme `calcul_vente_facturee`) : 601 × 1 100 / 3 604 = 183,43 → 183.
+    // Au 10/02 : V = 201, T = 1 202, P = 1 202 → TVA cumulée 201 ; e1 porte 201 − 183 = 18, et 102 − 18 = 84 HT.
+    // Départ net de TOUS les avoirs : 201 × 1 100 / 1 202 = 183,94 → 184, d'où 17 et 85.
+    expect(prorataArrondi(601, 1100, 3604)).toBe(183)
+    expect(prorataArrondi(201, 1100, 1202)).toBe(184)
+    const avoir = facture({ id: 'a1', statut: 'validee', type: 'avoir', numero: 'MA2027-0001', facture_origine_id: 'r1', date_emission: '2027-01-15' })
+    const v = ventesFacturees(sources({
+      factures: [facture(), avoir],
+      lignes: [...LIGNES.filter((l) => l.facture_id === 'r1'),
+        { facture_id: 'a1', ordre: 1, designation: 'Geste', quantite: -1, prix_unitaire_ht: 20.02, taux_tva: 20 }],
+      reprises: [{ facture_id: 'r1', dossier_id: D, origine_id: null, encaisse_par_taux: [{ taux: 20, encaisse: 11 }], montant_tva: 6.01 }],
+      encaissements: [encaissement({ montant: 1.02 })],
+      parts: [{ encaissement_id: 'e1', dossier_id: D, taux: 20, montant: 1.02 }],
+    }))
+    expect(v.ecartees).toEqual([])
+    expect(v.parts.map((p) => [p.ttcCentimes, p.tvaCentimes, p.htCentimes])).toEqual([[102, 18, 84]])
+    expect(v.exigibilites.filter((x) => x.origine === 'encaissement').map((x) => [x.origine, x.date, x.baseCentimes, x.tvaCentimes]))
+      .toEqual([['encaissement', '2027-02-10', 84, 18]])
+    expect(recettesFactureesDeLaPeriode(v, '2027-01-01', '2027-12-31', 'tresorerie')).toBe(84)
+  })
+})

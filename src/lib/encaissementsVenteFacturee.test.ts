@@ -1007,3 +1007,24 @@ describe('l’essai de la vente facturée, confronté au module et au texte des 
     expect(correspondAuModele('À % %%, il reste % €.', 'À 20 %, il reste 3,00 €.')).toBe(true)
   })
 })
+
+describe('Filet du 01/01/2027 — le débit d’une contre-passation se juge sur les contre-passations, jamais sur le débit', () => {
+  // `annuler_encaissement` et `rattacher_mouvement_encaissement` jugent (|contre-passations| − |débit|) sur 2 % des
+  // CONTRE-PASSATIONS. Pour 100,00 € contre-passés et un débit de 98,00 € : 200 × 100 = 20 000 ≤ min(50 000, 10 000 × 2)
+  // = 20 000, accepté. Jugé sur le débit : 20 000 > 9 800 × 2 = 19 600, refusé à tort.
+  it('refusContrePassationVente : un débit de 98,00 € pour 100,00 € contre-passés est accepté', () => {
+    const DECLARE = [{ encaissement_id: 'e1', etat: 'depose' as const }]
+    const e1 = encaissement({ ligne_bancaire_id: 'm1', date_encaissement: '2027-10-15' })
+    const debit = mouvement({ id: 'm_debit', montant: -98, date: '2027-10-25' })
+    expect(refusContrePassationVente(D, 'e1', [e1], DECLARE, '2027-10-25', 'Chèque revenu impayé', AUJOURD_HUI, 'm_debit',
+      [mouvement(), debit], true, vente())).toBeNull()
+  })
+
+  it('refusRattachement : une contre-passation de −100,00 € se rattache à un débit de 98,00 €', () => {
+    const origine = encaissement({ id: 'e0', montant: 100, ligne_bancaire_id: 'm1' })
+    const c = encaissement({ id: 'c1', montant: -100, annule_id: 'e0' })
+    const credit = mouvement({ id: 'm1', montant: 100 })
+    const debit = mouvement({ id: 'm_debit', montant: -98 })
+    expect(refusRattachement(D, 'c1', 'm_debit', [origine, c], [credit, debit], vente())).toBeNull()
+  })
+})

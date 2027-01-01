@@ -2235,3 +2235,23 @@ describe('propositionsEncaissement — la pièce jumelle, puis le relevé ; rien
     }
   })
 })
+
+describe('Filet du 01/01/2027 — le seuil des frais d’une proposition se juge sur le reste, jamais sur le crédit', () => {
+  // Sous 250 €, 2 % du reste vaut moins que 5 € : c'est la seule bande où le seuil relatif décide. Un reste de 120,00 € et
+  // un crédit de 117,60 € : 2,40 € d'écart, 240 × 100 = 24 000 ≤ min(50 000, 12 000 × 2) = 24 000 — la facture se solde,
+  // comme `enregistrer_encaissement` juge (encaissements − mouvement) sur 2 % des ENCAISSEMENTS. Jugé sur le crédit,
+  // 24 000 > 11 760 × 2 = 23 520 : la proposition deviendrait un paiement partiel de 117,60 €, et 2,40 € resteraient dus.
+  const petite = contexte({
+    facture: facture({ montant_ht: 100, montant_tva: 20, montant_ttc: 120 }),
+    lignes: [{ facture_id: 'f1', ordre: 1, designation: 'a', quantite: 1, prix_unitaire_ht: 100, taux_tva: 20 }],
+  })
+  const p = (montant: number) => propositionsEncaissement(petite, [], new Map(), [mouvement({ id: 'r', montant })], AUJOURD_HUI, true, HIER, 'due')
+
+  it('un crédit à 2 % sous le reste solde la facture, au reste entier', () => {
+    expect(p(117.6)).toMatchObject([{ montantCentimes: 12000, creditCentimes: 11760, ecartCentimes: -240, solde: true }])
+    // 236 × 100 = 23 600 ≤ 24 000, mais > 11 764 × 2 = 23 528.
+    expect(p(117.64)).toMatchObject([{ montantCentimes: 12000, creditCentimes: 11764, ecartCentimes: -236, solde: true }])
+    expect(p(117.6)[0].explication).toContain('2,40')
+    expect(p(117.6)[0].explication).not.toContain('Paiement partiel')
+  })
+})

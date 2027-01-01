@@ -324,3 +324,22 @@ describe('les paramètres du régime sont obligatoires', () => {
     expect(phrasesJumellesImportees({ reconnues: 0, dejaPortees: 0, incoherentes: 0 })).toEqual([])
   })
 })
+
+describe('Filet du 01/01/2027 — le symptôme compare des centimes ARRONDIS, jamais tronqués', () => {
+  const fsm = { id: 'fs', statut: 'validee' as const, numero: 'F2026-0021', date_emission: '2026-04-02', montant_ttc: 19.99 }
+  const p = (montant_ttc: number): PiecePourLeSymptome => ({
+    id: 'pd', statut: 'validee', facture_id: null, vente_hors_des_factures: true, montant_ttc, date_piece: '2026-06-30',
+  })
+
+  it('19,98 € ne répond pas à 19,99 € (19.99 × 100 = 1998,9999999999998 en double : tronqué, il ferait 1998)', () => {
+    expect(19.99 * 100).toBeLessThan(1999)
+    expect(ventesHorsFacturesAVerifier([p(19.98)], [fsm], SOURCES)).toEqual([])
+    // Au centime près, il répond.
+    expect(ventesHorsFacturesAVerifier([p(19.99)], [fsm], SOURCES)).toEqual([{ pieceId: 'pd', factureIds: ['fs'] }])
+  })
+
+  it('en miroir, 2,18 € ne répond pas à 2,19 € (2.18 × 100 = 218,00000000000003 : arrondi au-dessus, il ferait 219)', () => {
+    expect(2.18 * 100).toBeGreaterThan(218)
+    expect(ventesHorsFacturesAVerifier([p(2.18)], [{ ...fsm, montant_ttc: 2.19 }], SOURCES)).toEqual([])
+  })
+})

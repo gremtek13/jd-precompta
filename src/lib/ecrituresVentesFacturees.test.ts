@@ -1297,3 +1297,34 @@ describe('fraisDesMouvements', () => {
     ])
   })
 })
+
+describe('Filet du 01/01/2027 — la forme d’un compte de contrepartie et l’ordre des refus d’un mouvement', () => {
+  it.each(PLANS)('%s : un compte de contrepartie de huit, neuf ou dix chiffres est accepté, onze refusé — comme la base ({5,9})', (_nom, plan) => {
+    const banques = { cas: 'role' as const, compte: plan.banque, connus: null }
+    for (const compte of ['46720000', '467200001', '4672000001']) {
+      expect(refusCompteDeContrepartie(compte, plan, banques), compte).toBeNull()
+    }
+    expect(refusCompteDeContrepartie('46720000011', plan, banques))
+      .toBe('Un compte de contrepartie est un compte de bilan, de classe 1 à 5, de six à dix chiffres.')
+  })
+
+  it.each(PLANS)('%s : non classé ET hors de l’écart des frais, le premier refus est celui de la base — « pas encore classé »', (_nom, plan) => {
+    // e1, 120 € le jour du mouvement ; e2, 60 € deux jours avant (au 511) ; un mouvement de 170 € : 10,00 € d'écart, au-delà
+    // du seuil de min(5 €, 2 % de 180 €) = 3,60 €. Les lignes ne sont pas vides (512 D 50,00, 511 C 60,00, 627 D 10,00) :
+    // les deux gardes se rencontrent, et `ecrire_vente_facturee` dit d'abord le mouvement non classé.
+    const r = composer({
+      factures: [facture(), facture({ id: 'f2', numero: 'F2025-0002' })],
+      lignes: [ligneVendue('f1', 100, 20), ligneVendue('f2', 50, 20)],
+      encaissements: [
+        enc('e1', '2025-11-20', 120, { ligne_bancaire_id: 'm1' }),
+        enc('e2', '2025-11-18', 60, { facture_id: 'f2', ligne_bancaire_id: 'm1' }),
+      ],
+      mouvements: [mvt({ id: 'm1', date: '2025-11-20', montant: 170, encaissements_de_factures: false })],
+    }, 'tresorerie', plan)
+    expect(ecartDeFrais(1000, 18000)).toBe(false)
+    expect(r.nonEcrites).toEqual([{
+      source: { genre: 'mouvement', ligneBancaireId: 'm1' }, motif: 'mouvement_non_classe',
+      detail: `${LIBELLE_MOTIF_NON_ECRITE.mouvement_non_classe} (mouvement du 20/11/2025)`,
+    }])
+  })
+})

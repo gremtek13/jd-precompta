@@ -675,3 +675,11 @@ describe('le compte de contrepartie à la sauvegarde', () => {
     expect(bloc).toContain('EN ATTENTE de la migration ecritures_de_la_vente_facturee')
   })
 })
+
+describe('Filet du 01/01/2027 — un compte de contrepartie de dix chiffres se choisit', () => {
+  it('la base accepte six à dix chiffres : 4672000001 ne se refuse pas avant le clic', () => {
+    const c1 = contexte(1)
+    expect(refusChoixCompteContrepartie(u(518), '4672000001', c1)).toBeNull()
+    expect(refusChoixCompteContrepartie(u(518), '46720000', c1)).toBeNull()
+  })
+})
