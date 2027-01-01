@@ -28,7 +28,7 @@ const EXCEPTIONS: Record<string, { nombre: number; raison: string }> = {
     raison:
       "`dateRelative` ne reçoit que des `created_at` (vérifié sur ses trois appelants : FilCommentaires, "
       + "ClientHome, DossiersList) et rend « il y a 3 h » — un instant, dont le jour dépend "
-      + 'légitimement du fuseau de qui le regarde.',
+      + 'légitimement du fuseau de qui le regarde ; lu à Paris depuis commentaires-notes#1, comme « hier ».',
   },
   'src/lib/avantLaSuppression.ts': {
     nombre: 1,

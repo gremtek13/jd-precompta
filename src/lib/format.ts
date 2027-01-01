@@ -316,14 +316,28 @@ export function anneeEtMoisEcoules(): { annee: number; moisEcoules: number } {
 // Ancienneté en langage courant ("il y a 2 h", "hier") pour les fils d'activité des tableaux de bord
 // (voir DossiersList, ClientHome) — au-delà d'une semaine la date exacte redevient plus parlante
 // qu'un décompte de jours.
+//
+// DES JOURS CIVILS DE PARIS (commentaires-notes#1, 01/01/2027) : « hier » se jugeait sur des tranches de 24 h — une précision du
+// 30/12 à 10 h se disait « hier » le 01/01 à 9 h (47 h) —, et au-delà d'une semaine la date sortait sans son année, au fuseau de
+// l'appareil : une précision de décembre ne se datait plus à la révision de mai, alors que sa date fait partie du commentaire. Moins
+// de 24 h se comptent en heures ; au-delà, la différence des jours de Paris ; au-delà d'une semaine, la date de Paris, avec son année
+// quand elle n'est pas celle du jour.
+let formateurRelatif: Intl.DateTimeFormat | null = null
+let formateurRelatifAvecAnnee: Intl.DateTimeFormat | null = null
 export function dateRelative(iso: string): string {
   const heures = Math.floor((Date.now() - new Date(iso).getTime()) / 3_600_000)
   if (heures < 1) return "à l'instant"
   if (heures < 24) return `il y a ${heures} h`
-  const jours = Math.floor(heures / 24)
-  if (jours === 1) return 'hier'
+  const jourDeLInstant = dateAParis(iso)
+  const aujourdHui = aujourdHuiAParis()
+  const jours = Math.round((Date.UTC(anneeDe(aujourdHui), moisDe(aujourdHui) - 1, jourDe(aujourdHui))
+    - Date.UTC(anneeDe(jourDeLInstant), moisDe(jourDeLInstant) - 1, jourDe(jourDeLInstant))) / 86_400_000)
+  if (jours <= 1) return 'hier'
   if (jours < 7) return `il y a ${jours} j`
-  return new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
+  const formateur = anneeDe(jourDeLInstant) !== anneeDe(aujourdHui)
+    ? (formateurRelatifAvecAnnee ??= new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'short', year: 'numeric' }))
+    : (formateurRelatif ??= new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'short' }))
+  return formateur.format(new Date(iso))
 }
 
 // `aujourdHuiSql` (le jour de l'APPAREIL) a été retirée le 12/12/2026 : chacun de ses emplois disait une date civile métier

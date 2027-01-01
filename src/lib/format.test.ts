@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ajouterJours, ajouterMois, anneeDe, anneeEtMoisEcoules, anneeLocaleDe, aujourdHuiAParis, cleFournisseur, dateAParis, comptesParMois, dateLocaleDe, dernierJourDuMois, formatDate, formatMoney, formaterPrixUnitaire, formaterQuantite, jourDe, jourEnLettresAParis, motsDIdentite, moisDe, nomDeFichierLisible, nomUnique, premierJourDuMoisCourant } from './format'
+import { ajouterJours, ajouterMois, anneeDe, anneeEtMoisEcoules, anneeLocaleDe, aujourdHuiAParis, cleFournisseur, dateAParis, dateRelative, comptesParMois, dateLocaleDe, dernierJourDuMois, formatDate, formatMoney, formaterPrixUnitaire, formaterQuantite, jourDe, jourEnLettresAParis, motsDIdentite, moisDe, nomDeFichierLisible, nomUnique, premierJourDuMoisCourant } from './format'
 
 // Ces primitives existent pour une raison précise : trois calculs de dates de l'application
 // passaient par `new Date(...)` puis `toISOString()`, ce qui rendait la veille du bon jour dès que
@@ -600,5 +600,29 @@ describe('jourEnLettresAParis', () => {
   })
   it('lit le jour à Paris : 23 h 30 UTC le 31 décembre est déjà le 1er janvier', () => {
     expect(jourEnLettresAParis(new Date('2026-12-31T23:30:00Z'))).toBe('vendredi 1er janvier')
+  })
+})
+
+// commentaires-notes#1 : « hier » se jugeait sur des tranches de 24 h (47 h depuis le 30/12 10 h disaient « hier » le 01/01 à 9 h),
+// et au-delà de sept jours la date sortait sans son année — une précision de décembre ne se datait plus en mai.
+describe('dateRelative — des jours civils de Paris, et l’année quand elle n’est pas celle du jour', () => {
+  afterEach(() => { vi.useRealTimers() })
+  const le = (instant: string) => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(instant)) }
+
+  it('« hier » est la veille civile à Paris, jamais deux jours avant', () => {
+    le('2027-01-01T09:00:00+01:00')
+    expect(dateRelative('2026-12-30T10:00:00+01:00')).toBe('il y a 2 j')
+    expect(dateRelative('2026-12-31T08:00:00+01:00')).toBe('hier')
+    expect(dateRelative('2026-12-31T10:00:00+01:00')).toBe('il y a 23 h')
+    expect(dateRelative('2027-01-01T08:30:00+01:00')).toBe("à l'instant")
+    // 23 h 30 UTC le 29 est le 30 à Paris : deux jours civils, pas trois.
+    expect(dateRelative('2026-12-29T23:30:00Z')).toBe('il y a 2 j')
+  })
+
+  it('au-delà de sept jours, la date ; son année quand elle n’est pas celle du jour', () => {
+    le('2027-01-01T09:00:00+01:00')
+    expect(dateRelative('2026-12-15T10:00:00+01:00')).toBe('15 déc. 2026')
+    le('2027-03-20T09:00:00+01:00')
+    expect(dateRelative('2027-03-01T10:00:00+01:00')).toBe('1 mars')
   })
 })
