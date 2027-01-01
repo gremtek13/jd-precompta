@@ -152,6 +152,18 @@ describe('l’essai de la caisse, rejoué par le module : les mêmes cas, les m�
     expect(fausses).toEqual([])
   })
 
+  // La préparée 74 est en production (338) et le module porte ses refus depuis le 01/01/2027 (sql-caisse#1) : ses étapes
+  // (« …9 ») se JUGENT, sous le code de la base, et celles qu'elle remplace (« …9h », la base d'avant elle) ne se jugent plus.
+  // Sans ce contrôle, un rejeu qui les rangerait de nouveau « hors du module » passerait, aveugle sur ces deux refus.
+  it('juge les étapes de la préparée 74, et plus celles qu’elle remplace', () => {
+    const de74 = issues.filter((i) => /9$/.test(i.etape.genre))
+    expect(de74.length).toBe(2)
+    expect(de74.every((i) => i.genre === 'jugee' && i.juste && i.recu?.code === '23514')).toBe(true)
+    const remplacees = issues.filter((i) => /9h$/.test(i.etape.genre))
+    expect(remplacees.length).toBe(2)
+    expect(remplacees.every((i) => i.genre === 'hors_module')).toBe(true)
+  })
+
   it('en rejoue assez pour dire quelque chose — le plancher qui sépare « tout juste » d’« aveugle »', () => {
     expect(jugees.length).toBeGreaterThanOrEqual(150)
     // Chaque refus que le module porte, au moins une fois, sous le code et les mots que la base a rendus.

@@ -321,13 +321,14 @@ export function rejouerLEssai(essai: string, aujourdhui: string): Issue[] {
     // La préparée 61 (MOUV-DATE-Q1, `mouvement_ecrit_garde_sa_date`), pas encore appliquée : ses étapes (« …8 ») disent le refus de
     // sa garde, que le module ne porte pas — la base, pas le module ; celles qu'elle remplacera (« …8h ») disent la base
     // d'aujourd'hui, que ce banc rejoue sous leur genre d'origine.
-    // La préparée 74 (CAISSE74) de même : ses étapes (« …9 ») disent son refus, la base ; celles qu'elle remplacera (« …9h »), la
-    // base d'aujourd'hui.
-    if (/9$/.test(etape.genre)) {
-      issues.push({ genre: 'hors_module', etape, raison: 'le refus de la préparée 74 (caisse_hors_des_pieces_reglees_par_le_releve) : la base, pas le module' })
+    // La préparée 74 (CAISSE74, en production depuis le 27/12/2026, 338) : le module porte ses refus depuis le 01/01/2027
+    // (sql-caisse#1, `paiementParLaCaisse.ts`) — ses étapes (« …9 ») se rejouent donc sous leur genre d'origine, et celles
+    // qu'elle remplace (« …9h ») disent ce que la base répondait sans elle, comme les « …6h » : ce banc rejoue la base d'après.
+    if (/9h$/.test(etape.genre)) {
+      issues.push({ genre: 'hors_module', etape, raison: 'remplacée par la préparée 74 (caisse_hors_des_pieces_reglees_par_le_releve)' })
       continue
     }
-    const sans74 = etape.genre.replace(/9h$/, '')
+    const sans74 = etape.genre.replace(/9$/, '')
     if (/8$/.test(sans74)) {
       issues.push({ genre: 'hors_module', etape, raison: 'la garde de la préparée 61 (mouvement_ecrit_garde_sa_date) : la base, pas le module' })
       continue
