@@ -569,3 +569,27 @@ describe('les comptes de tiers d’un dossier qui a basculé', () => {
     expect(fictif[0].pieces.map((p) => [p.pieceId, p.factureId])).toEqual([['p-vente', undefined]])
   })
 })
+
+// Filet du 01/01/2027 (filet-lettrage#1 et #2) : la balance âgée d'une facture source — son âge depuis sa date, sa tranche, et les
+// tranches qui font le solde ; un avoir partiel ne la rajeunit pas.
+describe('Filet du 01/01/2027 — l’ancienneté d’une facture source dans les comptes de tiers', () => {
+  it('la facture payée en partie : 49 jours au 31/12/2025, dans la tranche de 31 à 60 jours, les tranches faisant le solde', () => {
+    const { brouillon, exports } = jeu('engagement')
+    const fin = comptesDeTiers(brouillon, [], [], [], modeleDeTest('engagement'), '2025-12-31', exports)
+    // Du 12/11/2025 au 31/12/2025 : 18 + 31 = 49 jours ; reste 240 − 100 = 140.
+    expect(fin[0].pieces.map((p) => [p.pieceId, p.dateFacture, p.age, p.reste])).toEqual([['f2', '2025-11-12', 49, 140]])
+    expect(fin[0].tranches).toEqual([0, 140, 0, 0])
+    expect(fin[0].tranches.reduce((t, x) => t + x, 0)).toBe(fin[0].solde)
+  })
+
+  it('un avoir partiel garde à la facture sa date à elle, et son ancienneté', () => {
+    const { brouillon, exports } = jeu('engagement')
+    // L'avoir du 18/11/2025 ne corrige plus que 20 € des 60 € de F2025-0003 (14/11/2025) : 40 € restent.
+    const partiel = brouillon.map((b) => (b.facture_id === 'a1' && b.compte === '411000' ? { ...b, montant: 20 } : b))
+    const soldes = comptesDeTiers(partiel, [], [], [], modeleDeTest('engagement'), '2026-02-14', exports)
+    const fictif = soldes.find((s) => s.auxiliaire === 'CFICTIF')!
+    // Du 14/11/2025 au 14/02/2026 : 16 + 31 + 31 + 14 = 92 jours, au-delà de 90 (depuis l'avoir, 88 jours : de 61 à 90).
+    expect(fictif.pieces.map((p) => [p.pieceId, p.dateFacture, p.age, p.etat, p.reste])).toEqual([['f3', '2025-11-14', 92, 'ouverte', 40]])
+    expect(fictif.tranches).toEqual([0, 0, 0, 40])
+  })
+})

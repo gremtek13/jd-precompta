@@ -758,3 +758,37 @@ describe('lettragesProposes — les lettrages évidents, proposés au cabinet', 
     for (const p of propositions) expect(refusLettrageManuel(p.compte, p.pieceIds, b, tout, [], modeleDeTest('engagement'))).toBeNull()
   })
 })
+
+// Filet du 01/01/2027 (filet-lettrage#3 et #4).
+describe('Filet du 01/01/2027 — le lettrage proposé sans choix arbitraire, les à-nouveaux du jour de l’arrêté', () => {
+  const brouillonDe = (ps: readonly Piece[]) => ps.flatMap((p) => engagement(p, p.type_piece === 'vente' ? VENTES : ACHATS, []))
+  const proposes = (ps: readonly Piece[]) => lettragesProposes(brouillonDe(ps), ps, [], modeleDeTest('engagement'))
+
+  // Deux pièces du même montant en face d'une seule : choisir l'une reviendrait à trancher par l'ordre de tri, et les deux
+  // propositions se disputeraient la même pièce. Au 401 l'avoir est du côté positif, au 411 la vente : les deux sens.
+  it('ne propose rien quand une facture a deux avoirs du même montant, ni deux ventes un seul avoir', () => {
+    expect(proposes([
+      piece({ id: 'f', tiers: 'Transmedical', montant_ttc: 500 }),
+      piece({ id: 'a1', tiers: 'Transmedical', montant_ttc: -500 }),
+      piece({ id: 'a2', tiers: 'Transmedical', montant_ttc: -500 }),
+    ])).toEqual([])
+    expect(proposes([
+      piece({ id: 'v1', type_piece: 'vente', tiers: 'Clinique', montant_ttc: 80 }),
+      piece({ id: 'v2', type_piece: 'vente', tiers: 'Clinique', montant_ttc: 80 }),
+      piece({ id: 'w', type_piece: 'vente', tiers: 'Clinique', montant_ttc: -80 }),
+    ])).toEqual([])
+  })
+
+  // Le 1er janvier, l'arrêté du jour même tombe sur la date des à-nouveaux : ils y sont, et le total du 401 recoupe la balance.
+  it('l’à-nouveau daté du jour de l’arrêté y figure', () => {
+    const ouverture: ANouveau[] = [{
+      id: 'an1', dossier_id: 'd1', date: '2026-01-01', compte: COMPTE_FOURNISSEURS, compte_origine: '401', libelle: 'Fournisseurs',
+      sens: 'credit', montant: 75, source_nom: 'balance.csv', source_empreinte: 'x', created_at: '2026-01-02T09:00:00Z',
+      ...A_NOUVEAU_NON_VALIDE,
+    }]
+    const soldes = comptesDeTiers([], [], ouverture, [], modeleDeTest('engagement'), '2026-01-01', SANS_VENTE_FACTUREE)
+    expect(soldes.map((s) => [s.compte, s.origine, s.solde])).toEqual([[COMPTE_FOURNISSEURS, 'ouverture', 75]])
+    // La veille, rien.
+    expect(comptesDeTiers([], [], ouverture, [], modeleDeTest('engagement'), '2025-12-31', SANS_VENTE_FACTUREE)).toEqual([])
+  })
+})

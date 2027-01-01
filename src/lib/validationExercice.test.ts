@@ -325,3 +325,25 @@ describe('l’instantané de la 2035 — la déclaration telle qu’elle a été
     expect(casesQuiDifferent(i, new Map([['AG', 5000.41], ['BA', 120.6], ['CP', 4879.8], ['AA', 3]]))).toEqual(['AA', 'AG'])
   })
 })
+
+// Filet du 01/01/2027 (filet-exercices#3) : un libellé de compte ou une date de pièce vides sont nommés avant le clic, l'écriture
+// désignée, au lieu du refus général de `valider_exercice`.
+describe('Filet du 01/01/2027 — defautsDeNumerotation nomme le libellé de compte et la date de pièce vides', () => {
+  const achat = piece('achat', { tiers: 'Transmedical', montant_ttc: 120, nom_fichier: 'facture-mars.pdf' })
+  const juste = () => numeroterFec([
+    ecriture({ id: 'a1', piece_id: 'achat', compte: '606100', montant: 120 }),
+    ecriture({ id: 'a2', piece_id: 'achat', compte: COMPTE_BANQUE, sens: 'credit', montant: 120, ligne_bancaire_id: 'l1' }),
+  ], [achat], [], [], modeleDeTest('tresorerie'), [], SANS_ECRITURE_DE_VENTE, OPERATIONS_DE_CAISSE_ABSENTES, CHAMPS_BNC_NON_EXPORTES)
+
+  it('une ligne sans libellé de compte : l’écriture incomplète, et rien d’autre', () => {
+    const n = juste()
+    n.lignes[0].compteLib = ' '
+    expect(defautsDeNumerotation(n)).toEqual([{ type: 'incomplete', journal: 'AC', numero: 1 }])
+  })
+
+  it('une ligne sans date de pièce : l’écriture incomplète', () => {
+    const n = juste()
+    n.lignes[0].pieceDate = ''
+    expect(defautsDeNumerotation(n)).toContainEqual({ type: 'incomplete', journal: 'AC', numero: 1 })
+  })
+})

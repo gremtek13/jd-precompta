@@ -246,3 +246,53 @@ describe('le paiement de la dette reprise dans le FEC (derrière le drapeau)', (
     expect([...lu.natOp.values()]).toEqual(['Opération de bilan', 'Opération de bilan'])
   })
 })
+
+// Filet du 01/01/2027 (filet-sorties-validation#2 à #4) : les bornes que la n° 131 tient (20261226131000), redites par le module —
+// le jour de l'ouverture est DANS la période du paiement (`v_ligne.date < v_ouverture` refuse la veille seule), le 31 décembre est
+// DANS l'exercice que le filet rejuge (`y.date <= v_fin`), et une reprise débitrice au compte ne porte aucune dette
+// (`greatest(v_reprise, 0)`).
+describe('Filet du 01/01/2027 — les bornes de la dette reprise, comme la n° 131', () => {
+  const REPRISE = [{ compte: '404000', sens: 'credit' as const, montant: 1200 }]
+  const juge = (ecritures: EcritureBrouillon[], o: Partial<Parameters<typeof paiementsHorsDeLaDetteReprise>[0]> = {}) =>
+    paiementsHorsDeLaDetteReprise({ ecritures, aNouveaux: REPRISE, piecesReprises: new Set(['p9']), dette: '404000',
+      ouverture: '2025-01-01', fin: '2025-12-31', ...o })
+  const paye = (id: string, montant: number, o: Partial<EcritureBrouillon> = {}) => ligne(id, { ligne_bancaire_id: `m${id}`, montant, ...o })
+  const MOUVEMENT: Pick<LigneBancaire, 'id' | 'statut' | 'piece_id' | 'montant' | 'date' | 'libelle' | 'libelle_brut'> = {
+    id: 'l9', statut: 'rapprochee', piece_id: 'p9', montant: -1200, date: '2025-01-01', libelle: 'PRLV MOBILIER SA', libelle_brut: null,
+  }
+  const LUE = {
+    etat: 'lue' as const, ouverture: '2025-01-01',
+    aNouveaux: REPRISE,
+    immobilisations: [{ piece_id: 'p9', date_acquisition: '2024-12-15' }],
+    lignes: [] as EcritureBrouillon[],
+  }
+
+  it('un prélèvement daté du jour de l’ouverture reçoit le geste, à écrire, sans refus ; la veille, rien', () => {
+    const g = gesteDuPaiementDeLaDetteReprise({ lecture: LUE, mouvement: MOUVEMENT, dette: '404000', banque: '512000' })
+    expect(g).toMatchObject({ etat: 'offert', repriseCentimes: 120000, payeCentimes: 0, ecrite: 'a_ecrire', refus: null })
+    if (g?.etat !== 'offert') throw new Error('offert attendu')
+    expect(g.ecriture.map((l) => [l.compte, l.sens, l.montant])).toEqual([['512000', 'credit', 1200], ['404000', 'debit', 1200]])
+    expect(gesteDuPaiementDeLaDetteReprise({ lecture: LUE, mouvement: { ...MOUVEMENT, date: '2024-12-31' }, dette: '404000', banque: '512000' })).toBeNull()
+  })
+
+  it('le refus ne dit pas « précède l’ouverture » d’un mouvement du jour même, que la base écrit', () => {
+    expect(refusDuPaiementDeLaDetteReprise(avec({}, { date: '2025-01-01' }))).toBeNull()
+    expect(refusDuPaiementDeLaDetteReprise(avec({}, { date: '2024-12-31' }))).toBe(
+      "Ce mouvement précède l'ouverture du dossier : la balance reprise porte déjà son paiement.")
+  })
+
+  it('un paiement du 31 décembre compte dans la borne : au-delà de la dette, retenu ; un remboursement ce jour-là la ramène dedans', () => {
+    // 1 200 € + 600 € = 1 800 € payés pour 1 200 € repris.
+    expect(juge([paye('a', 1200), paye('b', 600, { date: '2025-12-31' })])).toEqual({ payeCentimes: 180000, repriseCentimes: 120000 })
+    // Le jour de l'ouverture aussi, l'autre borne.
+    expect(juge([paye('a', 1200), paye('b', 600, { date: '2025-01-01' })])).toEqual({ payeCentimes: 180000, repriseCentimes: 120000 })
+    // 1 500 € payés, 300 € rendus le 31 décembre : 1 200 €, dans la dette.
+    expect(juge([paye('a', 1500), paye('b', 300, { sens: 'credit', date: '2025-12-31' })])).toBeNull()
+  })
+
+  it('une reprise débitrice au compte (une avance, 50 €) : aucun paiement, rien ; un paiement de 10 €, hors de la dette', () => {
+    const DEBITRICE = [{ compte: '404000', sens: 'debit' as const, montant: 50 }]
+    expect(juge([], { aNouveaux: DEBITRICE })).toBeNull()
+    expect(juge([paye('a', 10)], { aNouveaux: DEBITRICE })).toEqual({ payeCentimes: 1000, repriseCentimes: -5000 })
+  })
+})

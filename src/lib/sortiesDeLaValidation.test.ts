@@ -242,3 +242,12 @@ describe('l’exonération proposée mais non retenue', () => {
     expect(MESSAGE_DES_EXONERATIONS_NON_RETENUES).not.toMatch(/avant la validation|retient|choix du déclarant/)
   })
 })
+
+// Filet du 01/01/2027 (filet-sorties-validation#1) : la borne de l'exercice est le 31 décembre COMPRIS, comme la base la juge
+// (`garder_sorties_a_la_validation`, 20261214145638 : `s.date_sortie <= v_fin`) ; le lendemain n'en est plus.
+describe('Filet du 01/01/2027 — une sortie du 31 décembre retient la validation de son exercice', () => {
+  it('une mise au rebut du 31/12/2026 sans écriture est à écrire ; celle du 01/01/2027 ne retient pas 2026', () => {
+    expect(etats(demande({ annee: 2026, sorties: LUES([{ ...SORTIE, date_sortie: '2026-12-31', nature: 'mise_au_rebut', prix: 0 }]) }))).toEqual(['a_ecrire'])
+    expect(etats(demande({ annee: 2026, sorties: LUES([{ ...SORTIE, date_sortie: '2027-01-01', nature: 'mise_au_rebut', prix: 0 }]) }))).toEqual([])
+  })
+})
