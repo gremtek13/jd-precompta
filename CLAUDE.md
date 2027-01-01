@@ -398,7 +398,10 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
 ## Contraintes de sécurité et RGPD
 
 - **Registre : `RGPD.md`.** Les données de patients sont dans les FICHIERS, pas dans les tables ; le texte OCR est une
-  copie dérivée sans durée légale propre (seul levier de minimisation) ; aucune pièce n'atteint ses 10 ans avant 2033.
+  copie dérivée sans durée légale propre (seul levier de minimisation) ; aucune pièce n'atteint ses 10 ans avant 2033. Les purges de
+  minimisation (`lib/purgesDeMinimisation.ts`, deux sections de l'onglet Informations, les empreintes sous la règle de la section de
+  l'assurance maladie ou dès qu'un import du facturé est lu) ; le refus d'un lot sous un import sans registre dit la restauration et la
+  purge, et le retrait d'un import purgé reste ouvert ; `receive-email` garde le texte lu → « VERS-Q1, SAUVQ1-Q1, RGPD5 ET PIECE-Q1 ».
 - **Pas d'hébergement HDS** (RGPD.md §8.7) : un praticien ne dépose pas ses bordereaux de télétransmission (secret médical), le relevé
   SNIR justifie les recettes ; un import NOEMIE ou BOR ne garde que des agrégats et des empreintes, le fichier lu dans le navigateur —
   du praticien, ou du cabinet sur place ou remis de la main à la main, jamais par e-mail : une transmission que le praticien décide
@@ -935,6 +938,9 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   jamais un succès) et, quand une lecture a rempli ce qui part, retient la version lue en filtres (`lib/versionLue.ts`) ; gardé par
   `misesAJourAvecLeurVersion.test.ts`, exceptions comptées ; une suppression lit la ligne retirée (`AUCUNE_LIGNE_RETIREE`), un upsert qui écrase
   est compté (VERS-Q3, le scanner seul : ceux des formulaires attendent VERS-Q1) → « LES MISES À JOUR DU NAVIGATEUR LISENT LEUR LIGNE », « COURSES-Q1, COURSES-Q2, VERS-Q2 ».
+  La version d'une ligne (`updated_at`) est tenue par la base sur cinq tables (`lib/versionTenueParLaBase.ts`) ; la fiche d'une pièce,
+  Banque, les informations du dossier, les gestes d'un champ sur `dossiers` et `vehicules`, les repères de l'Estimation et le
+  prévisionnel la retiennent, la version rendue gardée (`LIGNE_ECRITE_ET_SA_VERSION`) → « RETVERS-Q1 ».
 - **Une écriture est vérifiée**, jamais supposée réussie : `{ error }` lu et DIT (`ecrituresVerifiees.test.ts`,
   `edgeFunctionsEcritures.test.ts`) ; un `return` seul en fin de ligne JETTE l'écriture qui suit → « LES ÉCRITURES DU
   NAVIGATEUR LISENT LEUR ERREUR ».
@@ -953,39 +959,37 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   → « ET UNE LECTURE PARTIELLE COMMANDAIT ENCORE DES ÉCRITURES », « UNE ÉCRITURE COMMANDÉE PAR UNE LISTE PAS ENCORE
   REVENUE ». **Lecture → formulaire → écriture de tous les champs** : une lecture ratée n'offre AUCUN formulaire → « ET
   LA MÊME LECTURE SERT À REMPLIR UN FORMULAIRE ».
-- **Une réponse perdue n'est pas un échec** (lots 4 à 6, 12 et 13/12/2026) : « Failed to fetch » ou « Load failed » après un geste qui écrit se dit
+- **Une réponse perdue n'est pas un échec** : « Failed to fetch » ou « Load failed » après un geste qui écrit se dit
   « peut-être fait » (`gesteDuCabinetCoupe`, `lib/gesteDuClientCoupe.ts`), l'écran relit AVANT de relâcher son verrou et la liste relue en entier
   tranche (`lib/creationCoupee.ts`, `suppressionCoupee`, `importCoupe`, `passationCoupee`) ; un lot s'arrête à la coupure et dit « N sur M » ; le motif
-  d'une lecture `lireTout` refusée ne porte que le code de l'erreur, jamais le message de la base → « LOT 4 », « LOT 5 », « LOT 6 » (12 et 13/12/2026).
+  d'une lecture `lireTout` refusée ne porte que le code de l'erreur, jamais le message de la base → « LOT 4 », « LOT 5 », « LOT 6 ».
 - **PostgREST plafonne les lignes rendues sans le dire** : toute collection passe par `lireTout` (`count: 'exact'`, tri
   TOTAL terminé par la clé primaire ; `lecturesPaginees.test.ts`, `lecturesSignalees.test.ts`) → « Et la TABLE se pagine
   aussi ». **Une lecture que deux écrans comptent s'écrit une fois** ; un compte ne se dit que de listes TOUTES lues en
   entier. **Une liste plafonnée dit qu'elle l'est** (`tronque`).
 - **Stockage** : tout retrait par `retirerFichiers` (journalise, ne lève jamais) ; `list()` se pagine ; la suppression
-  d'un dossier rend un bilan ; celle d'un cabinet retire son logo PUBLIC depuis le 04/11/2026, la ligne d'abord, les
+  d'un dossier rend un bilan ; celle d'un cabinet retire son logo PUBLIC, la ligne d'abord, les
   fichiers de son seul préfixe ensuite (ligne 22.61) → « LA QUESTION QUI DÉCIDE N'A JAMAIS ÉTÉ POSÉE DU STOCKAGE »,
   « DELETE-CABINET RETIRE LE LOGO DU CABINET ».
 - **Les bornes des seaux** (`lib/bornesStockage.ts`) : tout dépôt passe par un `preparer…` : le type décidé par
   l'application (jamais `file.type`) et la taille jugés AVANT l'envoi, un Blob RÉÉTIQUETÉ ; pièces PDF, JPEG, PNG, CSV,
   20 Mio (au dépôt du praticien, un relevé OFX ou QIF aussi, reconnu à son extension et à son contenu, en texte brut, rangé en relevé bancaire
-  sans lecture : `preparerDepotDuPraticien`, PRAT-OFX-Q1 (A) ; l'import du cabinet inchangé ; `receive-email` par la même règle (PRATOFX-Q2 (A), les blocs `formatOfxQif` et `releveOfxQif` copiés, `releveOfxQifALaReceptionCopie.test.ts`), déployée le 24/12/2026, v39, au commit `72b1ab79` → « PRAT-OFX-Q1, MAIL-REPONSE-Q2, PAGES-Q3 ET SORTIE151-Q1 », « PRATOFX-Q2 ») ; packs ZIP, XLSX, 50 Mio ; logos PNG, JPEG, WebP, 500 Kio, jamais de SVG ; `ventes` 20 Mio, PNG, JPEG,
-  PDF, texte brut et CSV depuis le 11/11/2026 (A8d2a), un logo de facture restant PNG ou JPEG, 500 Kio ; une photo HEIC, même nommée « .jpg », se refuse sur ses octets, convertie en JPEG dans le navigateur avant le dépôt, `CONVERSION_HEIC_PREVUE` levé le 19/12/2026 (HEIC-Q2, `lib/conversionHeic.ts` ; HEIC-Q1, libheif-js 1.23.5 épinglé, ses mentions sous `public/licences/`, `licencesDesComposants.test.ts` ; libheif sous 50 Mio et l'aire lue, la voie native ramenée à 4 096 px et 16 777 216 px, un refus de dimensions dit `CONVERSION_TROP_GRANDE` ; la page « Licences des composants » du menu du compte, `pages/LicencesDesComposants.tsx` (HEIC-Q4), et les archives que le cabinet garde, `docs/licences-des-composants.md` (LICENCE-Q1 (A))) → « DIXIÈME VAGUE », « ONZIÈME VAGUE » ; les mêmes en base (`bornesStockage.test.ts`, `depotsDansLesSeaux.test.ts`) → « LES BORNES DES SEAUX DU STOCKAGE ».
-- **Le type d'une pièce rapprochée ou payée par la caisse ne change pas** : règle d'écran (`lib/typeDUnePieceReglee.ts`, PIECE-TYPE-Q1 (A)) ; la garde
-  en base, en production depuis le 17/12/2026 (325, par l'outil, `type_d_une_piece_reglee`, PIECETYPE-migration (A) : 23514 pour tout auteur, sous
-  les mots de l'écran) → « PIECETYPEQ1-Q1 (A) », « LA 54 EN PRODUCTION (325) ».
-- **L'import en lot réessaie ses seuls fichiers en erreur rejouables** (IMPORTLOT-REJEU-Q1 (A), `lib/rejeuDuLot.ts`) : jamais un refus
+  sans lecture : `preparerDepotDuPraticien` ; l'import du cabinet inchangé ; `receive-email` par la même règle, les blocs `formatOfxQif` et `releveOfxQif` copiés, `releveOfxQifALaReceptionCopie.test.ts` → « PRAT-OFX-Q1, MAIL-REPONSE-Q2, PAGES-Q3 ET SORTIE151-Q1 », « PRATOFX-Q2 ») ; packs ZIP, XLSX, 50 Mio ; logos PNG, JPEG, WebP, 500 Kio, jamais de SVG ; `ventes` 20 Mio, PNG, JPEG,
+  PDF, texte brut et CSV, un logo de facture restant PNG ou JPEG, 500 Kio ; une photo HEIC, même nommée « .jpg », se refuse sur ses octets, convertie en JPEG dans le navigateur avant le dépôt, (`lib/conversionHeic.ts` ; libheif-js 1.23.5 épinglé, ses mentions sous `public/licences/`, `licencesDesComposants.test.ts` ; libheif sous 50 Mio et l'aire lue, la voie native ramenée à 4 096 px et 16 777 216 px, un refus de dimensions dit `CONVERSION_TROP_GRANDE` ; la page « Licences des composants » du menu du compte, `pages/LicencesDesComposants.tsx`, et les archives que le cabinet garde, `docs/licences-des-composants.md`) → « DIXIÈME VAGUE », « ONZIÈME VAGUE » ; les mêmes en base (`bornesStockage.test.ts`, `depotsDansLesSeaux.test.ts`) → « LES BORNES DES SEAUX DU STOCKAGE ».
+- **Le type d'une pièce rapprochée ou payée par la caisse ne change pas** : à l'écran (`lib/typeDUnePieceReglee.ts`) et
+  en base (`type_d_une_piece_reglee` : 23514 pour tout auteur, sous les mots de l'écran) → « PIECETYPEQ1-Q1 (A) ».
+- **L'import en lot réessaie ses seuls fichiers en erreur rejouables** (`lib/rejeuDuLot.ts`) : jamais un refus
   définitif, un doublon, un refus rendu par la base ni une ligne dont le fichier est resté ; les empreintes relues d'abord → « IMPORTLOT-REJEU-Q1 (A) ».
 - **Une pièce jointe écartée se dit** : un `upsert` qui ne fait rien sur la clé (l'empreinte des identifiants Resend),
   jamais le nom, l'expéditeur ni l'objet ; raisons format, poids, `depot` (toute autre perte), `vide`, `bordereau` (BOR6) ; « vue » par
   `marquer_pieces_jointes_vues` seule, l'insertion de restauration au super-administrateur ; le journal compte, ne
   recopie rien ; l'adresse de collecte ne se compose que dans `lib/adresseCollecte.ts` → « UNE PIÈCE JOINTE ÉCARTÉE À LA
   RÉCEPTION PAR E-MAIL SE DIT AU CABINET ». Le code d'un dossier NEUF (`generate_code_email`, au socle) translittère une liste
-  fermée de lettres accentuées, coupe sa base à 48 caractères, « dossier » si elle est vide ; aucun code existant ne change
-  (CODEMAIL, en production depuis le 04/12/2026, 292, par l'outil) → « 04/12/2026 — ACCES1 ET CODEMAIL EN PRODUCTION (292, 293) ».
+  fermée de lettres accentuées, coupe sa base à 48 caractères, « dossier » si elle est vide ; aucun code existant ne change → « 04/12/2026 — ACCES1 ET CODEMAIL EN PRODUCTION (292, 293) ».
 - **Une suppression se confirme, et la confirmation NOMME ce qu'on perd** → « UNE SUPPRESSION SE CONFIRME ». En lot, la
   ligne d'abord, le fichier seulement si la base a RENDU la ligne (`.select('id').maybeSingle()`), le bilan dit
   (`lib/bilanSuppression.ts`).
-- **Un fichier s'ouvre par `lib/apercu.ts` seulement** (pas de `noopener`, retour de `window.open` lu ; depuis le 18/12/2026 l'onglet s'ouvre VIDE dans le geste, avant toute attente, `opener` coupé, puis reçoit l'adresse — Safari iOS bloque une fenêtre ouverte après une attente ; un appelant qui attend d'abord réserve l'onglet, `reserverUnOnglet`, `ouvrirApercuDans`, `fermerLOnglet` → « SIXIÈME VAGUE » ; un fichier qui ne s'affiche pas, un pack, se télécharge dans l'onglet courant par `telechargerDuStockage` ; chaque appelant sous un verrou testé AVANT l'onglet réservé, `ouvrirJustificatif` sous un verrou par chemin) → « UN BOUTON QUI
+- **Un fichier s'ouvre par `lib/apercu.ts` seulement** (pas de `noopener`, retour de `window.open` lu ; l'onglet s'ouvre VIDE dans le geste, avant toute attente, `opener` coupé, puis reçoit l'adresse — Safari iOS bloque une fenêtre ouverte après une attente ; un appelant qui attend d'abord réserve l'onglet, `reserverUnOnglet`, `ouvrirApercuDans`, `fermerLOnglet` → « SIXIÈME VAGUE » ; un fichier qui ne s'affiche pas, un pack, se télécharge dans l'onglet courant par `telechargerDuStockage` ; chaque appelant sous un verrou testé AVANT l'onglet réservé, `ouvrirJustificatif` sous un verrou par chemin) → « UN BOUTON QUI
   OUVRE UN FICHIER ».
 - **Un fichier se télécharge par `lib/telechargement.ts` seulement** (l'adresse libérée après une minute, Safari iOS ; `telechargementsDifferes.test.ts`) ; un état CSV
   qu'un tableur ouvre passe `lib/csvPourTableur.ts` (CWE-1236), le FEC, ACD, le texte délimité et la fiche client restant à l'octet → « DIX AGENTS EN PARALLÈLE, SUITE ».
@@ -1059,11 +1063,11 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
 
 ### Écrans : verrous, courses, signaux
 
-- **Le focus perdu après un geste se rend** (GESTES-Q1, `lib/focusApresGeste.ts`) dans les fiches d'un mouvement et d'une pièce
+- **Le focus perdu après un geste se rend** (`lib/focusApresGeste.ts`) dans les fiches d'un mouvement et d'une pièce
   et la caisse — le message `data-focus-apres-geste`, sinon le titre ; le banc en fait une faute là (`GESTES_AU_FOCUS_RENDU`).
-  Le bouton d'un point ouvre Banque sur le filtre que sa phrase nomme (VUE-Q3, `lib/filtreDeBanqueDemande.ts`).
-  Une fenêtre (`role="dialog"`, `aria-modal`, son titre `fenetre-…`) porte `useFocusDeLaFenetre` : toutes, avec trois paramètres sans défaut — `fermer` (la fonction de son « Annuler »), `enCours`, `saisieModifiee` (ce qu'on perd, déclaré, nul sinon) —, ou `CarteDeFenetre` pour une fenêtre écrite dans sa page : Tab tourne dedans, Échap ferme, jamais sous une écriture, après une question si une saisie a changé (FEN-Q1 (A), `lib/clavierDesFenetres.ts`, `focusDesFenetres.test.tsx`) → « LES FENÊTRES DU CABINET EN DIALOGUES », « FEN-Q1 : ÉCHAP ET TAB ».
-- **Ce que le navigateur écrit sur sa lecture se relit juste avant** (`lib/relectureAvantDEcrire.ts`, 24/12/2026) : « Générer », « Régénérer » et l'import d'un relevé n'écrivent rien si le brouillon ou le relevé a changé depuis la lecture ; rien en base n'empêche le doublon, la fenêtre de deux clics simultanés reste (COURSES2-Q1, Q2 ouvertes) → « LES COURSES D'UN DOSSIER : CE QUE LE NAVIGATEUR ÉCRIT SUR SA LECTURE ».
+  Le bouton d'un point ouvre Banque sur le filtre que sa phrase nomme (`lib/filtreDeBanqueDemande.ts`).
+  Une fenêtre (`role="dialog"`, `aria-modal`, son titre `fenetre-…`) porte `useFocusDeLaFenetre` : toutes, avec trois paramètres sans défaut — `fermer` (la fonction de son « Annuler »), `enCours`, `saisieModifiee` (ce qu'on perd, déclaré, nul sinon) —, ou `CarteDeFenetre` pour une fenêtre écrite dans sa page : Tab tourne dedans, Échap ferme, jamais sous une écriture, après une question si une saisie a changé (`lib/clavierDesFenetres.ts`, `focusDesFenetres.test.tsx`) → « LES FENÊTRES DU CABINET EN DIALOGUES », « FEN-Q1 : ÉCHAP ET TAB ».
+- **Ce que le navigateur écrit sur sa lecture se relit juste avant** (`lib/relectureAvantDEcrire.ts`) : « Générer », « Régénérer » et l'import d'un relevé n'écrivent rien si le brouillon ou le relevé a changé depuis la lecture ; rien en base n'empêche le doublon, la fenêtre de deux clics simultanés reste (COURSES2-Q1, Q2 ouvertes) → « LES COURSES D'UN DOSSIER : CE QUE LE NAVIGATEUR ÉCRIT SUR SA LECTURE ».
 - **Un verrou d'exécution est un `useRef`**, posé AVANT le `try`, relâché dans un `finally` (après la relecture), sous
   un nom à lui ; deux clics dans le MÊME `act` (`verrousExecution.test.ts`) ; toute fonction d'écran qui écrit passe un
   verrou ou une enveloppe (`sousVerrou`, `agir`) (`verrousEcritures.test.ts`) → « Un verrou d'exécution est un
@@ -1089,7 +1093,12 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   `lib/checklistLecture.ts`, un point écrit `{ id: '…', …, severite: '…' }` (lu comme texte par deux tests) → « L'ÉCRAN
   DE LA RÉVISION ».
 
-- **Sept réponses du cabinet du 20/12/2026, écrites** : la bulle de l'assistant s'efface pendant le défilement (`lib/bulleAuDefilement.ts`, ASSIST-BULLE-Q1 (B)) ; la balance reprise propose la première année tenue (`exerciceProposeALaReprise`, BAL-EXERCICE-Q1 (A)) ; « Mes derniers envois » d'un accès « Dossier » dit « les dernières pièces de ton dossier » (DEMO-ENVOIS-Q1 (B)) ; « Régler par la caisse » ne s'offre plus sur une pièce que le relevé règle (`regleeParLeReleve`, FICHE-CAISSE-Q1 (A)) ; la part non déductible s'ouvre sur « — choisir — » (`jugerLaPart`, PND-RAISON-Q1 (A)) ; le crédit reporté et le remboursement de la CA3 positifs (TVA-SIGNE-Q1 (A)) ; les amortissements à réintégrer d'un véhicule sous `ChampNombre` (VEH-AMORT-Q1 (A), plus aucun analyseur de module) ; VUE-SEV-Q1 (A) écrite sur VUE-SEV-Q2 (A) : la Vue d'ensemble monte le crochet de Clôture, ses lectures partagées, et la tuile « Anomalies » compte les préalables bloquants de l'exercice affiché (`lib/tuileDesAnomalies.ts` ; « … » avant leur retour, « — » sur une lecture partielle, sous « Toutes » jamais « bloque ») → « 20/12/2026 — SEPT RÉPONSES DU CABINET ÉCRITES », « 22/12/2026 — VUE-SEV-Q2 (A) ».
+- **La tuile « Anomalies » de la Vue d'ensemble** compte les préalables bloquants de l'exercice affiché, la Vue d'ensemble montant le
+  crochet de Clôture et ses lectures partagées (`lib/tuileDesAnomalies.ts` ; « … » avant leur retour, « — » sur une lecture partielle,
+  sous « Toutes » jamais « bloque ») → « 22/12/2026 — VUE-SEV-Q2 (A) ». La bulle de l'assistant s'efface pendant le défilement
+  (`lib/bulleAuDefilement.ts`) ; « Mes derniers envois » d'un accès « Dossier » dit « les dernières pièces de ton dossier » ; la part non
+  déductible s'ouvre sur « — choisir — » (`jugerLaPart`) → « 20/12/2026 — SEPT RÉPONSES DU CABINET ÉCRITES ». Les années d'un dossier se
+  relisent au changement d'onglet et après un geste (`useRelectureDesAnnees`).
 
 ### Comptabilité
 
@@ -1376,52 +1385,59 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
 - **Montants et dates bancaires** : `csv.ts` seul ; le contrôle de solde est CONSERVÉ → « Un relevé ne contient pas que
   des opérations ». **L'import d'un relevé par fichier** (`lib/importReleve.ts`) : l'aperçu et l'import passent par la
   même interprétation, montrée signée avant le clic ; un montant illisible s'écarte et se compte, jamais zéro ; le
-  dédoublonnage compte par multiplicité ; un solde se reconnaît à sa forme ; un recouvrement se confirme, et une opération qui partirait dans les jours d'un relevé contrôlé qui tient encore aussi (`lib/importDansUnMoisCouvert.ts`, IMPORT-TARDIF-Q1 (A), 25/12/2026) ; l'OFX et le
-  QIF se lisent au contenu, sans réglage de colonnes, par le même aval (`lib/releveOfxQif.ts`), et ce qui n'est pas sûr
-  se refuse (plusieurs comptes, une carte, une autre devise, un ordre jour/mois non prouvé) ; un CSV aussi, sous un second
-  en-tête ou une « Devise » autre que l'euro, et son en-tête nommé fait foi pour le libellé et la date comptable (BANQ-Q1), éprouvé
-  contre les exports des banques (`importReleveBanques.test.ts`) ; la colonne du solde courant tire le contrôle seulement prouvée sur
-  tout le fichier, sinon se tait et le dit (IMPORT-Q1) ; les soldes de période de la Caisse d'Épargne datés par son préambule (BANQ-Q2) ;
-  une date que l'en-tête dit « UTC » ramenée au jour de Paris (BANQ-Q3) ; l'UTF-16 lu par sa marque, un nul refusé (IMPREL-Q1) ; une dernière ligne
-  sans décimales d'un fichier sans fin de ligne ni contrôle, dite (IMPREL-Q2) ; une opération d'un PDF datée après le jour de Paris s'écarte et se compte (IMPORT-FUTUR-PDF (A)) ; les jumeaux d'un mois importé sous deux formats, probables seulement si le fichier concorde avec le relevé contrôlé qui couvre le jour, décochés et listés, recochables ligne par ligne, les possibles cochés avec leur raison (`JUMEAUX_A_L_IMPORT_PREVUS`, levé le 20/12/2026 sur JUMEAUX-Q1 (A)) ; préparé, drapeau baissé : l'OFX contrôlé arrêté à la veille d'un jour que `DTSERVER` ne prouve pas clos (`clotureDuControle`, `ofxAuTrenteEtUn.test.ts`) ; le remède du relevé et les jumeaux partagent `lib/libellesDesJumeaux.ts`, un jumeau importé avant ne prouvant qu'au fichier daté comme le relevé (`dateCommeLeReleve`), répétés en base et au banc → « DIXIÈME VAGUE », « ONZIÈME VAGUE », « 20/12/2026 — JUMEAUX-Q1 (A) : LES JUMEAUX À L'IMPORT OUVERTS », « L'IMPORT D'UN RELEVÉ : LE SOLDE COURANT », « L'IMPORT D'UN RELEVÉ PAR
-  FICHIER, CORRIGÉ AVANT L'ANNÉE 2025 DU PRATICIEN », « LE RELEVÉ IMPORTÉ EN OFX OU EN QIF (LIGNE 26.6, MVP) », « L'IMPORT D'UN
-  RELEVÉ PAR FICHIER ÉPROUVÉ CONTRE LES EXPORTS RÉELS DES BANQUES ». **La date de valeur**
-  (EXP58-Q4, en production depuis le 17/11/2026 (237), `DATE_DE_VALEUR_PREVUE` levé) : `lignes_bancaires.date_valeur` nullable, à 92 jours au plus
-  de la date d'opération, figée avec le mouvement ; gardée à l'import (en-tête ou choix du cabinet, DTAVAIL d'un OFX), écartée et
-  comptée, hors du dédoublonnage ; aucun moteur ne la lit avant L4 → « EXP58-Q4 : LA DATE DE VALEUR GARDÉE À L'IMPORT », « EXP58-Q4 EN PRODUCTION ». **Une
-  règle « Toujours ignorer »** retient le sens du mouvement qui l'a créée (nulle : les deux sens, toute règle d'avant),
-  et `rapprocher_cotisation` refuse un mouvement ignoré (REGLES-Q1, en production depuis le 03/11/2026,
-  `SENS_DES_REGLES_IGNOREES_EXPORTE` levé) ; « Ignorer » et « Toujours ignorer » n'écrivent que sur un mouvement encore
-  à traiter EN BASE, et disent ce qu'ils n'ont pas écrit → « LE SENS DES RÈGLES « TOUJOURS IGNORER » ET LA COTISATION
-  D'UN MOUVEMENT IGNORÉ, EN BASE (REGLES-Q1) (PRÉPARÉE, PAS APPLIQUÉE) », « LE SENS DES RÈGLES « TOUJOURS IGNORER » EN
-  PRODUCTION (REGLES-Q1) », « « IGNORER » ET « TOUJOURS IGNORER » NE VISENT QU'UN MOUVEMENT ENCORE À TRAITER ».
-  **Classification** : le bordereau d'abord, le sens par `orientationDe` → « Le sens d'une pièce est décidé par la
+  dédoublonnage compte par multiplicité ; un solde se reconnaît à sa forme ; un recouvrement se confirme, et une opération qui
+  partirait dans les jours d'un relevé contrôlé qui tient encore aussi (`lib/importDansUnMoisCouvert.ts`) ; l'OFX et le QIF se lisent au
+  contenu, sans réglage de colonnes, par le même aval (`lib/releveOfxQif.ts`), et ce qui n'est pas sûr se refuse (plusieurs comptes,
+  une carte, une autre devise, un ordre jour/mois non prouvé) ; un CSV aussi, sous un second en-tête ou une « Devise » autre que
+  l'euro, et son en-tête nommé fait foi pour le libellé et la date comptable, éprouvé contre les exports des banques
+  (`importReleveBanques.test.ts`) ; la colonne du solde courant tire le contrôle seulement prouvée sur tout le fichier, sinon se tait et
+  le dit ; les soldes de période de la Caisse d'Épargne datés par son préambule ; une date que l'en-tête dit « UTC » ramenée au jour de
+  Paris ; l'UTF-16 lu par sa marque, un nul refusé ; une dernière ligne sans décimales d'un fichier sans fin de ligne ni contrôle, dite ;
+  une opération d'un PDF datée après le jour de Paris s'écarte et se compte ; un solde de clôture daté après le jour de l'import ramené à
+  ce jour, OFX compris → « L'IMPORT D'UN RELEVÉ PAR FICHIER ÉPROUVÉ CONTRE LES EXPORTS RÉELS DES BANQUES », « LE RELEVÉ IMPORTÉ EN OFX
+  OU EN QIF (LIGNE 26.6, MVP) », « L'IMPORT D'UN RELEVÉ : LE SOLDE COURANT ».
+- **Le contrôle d'un OFX** : par l'enchaînement avec le relevé précédent, sinon par le solde saisi (`lib/controleDeLOfxParLEnchainement.ts`) ;
+  les opérations du jour de jonction, que le relevé précédent clos le soir compte déjà, ne s'importent pas, dit dans l'aperçu ; un solde
+  saisi qui ne boucle pas retient l'import, « Je n'ai pas ce solde » restant offert ; l'aperçu dit le jour qu'un OFX laisse ouvert puis
+  les jours qu'aucun relevé contrôlé ne couvre (`lib/jourLaisseOuvertDeLOfx.ts`) ; préparé, drapeau baissé : l'OFX contrôlé arrêté à la
+  veille d'un jour que `DTSERVER` ne prouve pas clos (`clotureDuControle`, `ofxAuTrenteEtUn.test.ts`) → « OFX-COUV-Q1 ET REL-BQ1-Q10
+  LEVÉS », « SIM-COUV-Q1 (A) ET OFXJOUR-Q1 (B) ».
+- **Les jumeaux d'un mois importé sous deux formats** : probables seulement si le fichier concorde avec le relevé contrôlé qui couvre le
+  jour, décochés et listés, recochables ligne par ligne, les possibles cochés avec leur raison ; le remède du relevé et les jumeaux
+  partagent `lib/libellesDesJumeaux.ts`, un jumeau importé avant ne prouvant qu'au fichier daté comme le relevé (`dateCommeLeReleve`)
+  → « 20/12/2026 — JUMEAUX-Q1 (A) : LES JUMEAUX À L'IMPORT OUVERTS ».
+- **La date de valeur** : `lignes_bancaires.date_valeur` nullable, à 92 jours au plus de la date d'opération, figée avec le mouvement ;
+  gardée à l'import (en-tête ou choix du cabinet, DTAVAIL d'un OFX), écartée et comptée, hors du dédoublonnage ; aucun moteur ne la lit
+  avant L4 → « EXP58-Q4 : LA DATE DE VALEUR GARDÉE À L'IMPORT ».
+- **Une règle « Toujours ignorer »** retient le sens du mouvement qui l'a créée (nulle : les deux sens, toute règle d'avant), et
+  `rapprocher_cotisation` refuse un mouvement ignoré ; « Ignorer » et « Toujours ignorer » n'écrivent que sur un mouvement encore à
+  traiter EN BASE, et disent ce qu'ils n'ont pas écrit ; une règle « Toujours ignorer » dit la part des justificatifs en face → « LE SENS
+  DES RÈGLES « TOUJOURS IGNORER » EN PRODUCTION (REGLES-Q1) », « « IGNORER » ET « TOUJOURS IGNORER » NE VISENT QU'UN MOUVEMENT ENCORE À
+  TRAITER ». **Classification** : le bordereau d'abord, le sens par `orientationDe` → « Le sens d'une pièce est décidé par la
   classification ».
-- **Une même dépense entrée deux fois se dit** (`lib/doublonsProbables.ts`, PIECES-Q2, confirmée le 04/11/2026) : deux
-  dépenses de même montant retenu, à sept jours au plus, d'une même `cleFournisseur` (un fournisseur non lu se rapproche
-  de tout), l'une au moins non réglée — en attention dans Justificatifs, les fiches, la Vue d'ensemble, Clôture et
-  avant la validation, jamais bloquant. Une date déduite plafonne la confiance à « moyenne » aux quatre chemins du dépôt
-  (`lib/dateDeduite.ts`, copié dans `receive-email`, PIECES-Q1 (A), sans trace gardée) ; « Valider la sélection » compte ce qui part et nomme avant
-  le clic ce qu'elle écarte ou ce qui mérite un regard, une pièce sans catégorie comprise, par la règle du point de la Vue
-  d'ensemble (`sansCategorieQuiCompte`, VALSEL-Q1 (A)) (`lib/validationDeLaSelection.ts`) → « RELECTURE : UNE ANNÉE DE
-  PIÈCES, DU DÉPÔT À LA 2035 (MVP-D6) », « LES PIÈCES : LE DOUBLON PROBABLE, LA DATE DÉDUITE, LA VALIDATION EN LOT QUI
-  DIT TOUT (PIECES-Q1, PIECES-Q2, D7) ».
+- **Une même dépense entrée deux fois se dit** (`lib/doublonsProbables.ts`) : deux dépenses de même montant retenu, à sept jours au plus,
+  d'une même `cleFournisseur` (un fournisseur non lu se rapproche de tout), l'une au moins non réglée — en attention dans
+  Justificatifs, les fiches, la Vue d'ensemble, Clôture et avant la validation, jamais bloquant. Une date déduite plafonne la confiance à
+  « moyenne » aux quatre chemins du dépôt (`lib/dateDeduite.ts`, copié dans `receive-email`, sans trace gardée), comme une pièce qui
+  n'imprime que son TTC ; « Valider la sélection » compte ce qui part et nomme avant le clic ce qu'elle écarte ou ce qui mérite un
+  regard, une pièce sans catégorie comprise, par la règle du point de la Vue d'ensemble (`sansCategorieQuiCompte`,
+  `lib/validationDeLaSelection.ts`) → « LES PIÈCES : LE DOUBLON PROBABLE, LA DATE DÉDUITE, LA VALIDATION EN LOT QUI DIT TOUT (PIECES-Q1,
+  PIECES-Q2, D7) ».
 - **La classification d'un document lu** vit dans `lib/classificationDuDocument.ts`, copiée dans `extract-piece` après le titre
-  (GARD-Q2 (A), `classificationDuDocumentCopie.test.ts` ; seuil `OCCURRENCES_D_UN_RELEVE`) → « PATIENT-Q3 ET GARD-Q2 ».
-- **Une facture se reconnaît à son titre** (`lib/titreDeFacture.ts`, copié dans `extract-piece`, PIECES-Q3) : une des
-  dix premières lignes qui commence par « FACTURE » ou « NOTE D'HONORAIRES », avec un montant, l'emporte sur les mots
-  croisés plus loin, après le bordereau et le nom d'un compte bancaire ; Documents dit « Facture probable » par la même
-  règle. Une lecture ratée se dit au dépôt, la pièce non lue passe en tête de « À valider », et la relecture groupée
-  n'écrit de montants que sur elle, ses conditions jugées en base (`lib/lectureDesPieces.ts`, PIECES-Q5) ; un PDF de
-  plus de 10 Mo se dit avant l'envoi ; « Mes pièces » lit trois fichiers à la fois (`lib/reservoir.ts`, PIECES-Q4) et
-  l'appel au modèle s'abandonne à 30 s ; Justificatifs lit en parallèle, le dernier chargement seul écrit, une fiche ne
-  relit que son groupe (`relireLesPieces`) → « LES PIÈCES : LE CLASSEMENT DES FACTURES, LA LECTURE RATÉE DITE, LE DÉPÔT
-  PAR PETITS LOTS, LES RECHARGEMENTS (PIECES-Q3 À Q5, D8) ».
+  (`classificationDuDocumentCopie.test.ts` ; seuil `OCCURRENCES_D_UN_RELEVE`) → « PATIENT-Q3 ET GARD-Q2 ».
+- **Une facture se reconnaît à son titre** (`lib/titreDeFacture.ts`, copié dans `extract-piece`) : une des dix premières lignes qui
+  commence par « FACTURE » ou « NOTE D'HONORAIRES », avec un montant, l'emporte sur les mots croisés plus loin, après le bordereau et le
+  nom d'un compte bancaire ; Documents dit « Facture probable » par la même règle. Une lecture ratée se dit au dépôt, la pièce non lue
+  passe en tête de « À valider », et la relecture groupée n'écrit de montants que sur elle, ses conditions jugées en base
+  (`lib/lectureDesPieces.ts`) ; un PDF de plus de 10 Mo se dit avant l'envoi ; « Mes pièces » lit trois fichiers à la fois
+  (`lib/reservoir.ts`) et l'appel au modèle s'abandonne à 30 s ; Justificatifs lit en parallèle, le dernier chargement seul écrit, une
+  fiche ne relit que son groupe (`relireLesPieces`) → « LES PIÈCES : LE CLASSEMENT DES FACTURES, LA LECTURE RATÉE DITE, LE DÉPÔT PAR
+  PETITS LOTS, LES RECHARGEMENTS (PIECES-Q3 À Q5, D8) ».
 - **Un fournisseur se reconnaît à une clé d'identité** (`cleFournisseur`), mot à mot, jamais par sous-chaîne.
   **« Textract sait le lire » n'est pas « l'application accepte ce fichier »** (`textractPeutLire`) ; une relecture OCR
-  ne relit que ce qui manque.
-- **Le texte OCR vit dans `piece_textes_ocr`** (doublons par `texte_md5`) ; une date déduite est dite « à vérifier ». Un
-  ZIP écrase sans rien dire (`nomUnique`) ; un livrable incomplet le dit.
+  ne relit que ce qui manque ; la TVA non lue d'une pièce alignée se tire de l'écart du document.
+- **Le texte OCR vit dans `piece_textes_ocr`** (doublons par `texte_md5`), et suit le fichier remplacé ; une date déduite est dite « à
+  vérifier ». Un ZIP écrase sans rien dire (`nomUnique`) ; un livrable incomplet le dit.
 
 ### Facturation électronique
 
