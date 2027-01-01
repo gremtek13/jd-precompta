@@ -46,7 +46,9 @@ declare
   lh constant text := '7e9e5400-0000-4000-8000-0000000000e4';
   lm constant text := '7e9e5400-0000-4000-8000-0000000000e5';
   cabinet uuid := (select cabinet_id from dossiers where id = '001c7ed7-c23b-4590-901e-693489f8af24');
-  date_e constant date := make_date(extract(year from (now() at time zone 'Europe/Paris'))::integer, 1, 15);
+  -- Le 15 janvier de l'année en cours à Paris, ou de la précédente avant qu'il soit passé : une opération de caisse ne se date
+  -- pas dans l'avenir (le 01/01/2027, le 15/01/2027 l'était, et les deux cas de la caisse tombaient sur ce refus).
+  date_e constant date := make_date(extract(year from ((now() at time zone 'Europe/Paris')::date - 15))::integer, 1, 15);
   appliquee constant boolean := to_regprocedure('public.garder_type_d_une_piece_reglee()') is not null;
   rapprochee constant text := 'Cette pièce est rapprochée d’un mouvement du relevé : son type ne change pas, il inverserait le sens d’une écriture déjà passée. Annulez d’abord le rapprochement dans Banque, puis changez le type.';
   payee constant text := 'Un paiement de la caisse règle cette pièce : son type ne change pas, il inverserait le sens d’une opération déjà écrite. Retirez d’abord ce paiement, puis changez le type.';
