@@ -99,6 +99,22 @@ export function abandonnable(t: Pick<TransmissionFacture, 'etat' | 'cree_le'>, m
   return t.etat === 'envoi' && Number.isFinite(depart) && maintenantMs - depart > DELAI_AVANT_ABANDON_MS
 }
 
+/**
+ * UN DÉPÔT CHEZ SUPER PDP QUE SA TRANSMISSION N'A PAS ENREGISTRÉ (R2-abandon, 01/01/2027 ; superpdp-emit#1) : la transmission
+ * Super PDP est restée « envoi », sans numéro, mais la facture porte celui que Super PDP a rendu — la facture y est. superpdp-emit
+ * la REPREND à la prochaine actualisation, passé le mur d'une fonction (150 s depuis sa réservation : `FIN_DE_TOUT_ENVOI_MS`),
+ * et lui donne ce numéro et l'état « déposée ». Elle ne s'abandonne donc pas : son abandon écrirait que la plateforme ne l'a pas
+ * reçue, et le report de la fonction ne la retrouverait plus. Sans numéro sur la facture, rien ne le sait ici : l'abandon reste
+ * offert, vérification faite sur Super PDP. Le numéro rendu, ou `null`.
+ */
+export function deposeeSansSuivi(
+  t: Pick<TransmissionFacture, 'canal' | 'etat' | 'flux_id'>, facture: { superpdp_invoice_id?: number | null },
+): number | null {
+  const numero = facture.superpdp_invoice_id
+  return t.canal === 'superpdp' && t.etat === 'envoi' && t.flux_id == null && typeof numero === 'number' && Number.isSafeInteger(numero) && numero > 0
+    ? numero : null
+}
+
 // Les transmissions d'une facture, de la plus récente à la plus ancienne ; à instant égal, dans l'ordre de leurs
 // identifiants, pour qu'un même jeu se lise toujours dans le même ordre.
 export function transmissionsDe(toutes: TransmissionFacture[], factureId: string): TransmissionFacture[] {

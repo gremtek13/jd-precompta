@@ -208,12 +208,13 @@ describe('« Nouveau dossier » dit avant le clic ce qu’il fera du modèle', (
 
 describe('« Appliquer le modèle du cabinet » sur un dossier existant (PC5b)', () => {
   const AUCUN_COMPTE = { etat: 'sans_objet' } as const
+  const SANS_CATEGORIE = { dossierId: 'd1', etat: 'lus' as const, comptes: [] as string[] }
   const lecture = (regles: Record<string, { compte: string; libelle?: string; prefixe?: string }> = {}) => modeleDeLaReponse(reponse(regles))
 
   it('copie les rôles que la migration copie : ceux qui s’écartent du catalogue, jamais les autres', () => {
     expect(MIGRATION).toContain('not (m.compte = r.compte_defaut and m.libelle is null and m.prefixe_auxiliaire is null)')
     const lu = lecture({ banque: { compte: '512100', libelle: 'Banque principale' }, clients: { compte: '411000', prefixe: 'X' } })
-    const offre = modeleAUnDossier(lu, PLAN_LU_PAR_DEFAUT, false, AUCUN_COMPTE)
+    const offre = modeleAUnDossier(lu, PLAN_LU_PAR_DEFAUT, false, AUCUN_COMPTE, SANS_CATEGORIE)
     expect(offre.etat).toBe('a_appliquer')
     if (offre.etat !== 'a_appliquer') return
     expect(offre.regles).toBe(2)
@@ -221,14 +222,14 @@ describe('« Appliquer le modèle du cabinet » sur un dossier existant (PC5b)',
   })
 
   it('dit avant le clic la lecture qui n’est pas revenue, le modèle illisible, le modèle vide, l’exercice validé et le plan à jour', () => {
-    expect(modeleAUnDossier(null, PLAN_LU_PAR_DEFAUT, false, AUCUN_COMPTE)).toEqual({ etat: 'lecture', phrase: 'Lecture du modèle de plan du cabinet…' })
-    expect(modeleAUnDossier({ modele: null, motif: 'modèle de plan refusé : X' }, PLAN_LU_PAR_DEFAUT, false, AUCUN_COMPTE))
+    expect(modeleAUnDossier(null, PLAN_LU_PAR_DEFAUT, false, AUCUN_COMPTE, SANS_CATEGORIE)).toEqual({ etat: 'lecture', phrase: 'Lecture du modèle de plan du cabinet…' })
+    expect(modeleAUnDossier({ modele: null, motif: 'modèle de plan refusé : X' }, PLAN_LU_PAR_DEFAUT, false, AUCUN_COMPTE, SANS_CATEGORIE))
       .toEqual({ etat: 'refus', phrase: 'Le modèle de plan du cabinet n’a pas pu être lu (modèle de plan refusé : X) : il ne s’applique pas à ce dossier.' })
-    expect(modeleAUnDossier(lecture(), PLAN_LU_PAR_DEFAUT, false, AUCUN_COMPTE).etat).toBe('refus')
-    expect(modeleAUnDossier(lecture({ banque: { compte: '512100' } }), PLAN_LU_PAR_DEFAUT, true, AUCUN_COMPTE))
+    expect(modeleAUnDossier(lecture(), PLAN_LU_PAR_DEFAUT, false, AUCUN_COMPTE, SANS_CATEGORIE).etat).toBe('refus')
+    expect(modeleAUnDossier(lecture({ banque: { compte: '512100' } }), PLAN_LU_PAR_DEFAUT, true, AUCUN_COMPTE, SANS_CATEGORIE))
       .toEqual({ etat: 'refus', phrase: 'Un exercice de ce dossier est validé : son plan ne change plus, le modèle ne peut pas lui être appliqué.' })
     const tenu = { ...PLAN_LU_PAR_DEFAUT, plan: { ...PLAN_LU_PAR_DEFAUT.plan, banque: '512100' } }
-    expect(modeleAUnDossier(lecture({ banque: { compte: '512100' } }), tenu, false, AUCUN_COMPTE))
+    expect(modeleAUnDossier(lecture({ banque: { compte: '512100' } }), tenu, false, AUCUN_COMPTE, SANS_CATEGORIE))
       .toEqual({ etat: 'refus', phrase: 'Le plan de ce dossier tient déjà le modèle du cabinet : il n’y a rien à appliquer.' })
   })
 
@@ -239,26 +240,62 @@ describe('« Appliquer le modèle du cabinet » sur un dossier existant (PC5b)',
     const second = { id: 'cb2', libelle: 'Compte pro 2', principal: false, fin_d_identifiant: '4321', compte: '512100', compte_propre_depuis: '2026-01-01', ouvert_le: null, clos_le: null }
     const principal = { ...second, id: 'cb1', libelle: 'Compte principal', principal: true, compte: null, compte_propre_depuis: null }
     const lu = lecture({ banque: { compte: '512100' } })
-    expect(modeleAUnDossier(lu, PLAN_LU_PAR_DEFAUT, false, { etat: 'lus', comptes: [principal, second] })).toEqual({
+    expect(modeleAUnDossier(lu, PLAN_LU_PAR_DEFAUT, false, { etat: 'lus', comptes: [principal, second] }, SANS_CATEGORIE)).toEqual({
       etat: 'refus',
       phrase: 'Le compte 512100 tient le compte bancaire « Compte pro 2 » du dossier : le rôle « Banque » du plan ne le prend pas. '
         + 'Le modèle ne peut pas être appliqué à ce dossier.',
     })
-    expect(modeleAUnDossier(lu, PLAN_LU_PAR_DEFAUT, false, { etat: 'lus', comptes: [principal, { ...second, compte: '512200' }] }).etat)
+    expect(modeleAUnDossier(lu, PLAN_LU_PAR_DEFAUT, false, { etat: 'lus', comptes: [principal, { ...second, compte: '512200' }] }, SANS_CATEGORIE).etat)
       .toBe('a_appliquer')
-    expect(modeleAUnDossier(lu, PLAN_LU_PAR_DEFAUT, false, null))
+    expect(modeleAUnDossier(lu, PLAN_LU_PAR_DEFAUT, false, null, SANS_CATEGORIE))
       .toEqual({ etat: 'lecture', phrase: 'Lecture des comptes bancaires du dossier…' })
-    expect(modeleAUnDossier(lu, PLAN_LU_PAR_DEFAUT, false, { etat: 'illisible', motif: 'lecture interrompue' })).toEqual({
+    expect(modeleAUnDossier(lu, PLAN_LU_PAR_DEFAUT, false, { etat: 'illisible', motif: 'lecture interrompue' }, SANS_CATEGORIE)).toEqual({
       etat: 'refus',
       phrase: 'Les comptes bancaires du dossier n’ont pas pu être lus en entier (lecture interrompue) : on ne sait pas si un compte du '
         + 'modèle tient l’un d’eux, ce que la base refuse. Rechargez la page.',
     })
-    expect(modeleAUnDossier(lu, PLAN_LU_PAR_DEFAUT, false, AUCUN_COMPTE).etat).toBe('a_appliquer')
+    expect(modeleAUnDossier(lu, PLAN_LU_PAR_DEFAUT, false, AUCUN_COMPTE, SANS_CATEGORIE).etat).toBe('a_appliquer')
+  })
+
+  // R2-plan (01/01/2027) : `regler_plan_du_dossier` refuse (n° 10) les indemnités kilométriques du modèle sur le compte d'une
+  // catégorie que CE dossier emploie — la sienne comprise, que `refusDuModele` (les communes seules) ne voit pas. Dit avant le
+  // clic, sous les mots de la fonction exportée, avant le refus des comptes bancaires (un déclencheur de l'insertion, qui suit).
+  it('refuse avant le clic les indemnités kilométriques du modèle sur le compte d’une catégorie du dossier, aux mots de la base', () => {
+    const plan = readFileSync(new URL('../../supabase/schema/20261110143003_regler_le_plan_du_dossier.sql', import.meta.url), 'utf8')
+    const debut = plan.indexOf('create function public.regler_plan_du_dossier(')
+    const ouvre = plan.indexOf('$$', debut) + 2
+    const phrasesDuPlan = [...plan.slice(ouvre, plan.indexOf('$$', ouvre)).matchAll(/raise exception '((?:[^']|'')*)'/g)]
+      .map((m) => m[1].replace(/''/g, "'"))
+    const lu = lecture({ indemnites_kilometriques: { compte: '625120' } })
+    const categories = { dossierId: 'd1', etat: 'lus' as const, comptes: ['606100', '6251200', '625120'] }
+    const second = { id: 'cb2', libelle: 'Compte pro 2', principal: false, fin_d_identifiant: '4321', compte: '625120', compte_propre_depuis: '2026-01-01', ouvert_le: null, clos_le: null }
+    const offre = modeleAUnDossier(lu, PLAN_LU_PAR_DEFAUT, false, { etat: 'lus', comptes: [second] }, categories)
+    expect(offre.etat).toBe('refus')
+    if (offre.etat !== 'refus') return
+    const suite = ' Le modèle ne peut pas être appliqué à ce dossier.'
+    expect(offre.phrase.endsWith(suite)).toBe(true)
+    // La catégorie nommée est la plus petite en octets (`collate "C"`) : 625120 avant 6251200.
+    expect(phrasesDuPlan).toContain(gabarit(offre.phrase.slice(0, -suite.length), ['625120', '625120']))
+    expect(offre.phrase).toContain('(« 625120 ») est celui d\'une catégorie que ce dossier emploie (« 625120 »)')
+    // Le compte du catalogue ne se refuse pas ; une catégorie à un autre compte non plus.
+    expect(modeleAUnDossier(lecture({ indemnites_kilometriques: { compte: '625110', libelle: 'IK' } }), PLAN_LU_PAR_DEFAUT, false,
+      AUCUN_COMPTE, { dossierId: 'd1', etat: 'lus', comptes: ['625110'] }).etat).toBe('a_appliquer')
+    expect(modeleAUnDossier(lu, PLAN_LU_PAR_DEFAUT, false, AUCUN_COMPTE, { dossierId: 'd1', etat: 'lus', comptes: ['625130'] }).etat)
+      .toBe('a_appliquer')
+    // Pas revenues : rien ne s'offre ; lues en partie : le geste se retient, dit.
+    expect(modeleAUnDossier(lu, PLAN_LU_PAR_DEFAUT, false, AUCUN_COMPTE, null))
+      .toEqual({ etat: 'lecture', phrase: 'Lecture des catégories du dossier…' })
+    expect(modeleAUnDossier(lu, PLAN_LU_PAR_DEFAUT, false, AUCUN_COMPTE, { dossierId: 'd1', etat: 'incomplets', motif: 'lecture interrompue' }))
+      .toEqual({
+        etat: 'refus',
+        phrase: 'Les catégories du dossier n’ont pas pu être lues en entier (lecture interrompue) : on ne sait pas si un compte du '
+          + 'modèle est celui de l’une d’elles, ce que la base refuse. Rechargez la page.',
+      })
   })
 
   it('la confirmation nomme le nombre de rôles et chaque compte qui change', () => {
     const lu = lecture({ banque: { compte: '512100', libelle: 'Banque principale' } })
-    const offre = modeleAUnDossier(lu, PLAN_LU_PAR_DEFAUT, false, AUCUN_COMPTE)
+    const offre = modeleAUnDossier(lu, PLAN_LU_PAR_DEFAUT, false, AUCUN_COMPTE, SANS_CATEGORIE)
     if (offre.etat !== 'a_appliquer') throw new Error('le geste devait s’offrir')
     expect(confirmationDeLApplication(offre.regles, offre.changements)).toBe(
       'Appliquer le modèle de plan du cabinet à ce dossier ? Un rôle s’écarte du plan de l’application ; ce compte change dans ce dossier :\n'

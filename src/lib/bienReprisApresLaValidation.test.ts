@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import {
   bienInscritApresLaValidation, ceQueFaitLInscriptionApresLaValidation, ceQueNeFaitPasLInscriptionApresLaValidation,
-  champsDuCumulApresLaValidation, dateDuCumulApresLaValidation, refusDuBienReprisApresLaValidation,
+  champsDuCumulApresLaValidation, dateDuCumulApresLaValidation, refusDuBienReprisApresLaValidation, refusDuCumulDansLaFiche,
 } from './bienReprisApresLaValidation'
 import { BIEN_REPRIS_APRES_LA_VALIDATION_PREVU as DRAPEAU_DU_DEPOT } from './bienReprisApresLaValidationDrapeau'
 import {
@@ -193,6 +193,31 @@ describe('la préparée n° 142, confrontée', () => {
     expect(garde).toContain('or not coalesce(new.date_acquisition < (select min(a.date) from public.a_nouveaux a where a.dossier_id = new.dossier_id), false)')
     expect(garde).toContain('or not public.cumul_repris_apres_la_validation(new.dossier_id, new.cumul_repris_au) then')
     expect(garde).toContain("raise exception '% : un bien acquis dans cet exercice ne s''inscrit plus au registre.'")
+  })
+
+  // R2-cumul (01/01/2027) : le cumul changé dans la fiche du bien après la validation de 2026, qui porte sa dotation validée de
+  // 2026 — l'écran disait la phrase de la garde du cumul, la base rend celle du bien figé, dont le déclencheur passe le premier.
+  it('le cumul changé après la validation de l’exercice qui suit : les mots de la garde qui refuse la première', () => {
+    const garde = corps('garder_bien_valide')
+    const phrase = garde.match(/raise exception '(Ce bien porte une écriture validée de l''exercice % : sa valeur[^']*(?:''[^']*)*)'/)
+    expect(phrase, 'la phrase de la base').not.toBeNull()
+    const gabarit = (texte: string) => texte.replace(/''/g, "'").replace(/’/g, "'").replace(/\b2026\b/g, '%')
+    const porte = { cumul_repris: 3600, cumul_repris_au: FRONTIERE }
+    const dit = refusDuCumulDansLaFiche(porte, { cumul_repris: 3700, cumul_repris_au: FRONTIERE }, [2025, 2026], 2026)
+    expect(dit).not.toBeNull()
+    expect(gabarit(dit!)).toBe(gabarit(phrase![1]))
+    // L'ordre des gardes : les déclencheurs d'une table se jouent dans l'ordre de leurs noms.
+    const export_ = ['20261004133813_sources_figees_par_la_validation.sql', '20261119080000_cumul_repris_des_biens.sql']
+      .map((f) => readFileSync(`supabase/schema/${f}`, 'utf8').replace(/\s+/g, ' ')).join(' ')
+    expect(export_).toContain('create trigger immobilisations_figees_par_la_validation before insert or update or delete on public.immobilisations for each row execute function public.garder_bien_valide();')
+    expect(export_).toContain('create trigger immobilisations_garde_du_cumul_repris before insert or update on public.immobilisations for each row execute function public.garder_cumul_repris();')
+    expect(['immobilisations_garde_du_cumul_repris', 'immobilisations_figees_par_la_validation'].sort()[0])
+      .toBe('immobilisations_figees_par_la_validation')
+    // Sans écriture validée, la garde du cumul, comme hier ; rien quand le cumul ne change pas.
+    expect(refusDuCumulDansLaFiche(porte, { cumul_repris: 3700, cumul_repris_au: FRONTIERE }, [2025, 2026], undefined))
+      .toBe('L\'exercice 2026 est validé : le cumul repris d’un bien ne change plus.')
+    expect(refusDuCumulDansLaFiche(porte, { cumul_repris: 3700, cumul_repris_au: FRONTIERE }, [2025], undefined)).toBeNull()
+    expect(refusDuCumulDansLaFiche(porte, { ...porte }, [2025, 2026], 2026)).toBeNull()
   })
 
   it('la dotation d’un exercice couvert ne s’écrit pas, et la préparée nomme le drapeau de ce module', () => {

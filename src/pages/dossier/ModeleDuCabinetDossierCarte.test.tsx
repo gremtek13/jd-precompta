@@ -45,6 +45,15 @@ vi.mock('../../lib/comptesBancairesLecture', () => ({
   lireLesComptesDuDossier: async () => { comptesDuFaux.lectures++; return comptesDuFaux.lecture },
 }))
 
+// Les comptes des catégories du dossier et des communes (R2-plan) : aucun d'ordinaire ; un test pose les siens.
+const categoriesDuFaux = vi.hoisted(() => ({
+  lecture: { dossierId: 'dossier-de-test', etat: 'lus', comptes: [] } as import('../../lib/planDepuisLaBalanceLecture').LectureDesComptesDesCategories,
+  lectures: 0,
+}))
+vi.mock('../../lib/planDepuisLaBalanceLecture', () => ({
+  lireLesComptesDesCategories: async () => { categoriesDuFaux.lectures++; return categoriesDuFaux.lecture },
+}))
+
 vi.mock('../../lib/supabase', () => ({
   supabase: {
     rpc: async (nom: string, args: Record<string, unknown>) => {
@@ -115,6 +124,8 @@ beforeEach(() => {
   drapeau.leve = true
   comptesDuFaux.lecture = { etat: 'lus', comptes: [] }
   comptesDuFaux.lectures = 0
+  categoriesDuFaux.lecture = { dossierId: 'dossier-de-test', etat: 'lus', comptes: [] }
+  categoriesDuFaux.lectures = 0
   faux.modele = { banque: { compte: '512100', libelle: 'Banque principale' } }
   faux.refusModele = null
   faux.retenueModele = null
@@ -138,6 +149,7 @@ describe('ModeleDuCabinetDossierCarte — le drapeau', () => {
     expect(screen.queryByRole('button', { name: BOUTON })).toBeNull()
     expect(faux.appels).toEqual([])
     expect(comptesDuFaux.lectures).toBe(0)
+    expect(categoriesDuFaux.lectures).toBe(0)
   })
 
   it('levé : lit le modèle du cabinet du dossier et offre le bouton, avec ce qu’il change', async () => {
@@ -221,6 +233,36 @@ describe('ModeleDuCabinetDossierCarte — le 512 propre d’un compte bancaire d
     comptesDuFaux.lecture = { etat: 'illisible', motif: 'lecture interrompue' }
     await monter()
     expect(screen.getByText(/Les comptes bancaires du dossier n’ont pas pu être lus en entier \(lecture interrompue\)/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: BOUTON })).toBeNull()
+  })
+})
+
+// R2-plan (01/01/2027) : le modèle porte les indemnités kilométriques au 625120, le compte d'une catégorie du dossier — la base
+// refusait après la confirmation (refus 10 de `regler_plan_du_dossier`) ; la carte le dit avant, et n'offre rien sur des
+// catégories lues en partie, ni sur celles d'un autre dossier.
+describe('ModeleDuCabinetDossierCarte — les indemnités kilométriques sur le compte d’une catégorie du dossier', () => {
+  it('le refus aux mots de la base, aucun bouton, rien d’appliqué', async () => {
+    faux.modele = { indemnites_kilometriques: { compte: '625120', libelle: null } }
+    categoriesDuFaux.lecture = { dossierId: 'dossier-de-test', etat: 'lus', comptes: ['625120'] }
+    await monter()
+    expect(screen.getByText('Le compte des indemnités kilométriques (« 625120 ») est celui d\'une catégorie que ce dossier emploie '
+      + '(« 625120 »), à des zéros près : le barème et les frais réels restent séparés. Le modèle ne peut pas être appliqué à ce dossier.'))
+      .toBeTruthy()
+    expect(screen.queryByRole('button', { name: BOUTON })).toBeNull()
+    expect(nomsDesAppels()).toEqual(['modele_du_cabinet'])
+  })
+
+  it('des catégories lues en partie retiennent le geste, et le disent ; celles d’un autre dossier ne se montrent pas', async () => {
+    categoriesDuFaux.lecture = { dossierId: 'dossier-de-test', etat: 'incomplets', motif: 'lecture interrompue' }
+    await monter()
+    expect(screen.getByText(/Les catégories du dossier n’ont pas pu être lues en entier \(lecture interrompue\)/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: BOUTON })).toBeNull()
+  })
+
+  it('une réponse pour un autre dossier ne se montre pas : la lecture se dit encore', async () => {
+    categoriesDuFaux.lecture = { dossierId: 'un-autre-dossier', etat: 'lus', comptes: [] }
+    await monter()
+    expect(screen.getByText('Lecture des catégories du dossier…')).toBeTruthy()
     expect(screen.queryByRole('button', { name: BOUTON })).toBeNull()
   })
 })

@@ -31,6 +31,7 @@ import type { LigneDuPlanReglee, PlanLu } from './planDepuisLaBalance'
 import { nomDuRole } from './planDepuisLaBalanceVue'
 import { accorderLeGroupe } from './pluriel'
 import type { LectureDesComptes } from './importParCompte'
+import type { LectureDesComptesDesCategories } from './planDepuisLaBalanceLecture'
 
 // Le nom d'un rôle à l'écran, redonné ici : la carte du modèle ne lit pas les modules de la reprise (PC6), que seule la carte
 // de la balance appelle, derrière son drapeau (planDepuisLaBalance.test.ts).
@@ -324,11 +325,16 @@ export type ModeleAUnDossier =
  * le refusant à qui n'est pas du cabinet), le modèle vide, un exercice validé (le plan se fige avec les écritures) et un
  * plan qui tient déjà le modèle, et (relecture du 01/01/2027, plan-comptable#1) un compte du modèle qui tient le 512 propre d'un
  * compte bancaire du dossier, que `garder_plan_hors_des_comptes_bancaires` refuse (23514) — sur les comptes lus en entier
- * (`comptesBancaires`, `null` : pas revenus ; illisibles, le geste se retient ; `sans_objet` : drapeau des comptes baissé). Ce que
- * la base seule voit — une écriture au brouillon, un à-nouveau, une catégorie du dossier — se dit à son refus.
+ * (`comptesBancaires`, `null` : pas revenus ; illisibles, le geste se retient ; `sans_objet` : drapeau des comptes baissé). Avant
+ * lui, dans l'ordre de la base (R2-plan, 01/01/2027), le refus 10 de `regler_plan_du_dossier` : les indemnités kilométriques du
+ * modèle sur le compte d'une catégorie que CE dossier emploie — la sienne ou une commune —, à des zéros près, sous ses mots, sur
+ * les catégories lues en entier (`comptesDesCategories`, `null` : pas revenues ; incomplètes, le geste se retient). Le refus 9
+ * (un rôle du bilan) ne se rencontre pas : le compte d’une catégorie, du dossier ou commune, est de classe 6 ou 7 (PC7-Q2, en base).
+ * Ce que la base seule voit — une écriture au brouillon, un à-nouveau — se dit à son refus.
  */
 export function modeleAUnDossier(
   lecture: LectureDuModele | null, lu: PlanLu, exerciceValide: boolean, comptesBancaires: LectureDesComptes | null,
+  comptesDesCategories: LectureDesComptesDesCategories | null,
 ): ModeleAUnDossier {
   if (lecture === null) return { etat: 'lecture', phrase: 'Lecture du modèle de plan du cabinet…' }
   if (lecture.modele === null) {
@@ -344,6 +350,28 @@ export function modeleAUnDossier(
   const changements = changementsDuModele(comptes, lu)
   if (changements.length === 0) {
     return { etat: 'refus', phrase: 'Le plan de ce dossier tient déjà le modèle du cabinet : il n’y a rien à appliquer.' }
+  }
+  if (comptesDesCategories === null) return { etat: 'lecture', phrase: 'Lecture des catégories du dossier…' }
+  if (comptesDesCategories.etat === 'incomplets') {
+    return {
+      etat: 'refus',
+      phrase: `Les catégories du dossier n’ont pas pu être lues en entier (${comptesDesCategories.motif}) : on ne sait pas si un compte du `
+        + 'modèle est celui de l’une d’elles, ce que la base refuse. Rechargez la page.',
+    }
+  }
+  // 10. Les indemnités kilométriques changées vers le compte d'une catégorie du dossier ou commune : la première ligne du modèle
+  //     (l'ordre du catalogue, celui de `appliquer_modele_du_cabinet`), la catégorie la plus petite en octets (`collate "C"`).
+  for (const ligne of comptes) {
+    if (ligne.role !== 'indemnites_kilometriques' || ligne.compte === definitionDuRole(ligne.role).compteDefaut) continue
+    const categorie = comptesDesCategories.comptes
+      .filter((c) => sansZerosDeFin(c) === sansZerosDeFin(ligne.compte)).sort(parOctets)[0]
+    if (categorie !== undefined) {
+      return {
+        etat: 'refus',
+        phrase: `Le compte des indemnités kilométriques (« ${ligne.compte} ») est celui d'une catégorie que ce dossier emploie (« ${categorie} »), `
+          + 'à des zéros près : le barème et les frais réels restent séparés. Le modèle ne peut pas être appliqué à ce dossier.',
+      }
+    }
   }
   if (comptesBancaires === null || comptesBancaires.etat === 'en_cours') {
     return { etat: 'lecture', phrase: 'Lecture des comptes bancaires du dossier…' }

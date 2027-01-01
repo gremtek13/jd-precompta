@@ -12,7 +12,7 @@ import {
 import { CUMUL_REPRIS_PREVU, champsDuCumulRepris, phraseDuCumulRepris, refusCumulRepris, refusDuCumulFige, refusDuCumulReprisAu } from '../../lib/cumulRepris'
 import {
   bienInscritApresLaValidation, ceQueFaitLInscriptionApresLaValidation, ceQueNeFaitPasLInscriptionApresLaValidation, cumulASaisirApresLaValidation,
-  champsDuCumulApresLaValidation, dateDuCumulApresLaValidation, refusDuBienReprisApresLaValidation,
+  champsDuCumulApresLaValidation, dateDuCumulApresLaValidation, refusDuBienReprisApresLaValidation, refusDuCumulDansLaFiche,
 } from '../../lib/bienReprisApresLaValidation'
 import { PHRASE_DE_L_INSCRIPTION_AU_REGISTRE } from '../../lib/inscriptionAuRegistre'
 import { phraseDesSubventionsDEquipement } from '../../lib/subventionsDEquipement'
@@ -648,7 +648,8 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
     if (!origine || !cumulDansLaFiche(origine, b)) return null
     const refus = bienInscritApresLaValidation(origine, ouverture, frontiere)
       ? refusDuCumulReprisAu(b, origine.cumul_repris_au!) : refusCumulRepris(b, ouverture)
-    return refus ?? refusDuCumulFige(origine, champsDuCumulDeLaFiche(origine, b.cumulRepris), anneesValidees)
+    // Un bien qui porte une écriture validée : la phrase de `garder_bien_valide`, qui refuse avant la garde du cumul (R2-cumul).
+    return refus ?? refusDuCumulDansLaFiche(origine, champsDuCumulDeLaFiche(origine, b.cumulRepris), anneesValidees, figes.get(id))
   }
 
   // INSCRIRE UN BIEN REPRIS, SANS PIÈCE (IMMO-Q2) : un bien acquis avant l'ouverture, que la balance reprise porte. Rien

@@ -13,6 +13,7 @@ import type { LectureDuPlan } from '../../lib/planComptable'
 import type { PlanLu } from '../../lib/planDepuisLaBalance'
 import { lireLesComptesDuDossier } from '../../lib/comptesBancairesLecture'
 import type { LectureDesComptes } from '../../lib/importParCompte'
+import { lireLesComptesDesCategories, type LectureDesComptesDesCategories } from '../../lib/planDepuisLaBalanceLecture'
 
 // « APPLIQUER LE MODÈLE DU CABINET » SUR LE PLAN D'UN DOSSIER EXISTANT (ligne 43, étape PC5b ; la règle et les mots :
 // lib/modeleDuCabinet.ts, `modeleAUnDossier` ; le chemin de l'écriture est celui de « Nouveau dossier »,
@@ -57,13 +58,24 @@ export default function ModeleDuCabinetDossierCarte({ dossierId, cabinetId, plan
     return () => { annule = true }
   }, [dossierId])
 
+  // Les comptes des catégories du dossier et des communes, lus en entier (R2-plan) : les indemnités kilométriques du modèle sur
+  // l'un d'eux se refusent avant le clic (refus 10 de `regler_plan_du_dossier`) ; lus en partie, le geste se retient.
+  const [categoriesLues, setCategoriesLues] = useState<LectureDesComptesDesCategories | null>(null)
+  useEffect(() => {
+    if (!MODELE_DU_CABINET_PREVU) return
+    let annule = false
+    void lireLesComptesDesCategories(dossierId).then((lecture) => { if (!annule) setCategoriesLues(lecture) })
+    return () => { annule = true }
+  }, [dossierId])
+
   if (!MODELE_DU_CABINET_PREVU) return null
 
   const lecture: LectureDuModele | null = cabinetId === null
     ? { modele: null, motif: 'le cabinet de ce dossier n’est pas connu' }
     : modele !== null && modele.cabinetId === cabinetId ? modele.lecture : null
   const offre = modeleAUnDossier(lecture, planLu, anneesValidees.length > 0,
-    comptesLus !== null && comptesLus.dossierId === dossierId ? comptesLus.lecture : null)
+    comptesLus !== null && comptesLus.dossierId === dossierId ? comptesLus.lecture : null,
+    categoriesLues !== null && categoriesLues.dossierId === dossierId ? categoriesLues : null)
 
   async function appliquer() {
     if (offre.etat !== 'a_appliquer') return

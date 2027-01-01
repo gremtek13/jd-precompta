@@ -92,8 +92,10 @@ export type LigneDOuverture = Pick<ANouveau, 'date' | 'compte' | 'sens' | 'monta
  * (`a_nouveaux_caisse_jamais_negative_*`, garder_la_caisse) : ici la caisse rejouée avec l'ouverture d'APRÈS le geste, aux mots
  * de `texte_caisse_negative`. `apres` vide : un retrait.
  *
- * Comme la base : rien à juger quand ni l'ouverture d'avant ni celle d'après ne touchent le compte de la caisse, ni quand le geste
- * ne peut que garder ou grossir la caisse (aucune caisse reprise avant, une caisse au débit après). Le geste nommé : le retrait
+ * Comme la base : rien à juger quand ni l'ouverture d'avant ni celle d'après ne touchent le compte de la caisse. Sinon le geste
+ * se juge TOUJOURS, même quand il ne fait que poser une caisse au débit (R2-caisse, 01/01/2027) : depuis `paiement_par_la_caisse`,
+ * la base juge toute ouverture de la caisse, parce que la poser, l'avancer ou la retirer déplace la borne de ce que la caisse
+ * compte (`premierJourDeLaCaisse`) — une recette d'avant la nouvelle ouverture n'y compte plus. Le geste nommé : le retrait
  * (`retrait_ouverture`, le montant d'avant) quand la caisse ne s'ouvre plus, l'ouverture au crédit, sinon le changement
  * (`ouverture_change`). La base nomme aujourd'hui un remplacement par la suppression qu'il fait d'abord (« Retirer
  * l'ouverture… ») : l'écran dit le geste que le cabinet fait — le jour et le solde, ceux que la base rejoue, sont les mêmes.
@@ -108,7 +110,8 @@ export function refusDeLaCaisseALaReprise(
     .reduce((s, l) => s + (l.sens === 'debit' ? 1 : -1) * Math.round(l.montant * 100), 0)
   const avantCentimes = centimes(avant)
   const apresCentimes = centimes(apres)
-  if (!(avantCentimes > 0 || apresCentimes < 0)) return null
+  // Chaque à-nouveau de la caisse, retiré ou posé, déclenche la garde (« Rien de la caisse, ni avant ni après » seul l'en dispense).
+  if (![...avant, ...apres].some((l) => l.compte === compteCaisse && Math.round(l.montant * 100) !== 0)) return null
   const geste = apresCentimes < 0 ? 'ouverture_au_credit' : apresCentimes === 0 ? 'retrait_ouverture' : 'ouverture_change'
   const etat: EtatDeLaCaisse = {
     compteCaisse,

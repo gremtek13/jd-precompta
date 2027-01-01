@@ -95,7 +95,7 @@ import { sortiesDeLaValidation, type ConditionsDesSorties } from '../../src/lib/
 import { ECRITURES_LIBRES_ABSENTES } from '../../src/lib/ecrituresLibresDesExports'
 import { formaterFec, numerotationValidee } from '../../src/lib/fec'
 import { CHAMPS_BNC_EXPORTES } from '../../src/lib/champsBncExportes'
-import { dateFigee, demandeDeValidation, frontiereDeValidation, instantane2035 } from '../../src/lib/validationExercice'
+import { biensFiges, dateFigee, demandeDeValidation, frontiereDeValidation, instantane2035 } from '../../src/lib/validationExercice'
 import { citationsSansLecture } from '../../src/lib/relevesRetenusParLeRemede'
 import { comptesDesRolesDuPlan, jugerLaCreation, jugerLaModification, saisieDuCompte, saisieNeuve, usageDesComptes, usageDe, type ExercicesValidesLus } from '../../src/lib/ficheDesComptesBancaires'
 import type { CompteDuReleve } from '../../src/lib/importParCompte'
@@ -129,7 +129,7 @@ import { ecrireLeSoldeDOuverture, lireLesSoldesDOuverture } from '../../src/lib/
 import { referenceDuSoldeDOuverture } from '../../src/lib/soldeDOuvertureDesExports'
 import {
   BIEN_REPRIS_APRES_LA_VALIDATION_PREVU, bienInscritApresLaValidation, champsDuCumulApresLaValidation, dateDuCumulApresLaValidation,
-  refusDuBienReprisApresLaValidation,
+  refusDuBienReprisApresLaValidation, refusDuCumulDansLaFiche,
 } from '../../src/lib/bienReprisApresLaValidation'
 import { confronterLesCumulsApresLaValidation } from '../../src/lib/cumulsApresLaValidationConfrontes'
 import { lireLaDetteReprise } from '../../src/lib/paiementDeLaDetteRepriseLecture'
@@ -1564,12 +1564,13 @@ async function bienOublieGarde() {
     const dit = ecarts('2026-12-31')
     verdict('F7. le compte 28 au 31/12/2026 : toujours 2 600 € d’écart', dit === '281540 registre 7333.33, écritures 4733.33, écart 2600.00' ? 'DIT' : 'DÉFAUT', dit)
   }
-  // Le cumul figé par la validation de 2026 (`garder_cumul_repris`), dit avant le clic par la fiche.
+  // Le cumul figé par la validation de 2026, dit avant le clic par la fiche aux mots de la garde qui refuse la première : le bien
+  // porte sa dotation validée de 2026, `garder_bien_valide` passe avant `garder_cumul_repris` (R2-cumul).
   {
     const lu = lire(F)
     const origine = lu.immobilisations.find((x) => x.id === oublie.id)!
     const champs = champsDuCumulApresLaValidation('5100', origine.cumul_repris_au!)
-    const dit = refusDuCumulFige(origine, champs, valides(lu))
+    const dit = refusDuCumulDansLaFiche(origine, champs, valides(lu), biensFiges(lu.brouillon, lu.immobilisations).get(origine.id))
     brancherLaPoche(adresse!, CHEF)
     const { data, error } = await poche.from('immobilisations').update(champs).eq('id', oublie.id).select('id').maybeSingle()
     confronter('F8. son cumul changé après la validation de 2026 : figé', dit, (error ? issueDe(error as never) : data ? issueDe(null) : { ok: false, refus: 'aucune ligne' }), true)

@@ -484,6 +484,21 @@ describe('TransmissionFactureModal — l’abandon d’une transmission sans iss
     expect(await deposer()).toBeTruthy()
   })
 
+  // R2-abandon (01/01/2027) : Super PDP a reçu la facture (son numéro est sur la facture), mais la transmission ne l'a pas
+  // enregistré — superpdp-emit la reprend à l'actualisation (superpdp-emit#1). La fenêtre ne la dit pas d'issue inconnue à
+  // abandonner : son abandon écrirait « la plateforme ne l'a pas reçue ».
+  it('reçue par Super PDP sous le numéro de la facture : ni « Abandonner » ni « issue inconnue », « Actualiser » la reprend', async () => {
+    monter({
+      facture: { ...FACTURE, superpdp_invoice_id: 43 }, superpdp: true,
+      transmissions: [transmission({ canal: 'superpdp', hote: 'api.superpdp.tech', etat: 'envoi', flux_id: null, cree_le: ilYA(20) })],
+    })
+    expect(await screen.findByText(/Super PDP l’a reçue sous le numéro 43, mais sa transmission ne l’a pas encore enregistré : elle ne s’abandonne pas/))
+      .toBeTruthy()
+    expect(screen.queryByText(/la plateforme l’a peut-être reçue/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Abandonner' })).toBeNull()
+    expect(screen.getByRole('button', { name: /Actualiser/ })).toBeTruthy()
+  })
+
   it('un abandon refusé par la base se dit', async () => {
     monter({ transmissions: [transmission({ etat: 'envoi', flux_id: null, cree_le: ilYA(20) })] })
     const bouton = await screen.findByRole('button', { name: 'Abandonner' })

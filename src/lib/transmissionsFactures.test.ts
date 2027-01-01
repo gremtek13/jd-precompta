@@ -4,7 +4,7 @@ import { derniereDefinitionSql } from '../test/schema'
 import { CODES_STATUT_RECU } from './cdarRecu'
 import {
   DELAI_AVANT_ABANDON_MS, ETATS_ACTIFS, ETATS_TRANSMISSION, STATUTS_ANNULATION_PLATEFORME, STATUTS_ANNULATION_SUPERPDP,
-  abandonnable, annuleeSurSaPlateforme, estActive, libelleCanal, libelleCourtCanal, transmissionCourante, transmissionsDe,
+  abandonnable, annuleeSurSaPlateforme, deposeeSansSuivi, estActive, libelleCanal, libelleCourtCanal, transmissionCourante, transmissionsDe,
 } from './transmissionsFactures'
 import type { EtatTransmission, TransmissionFacture } from './types'
 
@@ -77,6 +77,21 @@ describe('l’abandon d’une transmission sans issue connue', () => {
     const enVigueur = derniereDefinitionSql('abandonner_transmission')
     expect(enVigueur).toContain(`if v_transmission.cree_le > now() - interval '${DELAI_AVANT_ABANDON_MS / 60_000} minutes' then`)
     expect(enVigueur).toContain('if v_transmission.etat <> \'envoi\' then')
+  })
+
+  // R2-abandon (01/01/2027) : superpdp-emit reprend, à l'actualisation et passé 150 s, la transmission Super PDP restée « envoi »
+  // sans numéro d'une facture qui porte le sien (superpdp-emit#1) — elle a été reçue, et ne s'abandonne pas.
+  it('une transmission Super PDP restée « envoi » sans numéro, d’une facture qui porte le sien : reçue, à reprendre', () => {
+    const fonction = readFileSync(new URL('../../supabase/functions/superpdp-emit/index.ts', import.meta.url), 'utf8')
+    expect(fonction).toContain('.eq("facture_id", factureId).eq("canal", "superpdp").eq("etat", "envoi").is("flux_id", null).lt("cree_le", limite)')
+    expect(fonction).toContain('let numeroSuperPdp = facture.superpdp_invoice_id')
+    const restee = transmission({ canal: 'superpdp', hote: 'api.superpdp.tech', etat: 'envoi', flux_id: null })
+    expect(deposeeSansSuivi(restee, { superpdp_invoice_id: 43 })).toBe(43)
+    expect(deposeeSansSuivi(restee, { superpdp_invoice_id: null })).toBeNull()
+    expect(deposeeSansSuivi(restee, {})).toBeNull()
+    expect(deposeeSansSuivi({ ...restee, flux_id: '43' }, { superpdp_invoice_id: 43 })).toBeNull()
+    expect(deposeeSansSuivi({ ...restee, etat: 'depose' }, { superpdp_invoice_id: 43 })).toBeNull()
+    expect(deposeeSansSuivi({ ...restee, canal: 'plateforme' }, { superpdp_invoice_id: 43 })).toBeNull()
   })
 
   it('un envoi s’abandonne passé le délai, pas avant ; rien d’autre ne s’abandonne', () => {

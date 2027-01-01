@@ -15,7 +15,7 @@ import { motifDeLaLecture, motifSelonLEspace } from '../../lib/motifAuClient'
 import { REMISES_DES_LIGNES_PREVUES, REMISE_NON_LUE, remiseNonRendue } from '../../lib/remiseParLigne'
 import { badgeClasseStatutSuperpdp, libelleStatutSuperpdp } from '../../lib/superpdpStatuts'
 import {
-  ETATS_TRANSMISSION, REGLE_AVOIR_INTERNE, STATUTS_ANNULATION_PLATEFORME, STATUTS_ANNULATION_SUPERPDP, abandonnable,
+  ETATS_TRANSMISSION, REGLE_AVOIR_INTERNE, STATUTS_ANNULATION_PLATEFORME, STATUTS_ANNULATION_SUPERPDP, abandonnable, deposeeSansSuivi,
   annuleeSurSaPlateforme, detailDeLaTransmission, estActive, libelleCanal, transmissionsDe,
 } from '../../lib/transmissionsFactures'
 import { CONSEQUENCE_ANNULATION, libelleStatutLu, statutsDeLaFacture, type StatutLu } from '../../lib/statutsLus'
@@ -325,6 +325,8 @@ export default function TransmissionFactureModal(props: Props) {
   // que coûte une erreur : une facture reçue deux fois.
   function abandonner(t: TransmissionFacture) {
     if (appelEnCours.current) return
+    // Seconde ceinture : le bouton n'est pas rendu sur une transmission que Super PDP a reçue (R2-abandon).
+    if (deposeeSansSuivi(t, facture) !== null) return
     const ou = t.canal === 'superpdp'
       ? `sur Super PDP que ${nature} ${facture.numero ?? ''} n’y est pas (elle y porterait l’identifiant externe ${facture.id})`
       : `sur la plateforme (${t.hote}) que ${nature} ${facture.numero ?? ''} n’y est pas`
@@ -407,15 +409,26 @@ export default function TransmissionFactureModal(props: Props) {
           <p className="muted">Chargement…</p>
         ) : (
           <>
-            {active && (
-              <p>
-                <span className={`badge ${ETATS_TRANSMISSION[active.etat].badge}`}>{ETATS_TRANSMISSION[active.etat].libelle}</span>{' '}
-                par {dire(libelleCanal(active))}. {ETATS_TRANSMISSION[active.etat].explication}
-                {active.etat === 'envoi' && (active.canal === 'plateforme'
-                  ? ' « Suivre » la cherche sur la plateforme ; si elle ne la retrouve pas, elle s’abandonne un quart d’heure après son départ, vérification faite.'
-                  : ' Super PDP ne se consulte pas d’ici : un quart d’heure après son départ, elle s’abandonne, vérification faite sur Super PDP.')}
-              </p>
-            )}
+            {active && (() => {
+              // Partie chez Super PDP sous un numéro que la facture porte, sans que sa transmission l'ait enregistré (R2-abandon) :
+              // son issue est connue, et « Actualiser » la reprend ; elle ne s'abandonne pas.
+              const numeroRecu = deposeeSansSuivi(active, facture)
+              return (
+                <p>
+                  <span className={`badge ${ETATS_TRANSMISSION[active.etat].badge}`}>{ETATS_TRANSMISSION[active.etat].libelle}</span>{' '}
+                  par {dire(libelleCanal(active))}.{' '}
+                  {numeroRecu !== null
+                    ? `Super PDP l’a reçue sous le numéro ${numeroRecu}, mais sa transmission ne l’a pas encore enregistré : elle ne `
+                      + 's’abandonne pas. « Actualiser » la reprend, quelques minutes après son départ.'
+                    : <>
+                      {ETATS_TRANSMISSION[active.etat].explication}
+                      {active.etat === 'envoi' && (active.canal === 'plateforme'
+                        ? ' « Suivre » la cherche sur la plateforme ; si elle ne la retrouve pas, elle s’abandonne un quart d’heure après son départ, vérification faite.'
+                        : ' Super PDP ne se consulte pas d’ici : un quart d’heure après son départ, elle s’abandonne, vérification faite sur Super PDP.')}
+                    </>}
+                </p>
+              )
+            })()}
             {rejet && (
               <p className="alerte-tva" style={{ marginTop: 0 }}>
                 Rejetée par {dire(libelleCanal(rejet))} : elle ne repart pas. Elle s’annule par un avoir interne — qui ne se
@@ -490,7 +503,7 @@ export default function TransmissionFactureModal(props: Props) {
                                 {enCours === `suivre-${t.id}` ? 'Suivi…' : 'Suivre'}
                               </button>
                             )}
-                            {abandonnable(t, luesA) && (
+                            {abandonnable(t, luesA) && deposeeSansSuivi(t, facture) === null && (
                               <button type="button" className="btn btn-outline btn-sm" disabled={enCours != null} onClick={() => abandonner(t)}>
                                 {enCours === `abandonner-${t.id}` ? 'Abandon…' : 'Abandonner'}
                               </button>

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { montantsAuFormatDeLApplication as auFormat } from './montantsDesRefus'
 import { describe, expect, it } from 'vitest'
 import {
@@ -817,10 +818,28 @@ describe('refusDeLaCaisseALaReprise', () => {
   it('ne dit rien quand la caisse tient, ni quand ni l’avant ni l’après ne touchent la caisse', () => {
     expect(refusDeLaCaisseALaReprise(CAISSE, sortie, [ouverture(400)], [ouverture(350)])).toBeNull()
     expect(refusDeLaCaisseALaReprise(CAISSE, sortie, [banque(1000)], [banque(900)])).toBeNull()
-    // Aucune caisse reprise avant, une caisse au débit après : le geste ne peut que la grossir, la base ne juge pas.
-    expect(refusDeLaCaisseALaReprise(CAISSE, sortie, [banque(1000)], [ouverture(100), banque(900)])).toBeNull()
+    // Aucune caisse reprise avant, une caisse au débit après, et rien avant elle : la caisse tient.
+    const sansRienAvant = donnees({ operations: [operation({ id: 's1', genre: 'prelevement', date: '2026-01-15', montant: 50 })] })
+    expect(refusDeLaCaisseALaReprise(CAISSE, sansRienAvant, [banque(1000)], [ouverture(100), banque(900)])).toBeNull()
     // Aucune sortie : le retrait de la caisse la laisse à zéro.
     expect(refusDeLaCaisseALaReprise(CAISSE, donnees(), [ouverture(400)], [])).toBeNull()
+  })
+
+  // R2-caisse (01/01/2027) : depuis la migration `paiement_par_la_caisse`, une ouverture de la caisse se juge TOUJOURS — la poser,
+  // l'avancer ou la retirer déplace la borne de ce que la caisse compte, et ce qui la précède en sort. Une caisse reprise au débit
+  // dans un dossier qui n'en avait pas ne fait pas que la grossir : la recette de 2025 ne compte plus.
+  it('une caisse reprise au débit, là où il n’y en avait pas, qui écarte ce qui la précède : la base la juge, l’écran aussi', () => {
+    const paiement = readFileSync(new URL('../../supabase/schema/20261102075951_paiement_par_la_caisse.sql', import.meta.url), 'utf8')
+    expect(paiement).toContain('if tg_table_name <> \'a_nouveaux\'\n       and v_apres >= v_avant')
+    expect(paiement).toContain('if v_avant = 0 and v_apres = 0 then\n    return null;')
+    const avantLaReprise = donnees({
+      operations: [
+        operation({ id: 'r1', genre: 'recette', date: '2025-06-01', montant: 500 }),
+        operation({ id: 's1', genre: 'prelevement', date: '2026-03-01', montant: 300 }),
+      ],
+    })
+    expect(refusDeLaCaisseALaReprise(CAISSE, avantLaReprise, [banque(1000)], [ouverture(100), banque(900)]))
+      .toBe('Ce changement de l\'ouverture de la caisse la rendrait négative le 01/03/2026 (−200,00 €).')
   })
 
   it('compte les espèces d’une facture source qui la remplissent, au centime', () => {

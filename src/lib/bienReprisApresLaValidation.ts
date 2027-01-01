@@ -1,6 +1,6 @@
 import { cumulReprisApresLaValidation } from './amortissements'
 import { BIEN_REPRIS_APRES_LA_VALIDATION_PREVU } from './bienReprisApresLaValidationDrapeau'
-import { cumulReprisSaisi, refusDuCumulReprisAu, type SaisieDuCumulRepris } from './cumulRepris'
+import { cumulReprisSaisi, refusDuCumulFige, refusDuCumulReprisAu, type SaisieDuCumulRepris } from './cumulRepris'
 import { anneeDe, formatDate } from './format'
 import type { Immobilisation } from './types'
 
@@ -45,6 +45,27 @@ export function refusDuBienReprisApresLaValidation(saisie: SaisieDuCumulRepris, 
       + `${formatDate(au)}. Saisissez-le.`
   }
   return refusDuCumulReprisAu(saisie, au)
+}
+
+/** Ce que la base refuserait du cumul changé dans la fiche d'un bien, aux mots de la garde qui refuse la première (R2-cumul,
+ *  01/01/2027). Un bien qui porte une écriture validée — pour le bien inscrit après la validation, sa dotation du premier exercice
+ *  validé qui suit le cumul — ne change plus en rien : `garder_bien_valide` (déclencheur `immobilisations_figees_par_la_validation`)
+ *  passe avant `garder_cumul_repris` (`immobilisations_garde_du_cumul_repris`), les déclencheurs d'une table se jouant dans l'ordre
+ *  de leurs noms, et c'est sa phrase que la base rend. Sinon, la garde du cumul (`refusDuCumulFige`). `anneeDuBienFige` : l'exercice
+ *  de la première écriture validée du bien (`biensFiges`, lib/validationExercice.ts), absent pour un bien qui n'en porte aucune.
+ *  Rien quand le cumul ne change pas. */
+export function refusDuCumulDansLaFiche(
+  origine: Pick<Immobilisation, 'cumul_repris' | 'cumul_repris_au'>,
+  apres: { cumul_repris: number | null; cumul_repris_au: string | null },
+  anneesValidees: readonly number[],
+  anneeDuBienFige: number | undefined,
+): string | null {
+  const change = (origine.cumul_repris ?? null) !== apres.cumul_repris || (origine.cumul_repris_au ?? null) !== apres.cumul_repris_au
+  if (!change) return null
+  if (anneeDuBienFige !== undefined) {
+    return `Ce bien porte une écriture validée de l’exercice ${anneeDuBienFige} : sa valeur, ses dates et sa durée ne changent plus.`
+  }
+  return refusDuCumulFige(origine, apres, anneesValidees)
 }
 
 /** Ce que l'écran écrit : le cumul au centime et la date de la frontière, ou les deux nuls (champ vide ou illisible, que le
