@@ -162,7 +162,8 @@ de page). Des attentions neuves de la Vue d'ensemble, ce dossier montre l'amende
    (le CSV, pas l'OFX : depuis le 20/12/2026 un OFX se contrôle, par l'enchaînement avec le relevé précédent, mais seulement
    jusqu'aux jours que sa réponse prouve clos ; `releve-2026-12.ofx` porte son solde au 31/12/2026 et une réponse de la banque du
    même jour (DTSERVER, DTASOF et DTEND au 20261231), si bien que son contrôle s'arrête au 30/12 et que l'aperçu dit le 31 laissé
-   ouvert — décembre, pas couvert jusqu'à sa fin, resterait « non couvert » dans « Mon année » du praticien (section 4), et le 512
+   ouvert — décembre ne serait couvert que « jusqu'au 30/12/2026 » dans « Mon année » du praticien (section 4), l'année ne s'y
+   dirait pas couverte en entier, et le 512
    du 31/12 n'aurait pas de relevé contrôlé en face ; le CSV porte ses deux soldes, du 01/12 et du 31/12) ; l'aperçu (« Ce que l'import lira ») montre les mouvements signés et les deux
    lignes « Prises pour des soldes, non importées » (01/12/2026, 29 488,06 € ; 31/12/2026, 30 558,82 €) : le contrôle du
    solde ne dit RIEN quand le relevé boucle et se raccorde à novembre — seul un écart se dirait, avant le clic ; « Importer 17 lignes » : « 17 lignes importées,

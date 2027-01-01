@@ -86,3 +86,40 @@ describe('PLAN_DE_REPRISE.md dit ce que l’application fait', () => {
     expect(huit).not.toMatch(/se recopient encore/)
   })
 })
+
+// jour-14#1 (relecture adverse des documents du 01/01/2027) : l'étape 6 faisait reverser un fichier « sous le type de son
+// extension » — l'original XML d'une facture reprise sous un type XML, que le seau `ventes` refuse, ou qu'il garde si ses
+// bornes ont été levées. Le type à redonner est celui que l'application lui avait donné, confronté ici au vrai module.
+describe('l’étape 6 reverse chaque fichier sous le type que l’application lui avait donné', () => {
+  const ligneDe = (nature: string) => etape(6).split('\n').find((l) => l.trimStart().startsWith(`| \`${nature}\``)) ?? ''
+  const types = (texte: string) => [...texte.matchAll(/`([a-z]+\/[a-z0-9.+-]+)`/g)].map((m) => m[1])
+
+  it('l’original repris : les types de preparerOriginalDImport, le `.xml` en text/plain, jamais un type XML', async () => {
+    const { TYPES_DES_ORIGINAUX_D_IMPORT, typeDUnOriginal, extensionDeLOriginal, TYPES_ADMIS } = await import('./bornesStockage')
+    const ligne = ligneDe('original_repris')
+    const derniere = ligne.split('|').filter((c) => c.trim() !== '').at(-1) ?? ''
+    expect([...new Set(types(derniere))].sort()).toEqual([...TYPES_DES_ORIGINAUX_D_IMPORT].sort())
+    // Le XML d'une facture est rangé en text/plain, sous l'extension `.xml` : c'est ce couple que le document dit.
+    const xml = new TextEncoder().encode('<?xml version="1.0"?><rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100">')
+    expect(typeDUnOriginal('facture.xml', xml)).toBe('text/plain')
+    expect(extensionDeLOriginal('text/plain')).toBe('xml')
+    expect(derniere).toMatch(/`\.xml` en `text\/plain`/)
+    for (const type of types(derniere)) expect(TYPES_ADMIS.ventes as readonly string[]).toContain(type)
+    const six = etape(6).replace(/\s+/g, ' ')
+    expect(six).not.toMatch(/se reverse sous le type de son extension/)
+    expect(six).toMatch(/jamais sous un type XML \(`application\/xml`, `text\/xml`\)/)
+  })
+
+  it('le document du cabinet et la version lisible : les types que leur seau admet', async () => {
+    const { TYPES_DES_DOCUMENTS_DU_CABINET, TYPES_ADMIS } = await import('./bornesStockage')
+    expect(types(ligneDe('document_du_cabinet')).sort()).toEqual([...TYPES_DES_DOCUMENTS_DU_CABINET].sort())
+    expect(types(ligneDe('version_lisible'))).toEqual(['application/pdf'])
+    expect(types(ligneDe('piece')).sort()).toEqual([...TYPES_ADMIS.pieces].sort())
+  })
+
+  it('seul le seau `pieces` voit ses bornes levées le temps de reverser', () => {
+    const six = etape(6).replace(/\s+/g, ' ')
+    expect(six).toMatch(/Pour le seau `pieces` seul, si le système qui dépose impose un autre type, lever les bornes/)
+    expect(six).toMatch(/Les bornes de `ventes` et de `documents-cabinet` ne se lèvent pas/)
+  })
+})

@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import type { ControleReleveBancaire } from './types'
 
 // docs-jour-j#1 à #4 (relecture adverse du 01/01/2027) : docs/jour-j-premier-dossier-reel.md confronté au dépôt, là où le dépôt
 // tranche. outils/repetition/jourJEnBase.mts le rejoue en base (une réplique, la veille) ; ce test tient en CI ce qui se lit sans base :
@@ -119,5 +120,62 @@ describe('le § 4.4 dit les OFX de 2026 comme l’import les contrôle', () => {
     expect(ouvertureDeLOfx(annee, [], 'annee.ofx').etat).toBe('a_demander')
     expect(s44()).toMatch(/UN SEUL OFX qui va du 01\/01\/2026 jusqu'au jour même du téléchargement/)
     expect(s44()).toMatch(/le contrôle s'arrête à la veille/)
+  })
+})
+
+// jour-14#2 (relecture adverse des documents du 01/01/2027) : le § 4.4 ne donnait le remède que pour 2026, alors que 2025, saisie
+// d'abord dans le même dossier, tombe dans le même piège — et qu'avec deux comptes sa validation se retient sans solde au 31/12/2025.
+// Chaque forme qu'il dit pour 2025, jugée par le vrai module, et la phrase à envoyer au praticien.
+describe('le § 4.4 dit les OFX de 2025 comme l’import et la validation les jugent', () => {
+  const s44 = () => entre(DOCUMENT, '- **4.4', '- **4.5').replace(/\s+/g, ' ')
+  const telecharge = { serveur: '2027-01-15', solde: { date: '2027-01-15', montant: 1000 } }
+  const moisDe2025 = { ...telecharge, debut: '2025-03-01', fin: '2025-03-31', operations: [{ date: '2025-03-10', montant: -50 }] }
+  const anneeSeule2025 = { ...telecharge, debut: '2025-01-01', fin: '2025-12-31', operations: [{ date: '2025-06-10', montant: -50 }] }
+  const depuis2025 = { ...telecharge, debut: '2025-01-01', fin: '2027-01-15',
+    operations: [{ date: '2025-06-10', montant: -50 }, { date: '2026-06-10', montant: -30 }, { date: '2027-01-15', montant: -20 }] }
+  const controle = (o: Partial<ControleReleveBancaire>): ControleReleveBancaire => ({
+    id: 'r1', dossier_id: 'd1', compte_bancaire_id: 'cb', source_fichier: 'depuis-2025.ofx', solde_initial: 0, solde_final: 0,
+    somme_mouvements: 0, ecart: 0, coherent: true, periode_debut: null, periode_fin: null, created_at: '2027-01-15T10:00:00Z', ...o,
+  })
+
+  it('un OFX mensuel de 2025, ou de la seule année 2025, téléchargé en 2027 ne se contrôle pas, et le document le dit', async () => {
+    const { ouvertureDeLOfx } = await import('./controleDeLOfxParLEnchainement')
+    expect(ouvertureDeLOfx(moisDe2025, [], 'mars-2025.ofx').etat).toBe('sans_objet')
+    expect(ouvertureDeLOfx(anneeSeule2025, [], '2025.ofx').etat).toBe('sans_objet')
+    expect(s44()).toMatch(/Douze OFX mensuels de 2025, ou un OFX de la seule année 2025, ne se contrôlent pas/)
+  })
+
+  it('sans relevé contrôlé, aucun solde au 31/12/2025 ; avec deux comptes, le document dit la validation retenue', async () => {
+    const { relevesAuTrenteEtUn } = await import('./releveAuTrenteEtUn')
+    expect(relevesAuTrenteEtUn([], [{ date: '2025-03-10', montant: -50 }], 2025).soldes).toEqual([])
+    expect(s44()).toMatch(/avec deux comptes, elle se retient — `ouverture-suivante-retenue` quand le second compte prend son 512 propre au 01\/01\/2026, `banque-partagee-retenue` sinon/)
+    expect(s44()).toMatch(/`ouverture-sans-reprise` se tait/)
+  })
+
+  it('UN SEUL OFX du 01/01/2025 au jour même demande le solde du 01/01/2025, se contrôle jusqu’à la veille et dit le 31/12/2025', async () => {
+    const { controleDeLOfx, ouvertureDeLOfx } = await import('./controleDeLOfxParLEnchainement')
+    const { relevesAuTrenteEtUn } = await import('./releveAuTrenteEtUn')
+    const ouverture = ouvertureDeLOfx(depuis2025, [], 'depuis-2025.ofx')
+    if (ouverture.etat !== 'a_demander') throw new Error(`attendu à demander, rendu ${ouverture.etat}`)
+    expect([ouverture.jour, ouverture.jourNonClos]).toEqual(['2025-01-01', '2027-01-15'])
+    // Le solde du matin du 01/01/2025 qui boucle : 1 000 − (−50 − 30 − 20) = 1 100 au soir du 15/01/2027, 1 020 au soir du 14.
+    const lu = controleDeLOfx(ouverture, depuis2025, { choix: 'saisi', texte: '1 100,00' })
+    if (lu === null) throw new Error('attendu un contrôle')
+    expect([lu.controle.dateInitiale, lu.controle.dateFinale, lu.controle.coherent, lu.convention]).toEqual(['2025-01-01', '2027-01-14', true, 'matin'])
+    // Gardé en base, ce seul contrôle dit le solde au 31/12/2025 : 1 100 − 50.
+    const garde = controle({ solde_initial: 1100, solde_final: 1020, somme_mouvements: -80, periode_debut: '2025-01-01', periode_fin: '2027-01-14', convention_du_solde: 'matin' })
+    const lignes = [{ date: '2025-06-10', montant: -50 }, { date: '2026-06-10', montant: -30 }, { date: '2027-01-15', montant: -20 }]
+    expect(relevesAuTrenteEtUn([garde], lignes, 2025).soldes.map((s) => (s.lu === null ? null : [s.lu, s.centimes]))).toEqual([['corrige', 105000]])
+    expect(s44()).toMatch(/UN SEUL OFX du 01\/01\/2025 jusqu'au jour même du téléchargement se contrôle jusqu'à la veille de ce jour/)
+    expect(s44()).toMatch(/ce seul contrôle couvre 2025 ET 2026 jusqu'à cette veille, et dit le solde du compte au 31\/12\/2025/)
+  })
+
+  it('la phrase à envoyer au praticien nomme les deux années et les trois formes, et écarte les OFX mois par mois', () => {
+    const phrase = /\*\*Avant le jour J, le cabinet envoie au praticien\*\* : « ([^»]+) »/.exec(s44())?.[1] ?? ''
+    expect(phrase).toMatch(/^Pour 2025 et 2026/)
+    expect(phrase).toMatch(/CSV de ta banque qui porte les soldes/)
+    expect(phrase).toMatch(/PDF de chaque relevé mensuel/)
+    expect(phrase).toMatch(/un seul fichier OFX qui va du 1er janvier 2025 jusqu'au jour où tu le télécharges/)
+    expect(phrase).toMatch(/N'envoie pas d'OFX mois par mois/)
   })
 })

@@ -437,13 +437,13 @@ incompréhensible trois étapes plus loin.
    manifeste, au chemin que garde la ligne restaurée dont la sixième colonne donne l'identifiant (SAUV2-Q1, 03/12/2026 ;
    `src/lib/copieDesFichiers.ts`, `SeauCopie`) :
 
-   | Nature (5e colonne) | Nom dans le ZIP, sous le dossier | Seau | Chemin : la ligne citée (6e colonne) |
-   |---|---|---|---|
-   | `piece` | la pièce, sous un nom lisible | `pieces` | `pieces.storage_path` |
-   | `version_lisible` | la pièce, suivie de `-lisible` | `pieces` | `pieces.lisible_path` |
-   | `document` | `documents/<jour>-<id>.<ext>` | `pieces` | `documents_divers.storage_path` |
-   | `original_repris` | `factures_reprises/<empreinte>.<ext>` | `ventes` | `fichier_chemin` de la ligne citée : `imports_factures.id` ou `factures_importees.facture_id` (`<dossier>/imports/<lot>/<empreinte>.<ext>`) |
-   | `document_du_cabinet` | `documents_du_cabinet/<id>.<ext>` | `documents-cabinet` | `documents_cabinet.chemin` (`<dossier>/<document>/<empreinte>.<ext>`) |
+   | Nature (5e colonne) | Nom dans le ZIP, sous le dossier | Seau | Chemin : la ligne citée (6e colonne) | Type sous lequel le reverser |
+   |---|---|---|---|---|
+   | `piece` | la pièce, sous un nom lisible | `pieces` | `pieces.storage_path` | `application/pdf`, `image/jpeg`, `image/png`, `text/csv`, ou `text/plain` pour tout autre texte (un XML reçu d'une plateforme, un relevé OFX ou QIF) |
+   | `version_lisible` | la pièce, suivie de `-lisible` | `pieces` | `pieces.lisible_path` | `application/pdf` |
+   | `document` | `documents/<jour>-<id>.<ext>` | `pieces` | `documents_divers.storage_path` | comme une pièce |
+   | `original_repris` | `factures_reprises/<empreinte>.<ext>` | `ventes` | `fichier_chemin` de la ligne citée : `imports_factures.id` ou `factures_importees.facture_id` (`<dossier>/imports/<lot>/<empreinte>.<ext>`) | `.pdf` en `application/pdf`, `.csv` en `text/csv`, `.xml` en `text/plain` — jamais un type XML |
+   | `document_du_cabinet` | `documents_du_cabinet/<id>.<ext>` | `documents-cabinet` | `documents_cabinet.chemin` (`<dossier>/<document>/<empreinte>.<ext>`) | `application/pdf`, `image/jpeg` ou `image/png` |
 
    Le ZIP ne nomme jamais un fichier par son chemin de stockage (il porterait le nom déposé) : c'est l'identifiant de la
    sixième colonne, sans rapprocher d'empreinte ni recalculer de nom, qui retrouve la ligne restaurée, donc le chemin ; un
@@ -459,9 +459,13 @@ incompréhensible trois étapes plus loin.
    un CSV de Windows (`application/vnd.ms-excel`) ou l'original XML d'une facture reçue d'une
    plateforme (`text/xml`) y serait refusé. Les seaux `ventes` (PNG, JPEG, PDF, texte brut et CSV, 20 Mio) et
    `documents-cabinet` (PDF, JPEG ou PNG, 20 Mio) ont leurs bornes de même : un fichier reversé sous un autre type y est
-   refusé, et se reverse sous le type de son extension. Lever les bornes le temps de reverser (le retour
-   arrière écrit en tête de la migration), reverser, puis rejouer la migration et
-   `supabase/essais/bornesStockage.sql`. **Le logo des factures** (seau `ventes`, étape A5c1) n'est dans aucun pack ;
+   refusé, et se reverse sous le type que l'application lui avait donné (dernière colonne du tableau ci-dessus) : un original repris
+   en `application/pdf`, `text/csv` ou, pour un `.xml`, `text/plain`, jamais sous un type XML (`application/xml`, `text/xml`) —
+   servi sous un type XML, un original peut porter du script, comme un SVG ; un document du cabinet en PDF, JPEG ou PNG. Pour le seau `pieces` seul, si le
+   système qui dépose impose un autre type, lever les bornes le temps de reverser (le retour arrière écrit en tête de la
+   migration, qui ne rend que `pieces`, `packs` et `cabinet-logos`), reverser sous le type de la dernière colonne, puis
+   rejouer la migration et `supabase/essais/bornesStockage.sql` : elle ne rejuge pas un fichier déjà déposé, qui garde le
+   type de son reversement. Les bornes de `ventes` et de `documents-cabinet` ne se lèvent pas. **Le logo des factures** (seau `ventes`, étape A5c1) n'est dans aucun pack ;
    depuis l'étape A5c2b, la sauvegarde (format 2) porte le fichier de chaque logo qu'une version des paramètres de
    facturation désigne, et **l'étape 5 le redépose elle-même** : après toutes les lignes, au CHEMIN que la version
    désigne (`<dossier>/logos/<empreinte>.png` ou `.jpg`), son EMPREINTE SHA-256 vérifiée avant le dépôt, sans jamais

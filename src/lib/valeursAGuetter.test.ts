@@ -15,10 +15,11 @@ import { describe, expect, it } from 'vitest'
 const RACINE = new URL('../../', import.meta.url).pathname
 const DOCUMENT = 'docs/valeurs-a-guetter.md'
 
-// Les planchers, relevés le 19/12/2026 : 21 entrées, 29 lignes « Où », 36 identifiants. Ils ne montent qu'à la main.
-const PLANCHER_DES_ENTREES = 21
-const PLANCHER_DES_LIGNES_OU = 29
-const PLANCHER_DES_IDENTIFIANTS = 36
+// Les planchers, relevés le 19/12/2026 (21 entrées, 29 lignes « Où », 36 identifiants), remontés à la main le 01/01/2027 (jour-2#1 :
+// le taux des indemnités journalières et l'entrée des lois de l'année) : 24 entrées, 38 lignes « Où », 49 identifiants.
+const PLANCHER_DES_ENTREES = 24
+const PLANCHER_DES_LIGNES_OU = 38
+const PLANCHER_DES_IDENTIFIANTS = 49
 
 const texte = readFileSync(join(RACINE, DOCUMENT), 'utf8')
 const lignes = texte.split('\n')
@@ -92,6 +93,33 @@ describe('docs/valeurs-a-guetter.md', () => {
       }
     }
     expect(fautes).toEqual([])
+  })
+
+  // jour-2#1 (relecture adverse des documents du 01/01/2027) : la date de relecture avait avancé sans le relevé qu'elle suppose, et
+  // ce que la relecture du jour avait trouvé restait dans un fichier que rien ne désignait.
+  it('le relevé est celui de la dernière relecture, et désigne le fichier des valeurs parues de ce jour, qui existe', () => {
+    const relecture = /\*\*Dernière relecture : (\d{2})\/(\d{2})\/(\d{4})\*\*/.exec(texte)
+    const releve = /\*\*Relevé du (\d{2})\/(\d{2})\/(\d{4})\b/.exec(texte)
+    expect(relecture).not.toBeNull()
+    expect(releve?.slice(1)).toEqual(relecture?.slice(1))
+    const [, j, m, a] = relecture as RegExpExecArray
+    const fichier = `docs/valeurs-parues-au-${j}-${m}-${a}.md`
+    const paragraphe = texte.slice(texte.indexOf('**Relevé du'), texte.indexOf('\n\n', texte.indexOf('**Relevé du')))
+    expect(paragraphe).toContain(`\`${fichier}\``)
+    expect(existsSync(join(RACINE, fichier)), fichier).toBe(true)
+  })
+
+  it('un taux de l’Urssaf sans année dans le code est nommé, « sans année », sur une ligne « Où » de l’entrée 2', () => {
+    const code = readFileSync(join(RACINE, 'src/lib/voletSocialPamc.ts'), 'utf8')
+    // Une constante numérique nue (ni table, ni fonction) : elle vaut pour toutes les années que `ANNEES_DES_TAUX_DE_L_URSSAF` ouvre.
+    const sansAnnee = [...code.matchAll(/^const (INDEMNITES_JOURNALIERES) = \d+(?:\.\d+)?\s*$/gm)].map((x) => x[1])
+    const entree2 = texte.slice(texte.indexOf('### 2. '), texte.indexOf('### 3. '))
+    for (const nom of sansAnnee) {
+      const ligne = entree2.split('\n- ').find((l) => l.startsWith('**Où :**') && l.includes(`\`${nom}\``)) ?? ''
+      expect(ligne, nom).toMatch(/\*\*sans\s+année\*\*/)
+    }
+    // Le jour où le taux devient une table par année, cette garde n'a plus d'objet : elle le dit en échouant.
+    expect(sansAnnee, 'INDEMNITES_JOURNALIERES est devenu annuel : retirer « sans année » du document et ce cas').toEqual(['INDEMNITES_JOURNALIERES'])
   })
 
   it('le scanner mord : un identifiant planté introuvable serait une faute', () => {

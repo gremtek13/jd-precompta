@@ -232,12 +232,29 @@ from memberships where dossier_id = '<identifiant du dossier réel>';
   suivant n'a rien à quoi s'enchaîner. Douze OFX mensuels de 2026 téléchargés le 15/01/2027 laissent ainsi toute l'année non
   couverte : « Mon année » dit chaque mois « non couvert », l'alerte du chiffre d'affaires reste en attente, aucun relevé contrôlé ne
   prouve le 512 au 31/12/2026 (la validation n'en fait qu'un avertissement) — rien n'est perdu, l'aperçu le dit avant le clic, et
-  « Retirer cet import » défait un import sans contrôle (la 128, IMPORT-COMPTE-Q2 (A)). **Pour 2026, le cabinet demande donc au
-  praticien**, compte par compte : le CSV de la banque qui porte les soldes, ou le PDF de chaque relevé, ou UN SEUL OFX qui va du
-  01/01/2026 jusqu'au jour même du téléchargement — son solde est alors celui du dernier jour de la liste, qui n'est pas clos :
-  le contrôle s'arrête à la veille, l'aperçu dit le jour laissé ouvert (OFXJOUR-Q1 (B)), et le solde d'ouverture du 01/01/2026 se
-  tire du relevé contrôlé de la répétition qui finit le 31/12/2025, sinon se saisit (l'avoir sous la main : le premier relevé de
-  2026 ou le dernier de 2025). Le même mois ne s'importe pas ensuite sous un autre format (les jumeaux, ci-dessous). Une banque qui
+  « Retirer cet import » défait un import sans contrôle (la 128, IMPORT-COMPTE-Q2 (A)). **Les deux années, dans l'ordre où le
+  cabinet les saisit, compte par compte.** **2025 d'abord** (la répétition, § 4.1) tombe dans le même piège : ses relevés aussi se
+  téléchargent en janvier 2027. Douze OFX mensuels de 2025, ou un OFX de la seule année 2025, ne se contrôlent pas ; aucun solde au
+  31/12/2025 ne se lit alors sur un relevé. Avec un seul compte, la validation de 2025 n'en fait qu'un avertissement
+  (`banque-au-releve`) ; avec deux comptes, elle se retient — `ouverture-suivante-retenue` quand le second compte prend son 512
+  propre au 01/01/2026, `banque-partagee-retenue` sinon — et 2026 ne s'ouvre pas. Sans aucun relevé contrôlé, la validation ne voit
+  pas non plus d'où part la banque (`ouverture-sans-reprise` se tait) : la balance reprise du § 4.5 reste due si le compte ne partait
+  pas de zéro. Ce que contrôle chaque forme, pour 2025 : le CSV qui porte les soldes, ou le PDF de chaque relevé, contrôlent chaque
+  mois, le 31/12/2025 compris ; les OFX mensuels, rien ; UN SEUL OFX du 01/01/2025 jusqu'au jour même du téléchargement se contrôle
+  jusqu'à la veille de ce jour, sur le solde d'ouverture que l'import demande alors (aucun relevé précédent ne le donne : le solde du
+  matin du 01/01/2025, lu sur le dernier relevé de 2024) — ce seul contrôle couvre 2025 ET 2026 jusqu'à cette veille, et dit le solde
+  du compte au 31/12/2025 ; ses mouvements de 2026 entrent avec lui et attendent, comme tout 2026, la validation de 2025, et aucun
+  autre relevé de ce compte ne s'importe ensuite sur la même période (les jumeaux, ci-dessous). Une banque peut borner l'historique
+  qu'un OFX porte : à vérifier avec le praticien, l'aperçu tranche. **2026 ensuite**, pour un compte dont 2025
+  s'est couverte par le CSV ou le PDF : le CSV, le PDF, ou UN SEUL OFX qui va du 01/01/2026 jusqu'au jour même du téléchargement —
+  son solde est alors celui du dernier jour de la liste, qui n'est pas clos : le contrôle s'arrête à la veille, l'aperçu dit le jour
+  laissé ouvert (OFXJOUR-Q1 (B)), et le solde d'ouverture du 01/01/2026 se tire du relevé contrôlé de la répétition qui finit le
+  31/12/2025, sinon se saisit (l'avoir sous la main : le premier relevé de 2026 ou le dernier de 2025). **Avant le jour J, le
+  cabinet envoie au praticien** : « Pour 2025 et 2026, j'ai besoin des relevés de chacun de tes comptes professionnels, sous l'une
+  de ces formes : le fichier CSV de ta banque qui porte les soldes, ou le PDF de chaque relevé mensuel, ou un seul fichier OFX qui
+  va du 1er janvier 2025 jusqu'au jour où tu le télécharges. N'envoie pas d'OFX mois par mois : téléchargés aujourd'hui, ils ne
+  permettent pas de contrôler les soldes. Une seule forme par compte, et garde sous la main le solde de chaque compte au
+  31 décembre 2024 (ton dernier relevé de 2024). » Le même mois ne s'importe pas ensuite sous un autre format (les jumeaux, ci-dessous). Une banque qui
   date le solde de la fin de la période (un relevé d'avril téléchargé en mai, au solde du 30 avril) reste contrôlée : à vérifier
   sur le premier fichier du praticien, l'aperçu tranche. Le même mois sous deux formats est
   reconnu à l'import (JUMEAUX-Q1 (A)) : un seul format par mois reste la règle. Le praticien peut déposer son OFX ou son QIF dans

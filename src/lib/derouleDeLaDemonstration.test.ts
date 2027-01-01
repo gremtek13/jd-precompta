@@ -28,6 +28,7 @@ import { factureDesBordereaux } from './factureAssuranceMaladie'
 import { boutonDImportDit, resumeDit, totauxDeLApercu } from './factureAssuranceMaladieVue'
 import { ceQueDitLaVue, type HausseDuChiffreDAffaires } from './hausseDuChiffreDAffaires'
 import { periodesCouvertes, relireLesControles } from './couvertureRelue'
+import { anneeDeMaBanque, libelleDeLaCouverture, sourceDUnCompte } from './analyseDeMaBanque'
 import type { LigneBancaire } from './types'
 import { MODELE } from '../test/repetitionTiree'
 
@@ -480,6 +481,23 @@ describe('l’OFX de décembre et le relevé de janvier, dits comme l’import l
     expect(ouverture.jourNonClos).toBe('2026-12-31')
     expect(ouverture.controle.dateFinale).toBe('2026-12-30')
     dit(/DTSERVER, DTASOF et DTEND au 20261231\), si bien que son contrôle s'arrête au 30\/12/)
+    // jour-14#3 (relecture adverse des documents du 01/01/2027) : le déroulé disait décembre « non couvert » dans « Mon année » ;
+    // contrôlé jusqu'au 30/12 et enchaîné au relevé de novembre, il s'y dit « jusqu'au 30/12/2026 », l'année incomplète.
+    const c = ouverture.controle
+    const controles = [
+      { id: 'nov', coherent: true, periode_debut: '2026-11-01', periode_fin: '2026-11-30', solde_initial: novembre.solde_final,
+        solde_final: novembre.solde_final, somme_mouvements: 0, convention_du_solde: 'matin' as const },
+      { id: 'dec', coherent: c.coherent, periode_debut: c.dateInitiale, periode_fin: c.dateFinale, solde_initial: c.soldeInitial,
+        solde_final: c.soldeFinal, somme_mouvements: c.sommeMouvements, convention_du_solde: ouverture.convention },
+    ]
+    const mouvements = ofx.operations.map((o, i) => ({ id: `m${i}`, date: o.date, montant: o.montant }))
+    const source = sourceDUnCompte(mouvements, controles, '2027-01-05')
+    if (source.etat !== 'lue') throw new Error('« Mon année » sans relevé')
+    const annee = anneeDeMaBanque(source, 2026, '2027-01-05')
+    const decembre = annee.mois[11]
+    expect([decembre.etat, libelleDeLaCouverture(decembre), annee.complete]).toEqual(['en_partie', 'jusqu’au 30/12/2026', false])
+    dit(/décembre ne serait couvert que « jusqu'au 30\/12\/2026 » dans « Mon année » du praticien \(section 4\), l'année ne s'y dirait pas couverte en entier/)
+    expect(DEROULE.replace(/\s+/g, ' ')).not.toMatch(/resterait « non couvert » dans « Mon année »/)
   })
 
   it('juin 2025 : un OFX importé sans contrôle, avant la règle de l’enchaînement, qui ne revient pas sur lui (2.4, 4.3)', () => {
