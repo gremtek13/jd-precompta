@@ -1702,6 +1702,29 @@ describe('EcrituresTab — les soldes reportés ouvrent l’exercice qui suit un
     expect(await screen.findByText(/1 pièce citée par l’exercice 2025 n’a pas d’empreinte de dépôt/)).toBeTruthy()
   })
 
+  // depart-du-client#2 : le bouton du paquet n'est pas le même d'un exercice validé à l'autre (une clé par dossier et par année) —
+  // sans elle, l'issue du paquet de 2025 restait sous « Paquet d’archive 2026 », et l'avis d'avant le clic de 2026 masqué.
+  it('l’issue du paquet d’un exercice ne reste pas sous le bouton d’un autre exercice validé', async () => {
+    const FIGE_2026 = { ...FIGE_2025, valide_le: '2027-03-01T10:00:00Z', piece_ref: 'facture2.pdf', piece_date: '2026-02-10' }
+    poser({
+      pieces: [piece({ storage_hash: 'a'.repeat(64) }), piece({ id: 'p2', date_piece: '2026-02-10' })],
+      ecritures_brouillon: [
+        ecriture({ id: 'f1', ...FIGE_2025 }), ecriture({ id: 'f2', compte: '512000', sens: 'credit', ...FIGE_2025, compte_lib: 'Banque' }),
+        ecriture({ id: 'g1', piece_id: 'p2', date: '2026-02-10', ...FIGE_2026 }),
+        ecriture({ id: 'g2', piece_id: 'p2', date: '2026-02-10', compte: '512000', sens: 'credit', ...FIGE_2026, compte_lib: 'Banque' }),
+      ],
+    })
+    render(<Onglet assujettiTva={false} modeleInitial={TRESORERIE} annee={2025} valides={[2025, 2026]} autreExercice={2026} />)
+    const paquet2025 = await screen.findByRole('button', { name: 'Paquet d’archive 2025' })
+    await act(async () => { fireEvent.click(paquet2025) })
+    const issue = await screen.findByText(/Aucun paquet d’archive|Paquet d’archive téléchargé|Relancez le paquet/)
+    expect(issue).toBeTruthy()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Choisir l’exercice 2026 (test)' })) })
+    await screen.findByRole('button', { name: 'Paquet d’archive 2026' })
+    expect(screen.queryByText(/Aucun paquet d’archive|Paquet d’archive téléchargé|Relancez le paquet/)).toBeNull()
+    expect(screen.getByText(/1 pièce citée par l’exercice 2026 n’a pas d’empreinte de dépôt/)).toBeTruthy()
+  })
+
   it('ne dit rien quand chaque pièce citée a son empreinte de dépôt', async () => {
     const lignes = [ecriture({ id: 'f1', ...FIGE_2025 }), ecriture({ id: 'f2', compte: '512000', sens: 'credit', ...FIGE_2025, compte_lib: 'Banque' })]
     poser({ pieces: [piece({ storage_hash: 'a'.repeat(64) })], ecritures_brouillon: lignes })
